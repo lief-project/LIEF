@@ -3,8 +3,9 @@ from multiprocessing import Process
 from pathlib import Path
 
 import lief
+import pytest
 
-from utils import get_sample, is_windows, is_windows_x86_64, win_exec
+from utils import get_sample, is_windows, is_windows_x86_64, parse_pe, win_exec
 
 if is_windows():
     SEM_NOGPFAULTERRORBOX = 0x0002  # From MSDN
@@ -256,6 +257,67 @@ def test_create_tls(tmp_path: Path):
         assert "Hello World" in stdout
         assert "TLS Callback #1" in stdout
         assert "TLS Callback #2" in stdout
+
+
+@pytest.mark.parametrize(
+    "sample", ["PE/tls_callbacks.exe", "PE/PE32_x86_binary_HelloWorld.exe"]
+)
+@pytest.mark.parametrize("nb_callbacks", [0, 54, 57, 58, 115, 119, 120])
+def test_create_tls_at_section_boundary(tmp_path: Path, sample: str, nb_callbacks: int):
+    pe = parse_pe(sample)
+
+    pe.remove_tls()
+
+    empty_path = tmp_path / "empty_tls.exe"
+    pe.write(empty_path)
+
+    pe = parse_pe(empty_path)
+    assert pe.tls is None
+
+    text = pe.get_section(".text")
+    assert text is not None
+
+    callback = pe.optional_header.imagebase + text.virtual_address
+    callbacks = [callback] * nb_callbacks
+    raw_data = (callback, callback + 4)
+
+    tls = lief.PE.TLS()
+    tls.callbacks = callbacks
+    tls.addressof_raw_data = raw_data
+    tls.sizeof_zero_fill = 0x20
+    pe.tls = tls
+
+    output = tmp_path / "crafted_tls.exe"
+    pe.write(output)
+
+    new = parse_pe(output)
+
+    tls = new.tls
+    assert tls is not None
+
+    assert list(tls.callbacks) == callbacks
+    assert tls.addressof_raw_data == raw_data
+    assert tls.sizeof_zero_fill == 0x20
+
+    directory = new.tls_dir
+    assert directory is not None
+
+    section = directory.section
+    assert section is not None
+
+    header_offset = directory.rva - section.virtual_address
+    assert 0 <= header_offset
+    assert header_offset + directory.size <= len(section.content)
+
+    index_offset = (
+        tls.addressof_index - new.optional_header.imagebase - section.virtual_address
+    )
+    assert 0 <= index_offset
+    assert index_offset + 4 <= len(section.content)
+    assert bytes(section.content[index_offset : index_offset + 4]) == bytes(4)
+
+    check, msg = lief.PE.check_layout(new)
+    assert check, msg
 
 
 def test_create_tls_with_raw_data(tmp_path: Path):

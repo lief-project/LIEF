@@ -115,9 +115,12 @@ ok_error_t Builder::build_tls() {
   if (is_created) {
     LIEF_DEBUG("Need to create a TLS section");
     Section tls_section(config_.tls_section);
+    const size_t tls_header_offset =
+        align(std::max(tls_data_.callbacks.size(), sizeof(uint32_t)),
+              sizeof(uint__));
+    const size_t tls_index_offset = tls_header_offset + sizeof(tls_header);
     const size_t allocated_size =
-        align(tls_data_.callbacks.size() + sizeof(tls_header) +
-                  /* index */ sizeof(uint__),
+        align(tls_index_offset + sizeof(uint__),
               binary_->optional_header().file_alignment());
 
     tls_section.reserve(allocated_size)
@@ -126,16 +129,15 @@ ok_error_t Builder::build_tls() {
         .add_characteristic(Section::CHARACTERISTICS::MEM_WRITE);
 
     Section* new_tls_section = binary_->add_section(tls_section);
-    vector_iostream write_strm = new_tls_section->edit();
-    write_strm.write(tls_data_.callbacks).write(sizeof(tls_header), 0).write(0);
+    new_tls_section->edit().write(tls_data_.callbacks);
 
-    tls_dir->RVA(new_tls_section->virtual_address() + write_strm.tellp());
+    tls_dir->RVA(new_tls_section->virtual_address() + tls_header_offset);
     tls_dir->size(sizeof(tls_header));
 
 
     if (tls->addressof_index() == 0) {
       tls->addressof_index(imagebase + new_tls_section->virtual_address() +
-                           tls_data_.callbacks.size() + sizeof(tls_header));
+                           tls_index_offset);
     }
 
     if (tls->addressof_callbacks() != 0) {
