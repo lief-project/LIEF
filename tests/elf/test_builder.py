@@ -495,6 +495,11 @@ def test_remove_segment(tmp_path: Path):
     elf.remove(lief.ELF.Segment.TYPE.NOTE)
     elf.remove(lief.ELF.Segment.TYPE.GNU_EH_FRAME)
 
+    # The sections must no longer reference the removed segments
+    eh_frame_hdr = elf.get_section(".eh_frame_hdr")
+    assert eh_frame_hdr is not None
+    assert [seg.type for seg in eh_frame_hdr.segments] == [lief.ELF.Segment.TYPE.LOAD]
+
     output = tmp_path / "lief-patchelf"
 
     elf.write(output)

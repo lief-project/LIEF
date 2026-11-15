@@ -1195,6 +1195,13 @@ void Binary::remove(const Segment& segment, bool clear) {
 
   std::unique_ptr<Segment> local_segment = std::move(*it_segment);
 
+  for (std::unique_ptr<Section>& section : sections_) {
+    auto& segments = section->segments_;
+    segments.erase(std::remove(segments.begin(), segments.end(),
+                               local_segment.get()),
+                   segments.end());
+  }
+
   if (clear) {
     local_segment->clear();
   }
