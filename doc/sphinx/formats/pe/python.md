@@ -7,6 +7,10 @@
 ```
 
 ```{eval-rst}
+.. autofunction:: lief.PE.parse_from_dump
+```
+
+```{eval-rst}
 .. autoclass:: lief.PE.ParserConfig
 ```
 

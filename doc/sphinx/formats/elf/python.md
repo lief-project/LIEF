@@ -7,6 +7,10 @@
 ```
 
 ```{eval-rst}
+.. autofunction:: lief.ELF.parse_from_dump
+```
+
+```{eval-rst}
 .. autoclass:: lief.ELF.ParserConfig
 ```
 

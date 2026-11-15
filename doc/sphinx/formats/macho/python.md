@@ -7,6 +7,10 @@
 ```
 
 ```{eval-rst}
+.. autofunction:: lief.MachO.parse_from_dump
+```
+
+```{eval-rst}
 .. autoclass:: lief.MachO.ParserConfig
 ```
 
@@ -428,6 +432,20 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+## Indirect Binding Info
+
+```{eval-rst}
+.. lief-inheritance:: lief._lief.MachO.IndirectBindingInfo
+  :top-classes: lief._lief.MachO.BindingInfo
+  :parts: 2
+```
+
+```{eval-rst}
+.. autoclass:: lief.MachO.IndirectBindingInfo
+```
+
+______________________________________________________________________
+
 ## Export Info
 
 ```{eval-rst}
@@ -678,6 +696,20 @@ ______________________________________________________________________
 
 ```{eval-rst}
 .. autoclass:: lief.MachO.LinkerOptHint
+```
+
+______________________________________________________________________
+
+## Atom Info
+
+```{eval-rst}
+.. lief-inheritance:: lief._lief.MachO.AtomInfo
+  :top-classes: lief._lief.MachO.LoadCommand
+  :parts: 2
+```
+
+```{eval-rst}
+.. autoclass:: lief.MachO.AtomInfo
 ```
 
 ______________________________________________________________________

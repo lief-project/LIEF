@@ -1200,8 +1200,8 @@
     :rust:method:`lief::macho::Binary::write_to_bytes [struct]`
     :rust:method:`lief::macho::Binary::write_to_bytes_with_config [struct]`
     :py:meth:`lief.MachO.Binary.write_to_bytes`
-    :cpp:func:`std::unique_ptr<Builder> LIEF::MachO::Binary::write(std::ostream &)`
-    :cpp:func:`std::unique_ptr<Builder> LIEF::MachO::Binary::write(std::ostream &, const Builder::config_t &)`
+    :cpp:func:`void LIEF::MachO::Binary::write(std::ostream &)`
+    :cpp:func:`void LIEF::MachO::Binary::write(std::ostream &, Builder::config_t)`
 
 
 .. |lief-macho-fatbinary-create| lief-api:: lief.MachO.FatBinary.create()
@@ -1211,8 +1211,8 @@
 
 .. |lief-macho-fatbinary-write| lief-api:: lief.MachO.FatBinary.write()
 
-    :py:meth:`lief.FatBinary.Binary.write`
-    :cpp:func:`LIEF::FatBinary::Binary::write`
+    :py:meth:`lief.MachO.FatBinary.write`
+    :cpp:func:`LIEF::MachO::FatBinary::write`
 
 .. |lief-macho-parser-config| lief-api:: lief.MachO.ParserConfig
 

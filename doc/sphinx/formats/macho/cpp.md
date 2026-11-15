@@ -302,6 +302,15 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+## Indirect Binding Info
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::IndirectBindingInfo
+   :project: lief
+```
+
+______________________________________________________________________
+
 ## Export Info
 
 ```{eval-rst}
@@ -459,6 +468,15 @@ ______________________________________________________________________
 
 ```{eval-rst}
 .. doxygenclass:: LIEF::MachO::LinkerOptHint
+   :project: lief
+```
+
+______________________________________________________________________
+
+## Atom Info Command
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::AtomInfo
    :project: lief
 ```
 
