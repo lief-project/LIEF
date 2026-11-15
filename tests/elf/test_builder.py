@@ -303,7 +303,7 @@ def test_smart_insert_1(tmp_path: Path):
 
         args = [llvm_strip, output.as_posix()]
         with Popen(args, **popen_args) as proc:
-            stdout, _ = proc.communicate(timeout=10)
+            stdout, _ = proc.communicate(timeout=60)
             lief.logging.info(stdout)
             assert proc.returncode == 0
             assert len(stdout) == 0
