@@ -92,6 +92,17 @@ ok_error_t Builder::build() {
     if (DynamicEntry* dt = binary_->get(DynamicEntry::TAG::VERNEEDNUM)) {
       binary_->remove(*dt);
     }
+
+    if (binary_->symbol_version_definition_.empty()) {
+      if (DynamicEntry* dt = binary_->get(DynamicEntry::TAG::VERSYM)) {
+        Section* sec = binary_->section_from_virtual_address(dt->value());
+
+        if (sec != nullptr && !sec->is_frame()) {
+          binary_->remove(*sec);
+        }
+        binary_->remove(*dt);
+      }
+    }
   }
 
   const Header::FILE_TYPE file_type = binary_->header().file_type();

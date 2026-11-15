@@ -246,6 +246,40 @@ def test_remove_req(tmp_path: Path):
             assert "fun6!" in stdout
 
 
+def test_remove_all_req(tmp_path: Path):
+    elf = parse_elf("ELF/test_897.elf")
+
+    assert len(elf.symbols_version_definition) == 0
+    assert elf.remove_version_requirement("libm.so.6")
+    assert elf.remove_version_requirement("libc.so.6")
+
+    out = tmp_path / "out.elf"
+    elf.write(out)
+
+    # The glibc crashes on a DT_VERSYM without DT_VERNEED and DT_VERDEF
+    new = lief.ELF.parse(out)
+    assert new is not None
+
+    assert len(new.symbols_version_requirement) == 0
+    assert not new.has(lief.ELF.DynamicEntry.TAG.VERNEED)
+    assert not new.has(lief.ELF.DynamicEntry.TAG.VERSYM)
+    assert new.get_section(".gnu.version") is None
+
+    check_layout(new)
+
+    if is_linux() and is_x86_64():
+        out.chmod(0o755)
+        proc = subprocess.run(
+            [out.as_posix()],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0
+        assert "fun6!" in proc.stdout
+
+
 @pytest.mark.private
 def test_verneed_vn_next_wrap_bounded():
     sample = get_sample("private/ELF/verneed_vn_next.elf")

@@ -62,6 +62,7 @@
     ``strip``.
   * The alignment of a ``LOAD`` segment implicitly added when adding a new section
     is now at least the page size.
+  * Remove ``DT_VERSYM/.gnu.version`` when the binary does not define versions.
 
 :COFF:
 
