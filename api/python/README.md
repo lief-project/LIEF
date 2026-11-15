@@ -57,4 +57,4 @@ Romain Thomas [@rh0main](https://x.com/rh0main)
 
 ______________________________________________________________________
 
-LIEF is provided under the [Apache 2.0 license](https://github.com/lief-project/LIEF/blob/0.15.1/LICENSE)
+LIEF is provided under the [Apache 2.0 license](https://github.com/lief-project/LIEF/blob/main/LICENSE)

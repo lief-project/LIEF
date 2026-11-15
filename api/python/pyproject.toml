@@ -27,9 +27,9 @@ cmake.version = ">=3.24"
 provider = {path = "backend", module = "dynamic_provider"}
 
 [project.urls]
-homepage = "https://lief-project.github.io/"
-documentation = "https://lief-project.github.io/doc/latest/"
+homepage = "https://lief.re/"
+documentation = "https://lief.re/doc/latest/"
 repository = "https://github.com/lief-project/LIEF"
-changelog = "https://lief-project.github.io/doc/latest/changelog.html"
+changelog = "https://lief.re/doc/latest/changelog.html"
 Funding = "https://github.com/sponsors/lief-project"
 Tracker = "https://github.com/lief-project/LIEF/issues"
