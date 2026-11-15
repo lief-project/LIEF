@@ -280,4 +280,66 @@ void swap_endian<ELF::details::Elf64_FileEntry>(
   swap_endian_fileentry(entry);
 }
 
+template<typename Elf_Prpsinfo>
+void swap_endian_prpsinfo(Elf_Prpsinfo* info) {
+  swap_endian(&info->pr_flag);
+  swap_endian(&info->pr_uid);
+  swap_endian(&info->pr_gid);
+  swap_endian(&info->pr_pid);
+  swap_endian(&info->pr_ppid);
+  swap_endian(&info->pr_pgrp);
+  swap_endian(&info->pr_sid);
+}
+
+template<>
+void swap_endian<ELF::details::Elf32_Prpsinfo>(
+    ELF::details::Elf32_Prpsinfo* info
+) {
+  swap_endian_prpsinfo(info);
+}
+
+template<>
+void swap_endian<ELF::details::Elf64_Prpsinfo>(
+    ELF::details::Elf64_Prpsinfo* info
+) {
+  swap_endian_prpsinfo(info);
+}
+
+template<typename Elf_Prstatus>
+void swap_endian_prstatus(Elf_Prstatus* status) {
+  swap_endian(&status->pr_info.si_signo);
+  swap_endian(&status->pr_info.si_code);
+  swap_endian(&status->pr_info.si_errno);
+  swap_endian(&status->pr_cursig);
+  swap_endian(&status->reserved);
+  swap_endian(&status->pr_sigpend);
+  swap_endian(&status->pr_sighold);
+  swap_endian(&status->pr_pid);
+  swap_endian(&status->pr_ppid);
+  swap_endian(&status->pr_pgrp);
+  swap_endian(&status->pr_sid);
+  swap_endian(&status->pr_utime.tv_sec);
+  swap_endian(&status->pr_utime.tv_usec);
+  swap_endian(&status->pr_stime.tv_sec);
+  swap_endian(&status->pr_stime.tv_usec);
+  swap_endian(&status->pr_cutime.tv_sec);
+  swap_endian(&status->pr_cutime.tv_usec);
+  swap_endian(&status->pr_cstime.tv_sec);
+  swap_endian(&status->pr_cstime.tv_usec);
+}
+
+template<>
+void swap_endian<ELF::details::Elf32_Prstatus>(
+    ELF::details::Elf32_Prstatus* status
+) {
+  swap_endian_prstatus(status);
+}
+
+template<>
+void swap_endian<ELF::details::Elf64_Prstatus>(
+    ELF::details::Elf64_Prstatus* status
+) {
+  swap_endian_prstatus(status);
+}
+
 }
