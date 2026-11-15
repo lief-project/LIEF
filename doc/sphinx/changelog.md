@@ -60,6 +60,8 @@
   * Fix the address of the bss-like sections when a segment is
     added to a PIE ELF. Its VA was shifted resulting in a broken binary after a
     ``strip``.
+  * The alignment of a ``LOAD`` segment implicitly added when adding a new section
+    is now at least the page size.
 
 :COFF:
 

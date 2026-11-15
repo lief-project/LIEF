@@ -521,6 +521,11 @@ Segment* Binary::add_segment<Header::FILE_TYPE::EXEC>(const Segment& segment,
   new_segment->file_offset(last_offset_aligned);
 
   init_alignment(*this, *new_segment, this->ptr_size());
+  // The loaders require the alignment of a LOAD segment to be a multiple of
+  // the page size (e.g. the alignment of the section added with add_section())
+  if (new_segment->is_load() && new_segment->alignment() < psize) {
+    new_segment->alignment(psize);
+  }
 
   if (base == 0) {
     uint64_t address_alignment = new_segment->alignment();
@@ -617,6 +622,11 @@ Segment* Binary::add_segment<Header::FILE_TYPE::DYN>(const Segment& segment,
   datahandler_->add(new_node);
 
   init_alignment(*this, *new_segment, ptr_size);
+  // The loaders require the alignment of a LOAD segment to be a multiple of
+  // the page size (e.g. the alignment of the section added with add_section())
+  if (new_segment->is_load() && new_segment->alignment() < psize) {
+    new_segment->alignment(psize);
+  }
 
   // We attempt to carry over the in-page offset for purpose of code or data
   // alignment.
