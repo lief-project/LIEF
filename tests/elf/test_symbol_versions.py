@@ -185,6 +185,7 @@ def test_remove_all_version(tmp_path: Path):
             assert "Hello World: 1" in stdout
 
 
+@pytest.mark.thread_unsafe(reason="test_897.elf uses the fixed path /tmp/test")
 def test_remove_req(tmp_path: Path):
     elf = parse_elf("ELF/test_897.elf")
     assert len(elf.symbols_version_requirement) == 2
@@ -246,6 +247,7 @@ def test_remove_req(tmp_path: Path):
             assert "fun6!" in stdout
 
 
+@pytest.mark.thread_unsafe(reason="test_897.elf uses the fixed path /tmp/test")
 def test_remove_all_req(tmp_path: Path):
     elf = parse_elf("ELF/test_897.elf")
 
