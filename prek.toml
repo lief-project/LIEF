@@ -4,251 +4,247 @@ default_install_hook_types = ["pre-commit", "pre-push"]
 
 [[repos]]
 repo = "local"
-hooks = [
-  {
-    id = "clang-format",
-    name = "format - clang-format",
-    language = "system",
-    entry = "clang-format -i",
-    files = "\\.(cpp|hpp|tcc|c)$",
-    stages = ["pre-commit"],
-  },
-  {
-    id = "format-tests-ruff",
-    name = "format(tests) - Ruff",
-    language = "system",
-    entry = "ruff format",
-    files = { glob = ["tests/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "format-backend-ruff",
-    name = "format(backend) - Ruff",
-    language = "system",
-    entry = "ruff format",
-    files = { glob = ["api/python/backend/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "format-doc-ruff",
-    name = "format(doc) - Ruff",
-    language = "system",
-    entry = "ruff format",
-    files = { glob = ["doc/code/python/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "format-rust",
-    name = "format - RustFmt",
-    language = "system",
-    entry = "rustfmt --edition 2024",
-    files = "\\.rs$",
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-bindings-python-ty",
-    name = "lint(bindings-python) - ty",
-    language = "system",
-    entry = "uv run ty check",
-    args = [
-      "--extra-search-path", "api/python",
-      "--extra-search-path", "api/python/backend",
-      "--config-file", "api/python/ty.toml"
-    ],
-    files = { glob = [
-      "api/python/lief/**/*.pyi",
-      "api/python/lief/**/*.py",
-      "api/python/backend/**/*.py",
-    ] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-tests-ty",
-    name = "lint(tests) - ty",
-    language = "system",
-    entry = "uv run ty check",
-    args = [
-      "--extra-search-path", "./api/python",
-      "--config-file", "./tests/ty.toml"
-    ],
-    files = { glob = ["tests/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-examples-ty",
-    name = "lint(examples) - ty",
-    language = "system",
-    entry = "uv run ty check",
-    args = [
-      "--extra-search-path", "api/python",
-      "--config-file", "api/python/examples/ty.toml"
-    ],
-    files = { glob = ["api/python/examples/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-doc-examples-ty",
-    name = "lint(doc) - ty",
-    language = "system",
-    entry = "uv run ty check",
-    args = [
-      "--extra-search-path", "./api/python/",
-      "--config-file", "./doc/code/python/ty.toml"
-    ],
-    files = { glob = ["doc/code/python/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-tests-ruff",
-    name = "lint(tests) - ruff",
-    language = "system",
-    entry = "ruff check",
-    #args = ["--fix"],
-    files = { glob = ["tests/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-examples-ruff",
-    name = "lint(examples) - ruff",
-    language = "system",
-    entry = "ruff check",
-    #args = ["--fix"],
-    files = { glob = ["api/python/examples/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-doc-ruff",
-    name = "lint(doc) - ruff",
-    language = "system",
-    entry = "ruff check",
-    #args = ["--fix"],
-    files = { glob = ["doc/code/python/**/*.py"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "harper-markdown",
-    name = "lint(markdown) - Harper",
-    language = "system",
-    entry = "uv run --active internal/scripts/harper_lint.py",
-    files = "\\.(md|markdown)$",
-    exclude = "^internal/",
-    stages = ["pre-commit"],
-  },
-  {
-    id = "harper-cpp",
-    name = "lint(cpp) - Harper",
-    language = "system",
-    entry = "uv run --active internal/scripts/harper_lint.py",
-    files = "\\.(cpp|hpp|tcc|c)$",
-    exclude = """(?x)(
-      third-party/
-      | nanobind/extra/
-      | ^src/frozen\\.hpp$
-      | ^modules/dyld-shared-cache/(
-          src/(patch_)?structures\\.hpp
-          | src/ObjC/lookup8\\.cpp
-          | include/dyldsc/iterator_range\\.hpp
-        )$
-    )""",
-    stages = ["pre-commit"],
-  },
-  {
-    id = "harper-python",
-    name = "lint(python) - Harper",
-    language = "system",
-    entry = "uv run --active internal/scripts/harper_lint.py",
-    files = "\\.py$",
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-doc-code-rust-clippy",
-    name = "lint - doc code - clippy",
-    language = "system",
-    entry = "cargo clippy",
-    args = [
-      "--no-deps",
-      "--manifest-path", "doc/code/rust/Cargo.toml",
-      "--", "-D", "warnings"
-    ],
-    pass_filenames = false,
-    files = { glob = ["doc/code/rust/**/*.rs"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-tool-rust-clippy",
-    name = "lint - tools - clippy",
-    language = "system",
-    entry = "cargo clippy",
-    args = [
-      "--no-deps",
-      "--manifest-path", "tools/Cargo.toml",
-      "--", "-D", "warnings"
-    ],
-    pass_filenames = false,
-    files = { glob = ["tools/**/*.rs"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "lint-core-rust-clippy",
-    name = "lint - core - clippy",
-    language = "system",
-    entry = "cargo clippy",
-    args = [
-      "--no-deps",
-      "--manifest-path", "api/rust/crates/Cargo.toml",
-      "--", "-D", "warnings"
-    ],
-    pass_filenames = false,
-    files = { glob = ["api/rust/crates/**/*.rs"] },
-    stages = ["pre-commit"],
-  },
-  {
-    id = "iwyu-lint",
-    name = "IWYU",
-    language = "system",
-    entry = "iwyu-lint",
-    args = [
-      "--no-insert",
-      #"--fix",
-      "--ignore", ".*third-party.*",
-      "--ignore", ".*spdlog.*",
-      "--ignore", ".*mbedtls.*",
-      "--ignore", ".*/psa/.*",
-      "--ignore", ".*nlohmann.*",
-      "--ignore", ".*frozen.*",
-      "--ignore", ".*nanobind.*",
-      "--ignore", ".*catch2.*",
-      "--ignore", ".*Catch2.*",
-      "--ignore", ".*utf8.*",
-      "--ignore", ".*utfcpp.*",
-    ],
-    files = {
-      glob = [
-        "api/**/*.cpp",
-        "api/**/*.hpp",
-        "api/**/*.h",
-        "src/**/*.cpp",
-        "src/**/*.hpp",
-        "modules/**/*.cpp",
-        "modules/**/*.hpp",
-        "include/**/*.hpp",
-      ]
-    },
-    stages = ["pre-commit"],
-  },
-  # ----------------------------------------------------------------------------
-  # Pre-push
-  # ----------------------------------------------------------------------------
-  {
-    id = "revgate",
-    name = "block private paths from being pushed",
-    language = "system",
-    entry = "revgate check",
-    args = [
-      "--config", "../revgate.toml",
-    ],
-    stages = ["pre-push"],
-    pass_filenames = false,
-    always_run = true,
-  },
+
+[[repos.hooks]]
+id = "clang-format"
+name = "format - clang-format"
+language = "system"
+entry = "clang-format -i"
+files = "\\.(cpp|hpp|tcc|c)$"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "format-tests-ruff"
+name = "format(tests) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["tests/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "format-backend-ruff"
+name = "format(backend) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["api/python/backend/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "format-doc-ruff"
+name = "format(doc) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["doc/code/python/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "format-rust"
+name = "format - RustFmt"
+language = "system"
+entry = "rustfmt --edition 2024"
+files = "\\.rs$"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-bindings-python-ty"
+name = "lint(bindings-python) - ty"
+language = "system"
+entry = "uv run ty check"
+args = [
+  "--extra-search-path", "api/python",
+  "--extra-search-path", "api/python/backend",
+  "--config-file", "api/python/ty.toml"
 ]
+files = { glob = [
+  "api/python/lief/**/*.pyi",
+  "api/python/lief/**/*.py",
+  "api/python/backend/**/*.py",
+] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-tests-ty"
+name = "lint(tests) - ty"
+language = "system"
+entry = "uv run ty check"
+args = [
+  "--extra-search-path", "./api/python",
+  "--config-file", "./tests/ty.toml"
+]
+files = { glob = ["tests/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-examples-ty"
+name = "lint(examples) - ty"
+language = "system"
+entry = "uv run ty check"
+args = [
+  "--extra-search-path", "api/python",
+  "--config-file", "api/python/examples/ty.toml"
+]
+files = { glob = ["api/python/examples/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-doc-examples-ty"
+name = "lint(doc) - ty"
+language = "system"
+entry = "uv run ty check"
+args = [
+  "--extra-search-path", "./api/python/",
+  "--config-file", "./doc/code/python/ty.toml"
+]
+files = { glob = ["doc/code/python/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-tests-ruff"
+name = "lint(tests) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["tests/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-examples-ruff"
+name = "lint(examples) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["api/python/examples/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-doc-ruff"
+name = "lint(doc) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["doc/code/python/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "harper-markdown"
+name = "lint(markdown) - Harper"
+language = "system"
+entry = "uv run --active internal/scripts/harper_lint.py"
+files = "\\.(md|markdown)$"
+exclude = "^internal/"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "harper-cpp"
+name = "lint(cpp) - Harper"
+language = "system"
+entry = "uv run --active internal/scripts/harper_lint.py"
+files = "\\.(cpp|hpp|tcc|c)$"
+exclude = """(?x)(
+  third-party/
+  | nanobind/extra/
+  | ^src/frozen\\.hpp$
+  | ^modules/dyld-shared-cache/(
+      src/(patch_)?structures\\.hpp
+      | src/ObjC/lookup8\\.cpp
+      | include/dyldsc/iterator_range\\.hpp
+    )$
+)"""
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "harper-python"
+name = "lint(python) - Harper"
+language = "system"
+entry = "uv run --active internal/scripts/harper_lint.py"
+files = "\\.py$"
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-doc-code-rust-clippy"
+name = "lint - doc code - clippy"
+language = "system"
+entry = "cargo clippy"
+args = [
+  "--no-deps",
+  "--manifest-path", "doc/code/rust/Cargo.toml",
+  "--", "-D", "warnings"
+]
+pass_filenames = false
+files = { glob = ["doc/code/rust/**/*.rs"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-tool-rust-clippy"
+name = "lint - tools - clippy"
+language = "system"
+entry = "cargo clippy"
+args = [
+  "--no-deps",
+  "--manifest-path", "tools/Cargo.toml",
+  "--", "-D", "warnings"
+]
+pass_filenames = false
+files = { glob = ["tools/**/*.rs"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-core-rust-clippy"
+name = "lint - core - clippy"
+language = "system"
+entry = "cargo clippy"
+args = [
+  "--no-deps",
+  "--manifest-path", "api/rust/crates/Cargo.toml",
+  "--", "-D", "warnings"
+]
+pass_filenames = false
+files = { glob = ["api/rust/crates/**/*.rs"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "iwyu-lint"
+name = "IWYU"
+language = "system"
+entry = "iwyu-lint"
+args = [
+  "--no-insert",
+  #"--fix",
+  "--ignore", ".*third-party.*",
+  "--ignore", ".*spdlog.*",
+  "--ignore", ".*mbedtls.*",
+  "--ignore", ".*/psa/.*",
+  "--ignore", ".*nlohmann.*",
+  "--ignore", ".*frozen.*",
+  "--ignore", ".*nanobind.*",
+  "--ignore", ".*catch2.*",
+  "--ignore", ".*Catch2.*",
+  "--ignore", ".*utf8.*",
+  "--ignore", ".*utfcpp.*",
+]
+files = { glob = [
+  "api/**/*.cpp",
+  "api/**/*.hpp",
+  "api/**/*.h",
+  "src/**/*.cpp",
+  "src/**/*.hpp",
+  "modules/**/*.cpp",
+  "modules/**/*.hpp",
+  "include/**/*.hpp",
+] }
+stages = ["pre-commit"]
+
+# ------------------------------------------------------------------------------
+# Pre-push
+# ------------------------------------------------------------------------------
+[[repos.hooks]]
+id = "revgate"
+name = "block private paths from being pushed"
+language = "system"
+entry = "revgate check"
+args = [
+  "--config", "../revgate.toml",
+]
+stages = ["pre-push"]
+pass_filenames = false
+always_run = true
