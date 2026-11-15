@@ -28,13 +28,14 @@ namespace LIEF::ELF {
 
 template<class ELF_T>
 inline result<CorePrPsInfo::info_t>
-    get_info_impl(const Note::description_t& description) {
+    get_info_impl(const Note::description_t& description, bool swap) {
   using Elf_Prpsinfo = typename ELF_T::Elf_Prpsinfo;
   CorePrPsInfo::info_t info;
   auto stream = SpanStream::from_vector(description);
   if (!stream) {
     return make_error_code(get_error(stream));
   }
+  stream->set_endian_swap(swap);
   auto raw = stream->read<Elf_Prpsinfo>();
   if (!raw) {
     return make_error_code(get_error(raw));
@@ -59,7 +60,7 @@ inline result<CorePrPsInfo::info_t>
 
 template<class ELF_T>
 inline ok_error_t write_info_impl(Note::description_t& description,
-                                  const CorePrPsInfo::info_t& info) {
+                                  const CorePrPsInfo::info_t& info, bool swap) {
   using Elf_Prpsinfo = typename ELF_T::Elf_Prpsinfo;
   Elf_Prpsinfo raw;
   std::memset(reinterpret_cast<void*>(&raw), 0, sizeof(Elf_Prpsinfo));
@@ -86,7 +87,7 @@ inline ok_error_t write_info_impl(Note::description_t& description,
   std::move(filename.begin(), filename.end(), raw.pr_fname);
   std::move(args.begin(), args.end(), raw.pr_psargs);
 
-  vector_iostream ios;
+  vector_iostream ios(swap);
   ios.write(raw);
   ios.move(description);
   return ok_t();
@@ -95,15 +96,15 @@ inline ok_error_t write_info_impl(Note::description_t& description,
 
 result<CorePrPsInfo::info_t> CorePrPsInfo::info() const {
   return class_ == Header::CLASS::ELF32 ?
-             get_info_impl<details::ELF32>(description_) :
-             get_info_impl<details::ELF64>(description_);
+             get_info_impl<details::ELF32>(description_, should_swap()) :
+             get_info_impl<details::ELF64>(description_, should_swap());
 }
 
 
 void CorePrPsInfo::info(const info_t& info) {
   class_ == Header::CLASS::ELF32 ?
-      write_info_impl<details::ELF32>(description_, info) :
-      write_info_impl<details::ELF64>(description_, info);
+      write_info_impl<details::ELF32>(description_, info, should_swap()) :
+      write_info_impl<details::ELF64>(description_, info, should_swap());
 }
 
 void CorePrPsInfo::accept(Visitor& visitor) const {

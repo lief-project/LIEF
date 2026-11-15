@@ -5088,7 +5088,7 @@ class Note(lief.Object):
 
     @overload
     @staticmethod
-    def create(name: str, original_type: int, description: Sequence[int], section_name: str, file_type: Header.FILE_TYPE = Header.FILE_TYPE.NONE, arch: ARCH = ARCH.NONE, cls: Header.CLASS = Header.CLASS.NONE) -> Optional[Note]: ...
+    def create(name: str, original_type: int, description: Sequence[int], section_name: str, file_type: Header.FILE_TYPE = Header.FILE_TYPE.NONE, arch: ARCH = ARCH.NONE, cls: Header.CLASS = Header.CLASS.NONE, endianness: Header.ELF_DATA = Header.ELF_DATA.LSB) -> Optional[Note]: ...
 
     @overload
     @staticmethod
@@ -5096,7 +5096,7 @@ class Note(lief.Object):
 
     @overload
     @staticmethod
-    def create(name: str, type: Note.TYPE, description: Sequence[int], section_name: str, arch: ARCH = ARCH.NONE, cls: Header.CLASS = Header.CLASS.NONE) -> Optional[Note]: ...
+    def create(name: str, type: Note.TYPE, description: Sequence[int], section_name: str, arch: ARCH = ARCH.NONE, cls: Header.CLASS = Header.CLASS.NONE, endianness: Header.ELF_DATA = Header.ELF_DATA.LSB) -> Optional[Note]: ...
 
     name: str
 

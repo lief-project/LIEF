@@ -29,7 +29,7 @@ namespace LIEF::ELF {
 
 template<class ELF_T>
 inline CorePrStatus::pr_status_t
-    get_status_impl(const Note::description_t& description) {
+    get_status_impl(const Note::description_t& description, bool swap) {
   using Elf_Prstatus = typename ELF_T::Elf_Prstatus;
   CorePrStatus::pr_status_t status;
 
@@ -37,6 +37,7 @@ inline CorePrStatus::pr_status_t
   if (!stream) {
     return {};
   }
+  stream->set_endian_swap(swap);
 
   auto raw_pr_status = stream->read<Elf_Prstatus>();
   if (!raw_pr_status) {
@@ -74,7 +75,7 @@ inline CorePrStatus::pr_status_t
 
 template<class ELF_T>
 inline Note::description_t
-    write_status_impl(const CorePrStatus::pr_status_t& status) {
+    write_status_impl(const CorePrStatus::pr_status_t& status, bool swap) {
   using Elf_Prstatus = typename ELF_T::Elf_Prstatus;
   Elf_Prstatus raw_pr_status;
 
@@ -106,7 +107,7 @@ inline Note::description_t
   raw_pr_status.pr_cstime.tv_sec = status.cstime.sec;
   raw_pr_status.pr_cstime.tv_usec = status.cstime.usec;
 
-  vector_iostream ios;
+  vector_iostream ios(swap);
   ios.write<Elf_Prstatus>(raw_pr_status);
   return ios.raw();
 }
@@ -114,7 +115,7 @@ inline Note::description_t
 template<class REG_T>
 inline result<uint64_t> get_reg_impl(REG_T reg,
                                      const Note::description_t& description,
-                                     Header::CLASS cls, ARCH arch) {
+                                     Header::CLASS cls, ARCH arch, bool swap) {
   if constexpr (std::is_same_v<REG_T, CorePrStatus::Registers::X86>) {
     if (arch != ARCH::I386) {
       return make_error_code(lief_errors::not_found);
@@ -145,6 +146,7 @@ inline result<uint64_t> get_reg_impl(REG_T reg,
   if (!stream) {
     return make_error_code(lief_errors::not_found);
   }
+  stream->set_endian_swap(swap);
 
   if (cls == Header::CLASS::ELF32) {
     stream->increment_pos(sizeof(details::ELF32::Elf_Prstatus));
@@ -172,7 +174,7 @@ inline result<uint64_t> get_reg_impl(REG_T reg,
 template<class REG_T>
 inline ok_error_t set_reg_impl(REG_T reg, uint64_t value,
                                Note::description_t& description, Header::CLASS cls,
-                               ARCH arch) {
+                               ARCH arch, bool swap) {
   if constexpr (std::is_same_v<REG_T, CorePrStatus::Registers::X86>) {
     if (arch != ARCH::I386) {
       return make_error_code(lief_errors::not_found);
@@ -200,7 +202,7 @@ inline ok_error_t set_reg_impl(REG_T reg, uint64_t value,
   }
 
   size_t offset = 0;
-  vector_iostream os;
+  vector_iostream os(swap);
   os.write(description);
 
   if (cls == Header::CLASS::ELF32) {
@@ -286,15 +288,16 @@ std::vector<uint64_t> CorePrStatus::register_values() const {
 
 CorePrStatus::pr_status_t CorePrStatus::status() const {
   if (class_ == Header::CLASS::ELF32) {
-    return get_status_impl<details::ELF32>(description_);
+    return get_status_impl<details::ELF32>(description_, should_swap());
   }
-  return get_status_impl<details::ELF64>(description_);
+  return get_status_impl<details::ELF64>(description_, should_swap());
 }
 
 void CorePrStatus::status(const pr_status_t& status) {
-  Note::description_t description = class_ == Header::CLASS::ELF32 ?
-                                        write_status_impl<details::ELF32>(status) :
-                                        write_status_impl<details::ELF64>(status);
+  Note::description_t description =
+      class_ == Header::CLASS::ELF32 ?
+          write_status_impl<details::ELF32>(status, should_swap()) :
+          write_status_impl<details::ELF64>(status, should_swap());
 
   if (description.empty()) {
     return;
@@ -308,35 +311,43 @@ void CorePrStatus::status(const pr_status_t& status) {
 }
 
 result<uint64_t> CorePrStatus::get(Registers::X86 reg) const {
-  return get_reg_impl<Registers::X86>(reg, description_, class_, arch_);
+  return get_reg_impl<Registers::X86>(reg, description_, class_, arch_,
+                                      should_swap());
 }
 
 result<uint64_t> CorePrStatus::get(Registers::X86_64 reg) const {
-  return get_reg_impl<Registers::X86_64>(reg, description_, class_, arch_);
+  return get_reg_impl<Registers::X86_64>(reg, description_, class_, arch_,
+                                         should_swap());
 }
 
 result<uint64_t> CorePrStatus::get(Registers::ARM reg) const {
-  return get_reg_impl<Registers::ARM>(reg, description_, class_, arch_);
+  return get_reg_impl<Registers::ARM>(reg, description_, class_, arch_,
+                                      should_swap());
 }
 
 result<uint64_t> CorePrStatus::get(Registers::AARCH64 reg) const {
-  return get_reg_impl<Registers::AARCH64>(reg, description_, class_, arch_);
+  return get_reg_impl<Registers::AARCH64>(reg, description_, class_, arch_,
+                                          should_swap());
 }
 
 ok_error_t CorePrStatus::set(Registers::X86 reg, uint64_t value) {
-  return set_reg_impl<Registers::X86>(reg, value, description_, class_, arch_);
+  return set_reg_impl<Registers::X86>(reg, value, description_, class_, arch_,
+                                      should_swap());
 }
 
 ok_error_t CorePrStatus::set(Registers::X86_64 reg, uint64_t value) {
-  return set_reg_impl<Registers::X86_64>(reg, value, description_, class_, arch_);
+  return set_reg_impl<Registers::X86_64>(reg, value, description_, class_, arch_,
+                                         should_swap());
 }
 
 ok_error_t CorePrStatus::set(Registers::ARM reg, uint64_t value) {
-  return set_reg_impl<Registers::ARM>(reg, value, description_, class_, arch_);
+  return set_reg_impl<Registers::ARM>(reg, value, description_, class_, arch_,
+                                      should_swap());
 }
 
 ok_error_t CorePrStatus::set(Registers::AARCH64 reg, uint64_t value) {
-  return set_reg_impl<Registers::AARCH64>(reg, value, description_, class_, arch_);
+  return set_reg_impl<Registers::AARCH64>(reg, value, description_, class_, arch_,
+                                          should_swap());
 }
 
 

@@ -56,8 +56,10 @@ class LIEF_API CorePrPsInfo : public Note {
     }
   };
   CorePrPsInfo(ARCH arch, Header::CLASS cls, std::string name, uint32_t type,
-               description_t description) :
-    Note(std::move(name), TYPE::CORE_PRPSINFO, type, std::move(description), ""),
+               description_t description,
+               Header::ELF_DATA endianness = Header::ELF_DATA::LSB) :
+    Note(std::move(name), TYPE::CORE_PRPSINFO, type, std::move(description), "",
+         endianness),
     arch_(arch),
     class_(cls) {}
 

@@ -188,8 +188,10 @@ class LIEF_API CorePrStatus : public Note {
 
   public:
   CorePrStatus(ARCH arch, Header::CLASS cls, std::string name, uint32_t type,
-               description_t description) :
-    Note(std::move(name), TYPE::CORE_PRSTATUS, type, std::move(description), ""),
+               description_t description,
+               Header::ELF_DATA endianness = Header::ELF_DATA::LSB) :
+    Note(std::move(name), TYPE::CORE_PRSTATUS, type, std::move(description), "",
+         endianness),
     arch_(arch),
     class_(cls) {}
 

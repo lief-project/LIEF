@@ -30,12 +30,13 @@ namespace LIEF::ELF {
 
 template<class ELF_T>
 inline result<uint64_t> get_impl(CoreAuxv::TYPE type,
-                                 const Note::description_t& desc) {
+                                 const Note::description_t& desc, bool swap) {
   using Elf_Auxv = typename ELF_T::Elf_Auxv;
   auto stream = SpanStream::from_vector(desc);
   if (!stream) {
     return make_error_code(get_error(stream));
   }
+  stream->set_endian_swap(swap);
   while (*stream) {
     auto auxv = stream->read<Elf_Auxv>();
     if (!auxv) {
@@ -55,12 +56,13 @@ inline result<uint64_t> get_impl(CoreAuxv::TYPE type,
 
 template<class ELF_T>
 inline std::map<CoreAuxv::TYPE, uint64_t>
-    get_values_impl(const Note::description_t& desc) {
+    get_values_impl(const Note::description_t& desc, bool swap) {
   using Elf_Auxv = typename ELF_T::Elf_Auxv;
   auto stream = SpanStream::from_vector(desc);
   if (!stream) {
     return {};
   }
+  stream->set_endian_swap(swap);
 
   std::map<CoreAuxv::TYPE, uint64_t> values;
   while (*stream) {
@@ -81,10 +83,11 @@ inline std::map<CoreAuxv::TYPE, uint64_t>
 
 template<class ELF_T>
 inline bool write_impl(Note::description_t& description,
-                       const std::map<CoreAuxv::TYPE, uint64_t>& values) {
+                       const std::map<CoreAuxv::TYPE, uint64_t>& values,
+                       bool swap) {
   using Elf_Auxv = typename ELF_T::Elf_Auxv;
   using ptr_t = typename ELF_T::uint;
-  vector_iostream io;
+  vector_iostream io(swap);
   io.reserve(values.size() * sizeof(Elf_Auxv));
 
   for (const auto& [type, value] : values) {
@@ -103,14 +106,14 @@ inline bool write_impl(Note::description_t& description,
 
 result<uint64_t> CoreAuxv::get(TYPE type) const {
   return class_ == Header::CLASS::ELF32 ?
-             get_impl<details::ELF32>(type, description_) :
-             get_impl<details::ELF64>(type, description_);
+             get_impl<details::ELF32>(type, description_, should_swap()) :
+             get_impl<details::ELF64>(type, description_, should_swap());
 }
 
 std::map<CoreAuxv::TYPE, uint64_t> CoreAuxv::values() const {
   return class_ == Header::CLASS::ELF32 ?
-             get_values_impl<details::ELF32>(description_) :
-             get_values_impl<details::ELF64>(description_);
+             get_values_impl<details::ELF32>(description_, should_swap()) :
+             get_values_impl<details::ELF64>(description_, should_swap());
 }
 
 
@@ -122,8 +125,8 @@ bool CoreAuxv::set(TYPE type, uint64_t value) {
 
 bool CoreAuxv::set(const std::map<TYPE, uint64_t>& values) {
   return class_ == Header::CLASS::ELF32 ?
-             write_impl<details::ELF32>(description_, values) :
-             write_impl<details::ELF64>(description_, values);
+             write_impl<details::ELF32>(description_, values, should_swap()) :
+             write_impl<details::ELF64>(description_, values, should_swap());
 }
 
 void CoreAuxv::dump(std::ostream& os) const {

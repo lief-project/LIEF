@@ -68,8 +68,10 @@ class LIEF_API CoreAuxv : public Note {
   };
 
   CoreAuxv(ARCH arch, Header::CLASS cls, std::string name, uint32_t type,
-           description_t description) :
-    Note(std::move(name), Note::TYPE::CORE_AUXV, type, std::move(description), ""),
+           description_t description,
+           Header::ELF_DATA endianness = Header::ELF_DATA::LSB) :
+    Note(std::move(name), Note::TYPE::CORE_AUXV, type, std::move(description), "",
+         endianness),
     arch_(arch),
     class_(cls) {}
 

@@ -34,6 +34,7 @@ void CoreFile::read_files() {
   if (!stream) {
     return;
   }
+  stream->set_endian_swap(should_swap());
 
   auto count = stream->read<Elf_Addr>();
   if (!count) {
@@ -74,7 +75,7 @@ void CoreFile::write_files() {
   using Elf_Addr = typename ELF_T::Elf_Addr;
   using Elf_FileEntry = typename ELF_T::Elf_FileEntry;
 
-  vector_iostream ios;
+  vector_iostream ios(should_swap());
   ios.write(static_cast<Elf_Addr>(files_.size()));
   ios.write(static_cast<Elf_Addr>(page_size_));
   for (const entry_t& entry : files_) {
@@ -94,8 +95,9 @@ void CoreFile::write_files() {
 }
 
 CoreFile::CoreFile(ARCH arch, Header::CLASS cls, std::string name, uint32_t type,
-                   Note::description_t description) :
-  Note(std::move(name), Note::TYPE::CORE_FILE, type, std::move(description), ""),
+                   Note::description_t description, Header::ELF_DATA endianness) :
+  Note(std::move(name), Note::TYPE::CORE_FILE, type, std::move(description), "",
+       endianness),
   arch_(arch),
   class_(cls) {
 

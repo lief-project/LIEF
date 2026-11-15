@@ -34,6 +34,7 @@
 #include "LIEF/iostream.hpp"
 #include "LIEF/utils.hpp"
 
+#include "endianness.hpp"
 #include "frozen.hpp"
 #include "internal_utils.hpp"
 #include "logging.hpp"
@@ -440,42 +441,27 @@ std::unique_ptr<Note> Note::create(BinaryStream& stream, std::string section_nam
 
   stream.align(sizeof(uint32_t));
 
-  std::vector<uint32_t> description;
-  std::vector<uint8_t> desc_tail;
+  description_t description;
   if (descsz > 0) {
-    const size_t nb_chunks = descsz / sizeof(uint32_t);
-    description.reserve(nb_chunks);
-    for (size_t i = 0; i < nb_chunks; ++i) {
-      if (const auto chunk = stream.read<uint32_t>()) {
-        description.push_back(*chunk);
-      } else {
-        break;
-      }
-    }
-
-    // The bytes after the last full chunk are followed by padding, which is
-    // not part of the description
-    if (descsz % sizeof(uint32_t) != 0 && description.size() == nb_chunks) {
-      stream.read_data(desc_tail, descsz % sizeof(uint32_t));
-    }
-
+    const uint64_t pos = stream.pos();
+    const uint64_t size = pos < stream.size() ? stream.size() - pos : 0;
+    stream.read_data(description, std::min<uint64_t>(descsz, size));
     stream.align(sizeof(uint32_t));
   }
-  std::vector<uint8_t> desc_bytes;
-  if (!description.empty()) {
-    const auto* start_ptr = reinterpret_cast<const uint8_t*>(description.data());
-    desc_bytes = {start_ptr, start_ptr + description.size() * sizeof(uint32_t)};
-  }
-  desc_bytes.insert(desc_bytes.end(), desc_tail.begin(), desc_tail.end());
 
-  return create(name, type, std::move(desc_bytes), std::move(section_name), ftype,
-                arch, cls);
+  const Header::ELF_DATA endianness = stream.should_swap() ?
+                                          SWAPPED_ENDIANNESS<Header::ELF_DATA> :
+                                          HOST_ENDIANNESS<Header::ELF_DATA>;
+
+  return create(name, type, std::move(description), std::move(section_name), ftype,
+                arch, cls, endianness);
 }
 
 std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
                                    description_t description,
                                    std::string section_name, ARCH arch,
-                                   Header::CLASS cls) {
+                                   Header::CLASS cls,
+                                   Header::ELF_DATA endianness) {
   std::string owner;
   auto res_owner = type_owner(ntype);
   if (res_owner) {
@@ -520,7 +506,8 @@ std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
         return nullptr;
       }
       return std::make_unique<CorePrStatus>(arch, cls, std::move(norm_name),
-                                            *int_type, std::move(description));
+                                            *int_type, std::move(description),
+                                            endianness);
     }
     case Note::TYPE::CORE_PRPSINFO:
     {
@@ -534,7 +521,8 @@ std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
         return nullptr;
       }
       return std::make_unique<CorePrPsInfo>(arch, cls, std::move(norm_name),
-                                            *int_type, std::move(description));
+                                            *int_type, std::move(description),
+                                            endianness);
     }
     case Note::TYPE::CORE_FILE:
     {
@@ -548,7 +536,7 @@ std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
         return nullptr;
       }
       return std::make_unique<CoreFile>(arch, cls, std::move(norm_name), *int_type,
-                                        std::move(description));
+                                        std::move(description), endianness);
     }
     case Note::TYPE::CORE_AUXV:
     {
@@ -562,14 +550,14 @@ std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
         return nullptr;
       }
       return std::make_unique<CoreAuxv>(arch, cls, std::move(norm_name), *int_type,
-                                        std::move(description));
+                                        std::move(description), endianness);
     }
     case Note::TYPE::CORE_SIGINFO:
     {
-      return std::unique_ptr<CoreSigInfo>(
-          new CoreSigInfo(std::move(norm_name), ntype, *int_type,
-                          std::move(description), std::move(section_name))
-      );
+      return std::unique_ptr<CoreSigInfo>(new CoreSigInfo(
+          std::move(norm_name), ntype, *int_type, std::move(description),
+          std::move(section_name), endianness
+      ));
     }
     case Note::TYPE::GNU_PROPERTY_TYPE_0:
     {
@@ -584,49 +572,53 @@ std::unique_ptr<Note> Note::create(std::string_view name, Note::TYPE ntype,
       }
       return std::make_unique<NoteGnuProperty>(arch, cls, std::move(norm_name),
                                                *int_type, std::move(description),
-                                               std::move(section_name));
+                                               std::move(section_name),
+                                               endianness);
     }
     case Note::TYPE::ANDROID_IDENT:
-      return std::unique_ptr<AndroidIdent>(
-          new AndroidIdent(std::move(norm_name), ntype, *int_type,
-                           std::move(description), std::move(section_name))
-      );
+      return std::unique_ptr<AndroidIdent>(new AndroidIdent(
+          std::move(norm_name), ntype, *int_type, std::move(description),
+          std::move(section_name), endianness
+      ));
     case Note::TYPE::QNX_STACK:
       return std::unique_ptr<QNXStack>(
           new QNXStack(std::move(norm_name), ntype, *int_type,
-                       std::move(description), std::move(section_name))
+                       std::move(description), std::move(section_name), endianness)
       );
     case Note::TYPE::GNU_ABI_TAG:
       return std::unique_ptr<NoteAbi>(
           new NoteAbi(std::move(norm_name), ntype, *int_type,
-                      std::move(description), std::move(section_name))
+                      std::move(description), std::move(section_name), endianness)
       );
 
     default:
       return std::unique_ptr<Note>(new Note(std::move(norm_name), ntype, *int_type,
                                             std::move(description),
-                                            std::move(section_name)));
+                                            std::move(section_name), endianness));
   }
   return nullptr;
 }
 
 
-std::unique_ptr<Note> Note::create(std::string_view name, uint32_t type,
-                                   description_t description,
-                                   std::string section_name,
-                                   Header::FILE_TYPE ftype, ARCH arch,
-                                   Header::CLASS cls) {
+std::unique_ptr<Note>
+    Note::create(std::string_view name, uint32_t type, description_t description,
+                 std::string section_name, Header::FILE_TYPE ftype, ARCH arch,
+                 Header::CLASS cls, Header::ELF_DATA endianness) {
   auto conv = Note::convert_type(ftype, type, name);
   if (!conv) {
     LIEF_DEBUG("Unsupported note type {:#x} for owner '{}'", type, name);
     return std::unique_ptr<Note>(new Note(std::string(name), Note::TYPE::UNKNOWN,
                                           type, std::move(description),
-                                          std::move(section_name)));
+                                          std::move(section_name), endianness));
   }
   return create(name, *conv, std::move(description), std::move(section_name), arch,
-                cls);
+                cls, endianness);
 }
 
+
+bool Note::should_swap() const {
+  return endianness_ == SWAPPED_ENDIANNESS<Header::ELF_DATA>;
+}
 
 uint64_t Note::size() const {
   uint64_t size = 0;
@@ -717,6 +709,7 @@ result<T> Note::read_at(size_t offset) const {
   if (!stream) {
     return make_error_code(get_error(stream));
   }
+  stream->set_endian_swap(should_swap());
   return stream->peek<T>(offset);
 }
 
@@ -736,7 +729,7 @@ result<std::string> Note::read_string_at(size_t offset, size_t max_size) const {
 template<class T>
 ok_error_t Note::write_at(size_t offset, const T& value) {
   Note::description_t original = description_;
-  vector_iostream ios;
+  vector_iostream ios(should_swap());
   ios.write(original);
   ios.seekp(offset);
   ios.write<T>(value);

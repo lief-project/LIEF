@@ -249,17 +249,9 @@ class LIEF_LOCAL ExeLayout : public Layout {
       // Alignment
       raw_notes.align(sizeof(uint32_t), 0);
 
-      // description content (manipulated in 4 byte/uint32_t chunks)
-      span<const uint8_t> description = note.description();
-      const auto* desc_ptr = reinterpret_cast<const uint32_t*>(description.data());
-      size_t i = 0;
-      for (; i < description.size() / sizeof(uint32_t); i++) {
-        raw_notes.write<uint32_t>(desc_ptr[i]);
-      }
-      if (description.size() % sizeof(uint32_t) != 0) {
-        raw_notes.write(description.subspan(i * sizeof(uint32_t)));
-        raw_notes.align(sizeof(uint32_t), 0);
-      }
+      // Then the description, as it is, followed by its padding
+      raw_notes.write(note.description());
+      raw_notes.align(sizeof(uint32_t), 0);
       notes_off_map_.emplace(&note, pos);
     }
     raw_notes.move(raw_notes_);

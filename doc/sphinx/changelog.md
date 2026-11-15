@@ -68,6 +68,7 @@
     table are duplicated in a page inserted before the first ``LOAD`` segment so
     that the original content keeps its virtual addresses. LIEF now uses this
     strategy by default for these binaries.
+  * Fix the descriptions of the notes in big-endian binaries
 
 :COFF:
 

@@ -162,16 +162,17 @@ class LIEF_API Note : public Object {
       create(std::string_view name, uint32_t type, description_t description,
              std::string section_name,
              Header::FILE_TYPE ftype = Header::FILE_TYPE::NONE,
-             ARCH arch = ARCH::NONE, Header::CLASS cls = Header::CLASS::NONE);
+             ARCH arch = ARCH::NONE, Header::CLASS cls = Header::CLASS::NONE,
+             Header::ELF_DATA endianness = Header::ELF_DATA::LSB);
 
   /// Create a new note from the given parameters. Additional information
   /// such as the architecture or the ELF class could be required for
   /// creating notes like Coredump notes.
-  static std::unique_ptr<Note> create(std::string_view name, TYPE type,
-                                      description_t description,
-                                      std::string section_name,
-                                      ARCH arch = ARCH::NONE,
-                                      Header::CLASS cls = Header::CLASS::NONE);
+  static std::unique_ptr<Note>
+      create(std::string_view name, TYPE type, description_t description,
+             std::string section_name, ARCH arch = ARCH::NONE,
+             Header::CLASS cls = Header::CLASS::NONE,
+             Header::ELF_DATA endianness = Header::ELF_DATA::LSB);
 
   /// Create a new note from the given stream. Additional information
   /// such as the architecture or the ELF class could be required for
@@ -260,12 +261,16 @@ class LIEF_API Note : public Object {
   protected:
   Note() = default;
   Note(std::string name, TYPE type, uint32_t original_type,
-       description_t description, std::string section) :
+       description_t description, std::string section,
+       Header::ELF_DATA endianness = Header::ELF_DATA::LSB) :
     name_(std::move(name)),
     type_(type),
     original_type_(original_type),
     description_(std::move(description)),
-    section_name_(std::move(section)) {}
+    section_name_(std::move(section)),
+    endianness_(endianness) {}
+
+  LIEF_LOCAL bool should_swap() const;
 
   template<class T>
   LIEF_LOCAL result<T> read_at(size_t offset) const;
@@ -283,6 +288,7 @@ class LIEF_API Note : public Object {
   uint32_t original_type_ = 0;
   description_t description_;
   std::string section_name_;
+  Header::ELF_DATA endianness_ = Header::ELF_DATA::LSB;
 };
 
 LIEF_API const char* to_string(Note::TYPE type);

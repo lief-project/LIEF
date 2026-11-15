@@ -1,3 +1,4 @@
+import struct
 import subprocess
 import sys
 from contextlib import redirect_stdout
@@ -143,6 +144,44 @@ def test_note_sizes():
     assert note.name == "ABC"
     assert bytes(note.description) == bytes([1, 2, 3, 4, 5])
     assert note.size == len(raw)
+
+    # The last note of a buffer may end without the padding
+    note = lief.ELF.Note.create(raw[:-3])
+    assert note is not None
+
+    assert bytes(note.description) == bytes([1, 2, 3, 4, 5])
+    assert note.size == len(raw)
+
+
+@pytest.mark.parametrize(
+    "sample, build_id",
+    [
+        ("ELF/s390x-linux-gnu-libc.so", "185860e3d912da825a8c8d034a532479af3b6617"),
+        ("ELF/elf_reader.mips.elf", "ef605a71894e0cca2ce9bf527512a4f17fdefbbd"),
+        ("ELF/elf_reader.xtensa.elf", "654221910701dfb17211ed3ba88bd03d18dcb8d6"),
+    ],
+)
+def test_big_endian_build_id(sample: str, build_id: str):
+    elf = parse_elf(sample)
+    note = elf.get(lief.ELF.Note.TYPE.GNU_BUILD_ID)
+    assert note is not None
+    assert bytes(note.description).hex() == build_id
+
+
+def test_big_endian_notes():
+    elf = parse_elf("ELF/s390x-linux-gnu-libc.so")
+    note = elf.get(lief.ELF.Note.TYPE.GNU_ABI_TAG)
+    assert isinstance(note, lief.ELF.NoteAbi)
+
+    assert bytes(note.description) == struct.pack(">4I", 0, 3, 2, 0)
+    assert note.abi == lief.ELF.NoteAbi.ABI.LINUX
+    assert note.version == [3, 2, 0]
+
+    elf = parse_elf("ELF/elf-HPUX-ia64-bash")
+    descriptions = [bytes(note.description) for note in elf.notes]
+    assert b"shell.c\n/var/bintmp/bash-4.2.045\nANSI C 32 bits\n1298898282\0" in (
+        descriptions
+    )
 
 
 @pytest.mark.parametrize("original_type", [0x100, 0x101])

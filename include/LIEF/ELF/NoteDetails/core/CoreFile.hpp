@@ -47,7 +47,8 @@ class LIEF_API CoreFile : public Note {
 
   public:
   CoreFile(ARCH arch, Header::CLASS cls, std::string name, uint32_t type,
-           Note::description_t description);
+           Note::description_t description,
+           Header::ELF_DATA endianness = Header::ELF_DATA::LSB);
 
   std::unique_ptr<Note> clone() const override {
     return std::unique_ptr<Note>(new CoreFile(*this));

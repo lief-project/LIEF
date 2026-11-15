@@ -88,12 +88,13 @@ void create<Note>(nb::module_& m) {
 
   const auto create_overload_0 =
       nb::overload_cast<std::string_view, uint32_t, Note::description_t,
-                        std::string, Header::FILE_TYPE, ARCH, Header::CLASS>(
-          &Note::create
-      );
+                        std::string, Header::FILE_TYPE, ARCH, Header::CLASS,
+                        Header::ELF_DATA>(&Note::create);
   const auto create_overload_1 =
       nb::overload_cast<std::string_view, Note::TYPE, Note::description_t,
-                        std::string, ARCH, Header::CLASS>(&Note::create);
+                        std::string, ARCH, Header::CLASS, Header::ELF_DATA>(
+          &Note::create
+      );
   note.def_static(
           "create", create_overload_0,
           R"doc(
@@ -104,7 +105,7 @@ void create<Note>(nb::module_& m) {
           )doc"_doc,
           "name"_a, "original_type"_a, "description"_a, "section_name"_a,
           "file_type"_a = Header::FILE_TYPE::NONE, "arch"_a = ARCH::NONE,
-          "cls"_a = Header::CLASS::NONE
+          "cls"_a = Header::CLASS::NONE, "endianness"_a = Header::ELF_DATA::LSB
   )
 
       .def_static(
@@ -135,7 +136,8 @@ void create<Note>(nb::module_& m) {
                   be needed.
                   )doc"_doc,
                   "name"_a, "type"_a, "description"_a, "section_name"_a,
-                  "arch"_a = ARCH::NONE, "cls"_a = Header::CLASS::NONE)
+                  "arch"_a = ARCH::NONE, "cls"_a = Header::CLASS::NONE,
+                  "endianness"_a = Header::ELF_DATA::LSB)
 
       .def_prop_rw("name", nb::overload_cast<>(&Note::name, nb::const_),
                    nb::overload_cast<std::string>(&Note::name),

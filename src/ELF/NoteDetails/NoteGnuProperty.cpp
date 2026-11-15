@@ -60,6 +60,7 @@ inline std::unique_ptr<NoteGnuProperty::Property>
   }
 
   SpanStream content = std::move(*res_content);
+  content.set_endian_swap(stream.should_swap());
   const uint32_t type = *res_type;
   if (GNU_PROPERTY_LOPROC <= type && type <= GNU_PROPERTY_HIPROC) {
     if (arch == ARCH::X86_64 || arch == ARCH::IAMCU || arch == ARCH::I386) {
@@ -134,6 +135,7 @@ NoteGnuProperty::properties_t NoteGnuProperty::properties() const {
     LIEF_WARN("Failed to create stream");
     return {};
   }
+  stream->set_endian_swap(should_swap());
   const bool is64 = arch_ == ARCH::IA_64 || arch_ == ARCH::AARCH64 ||
                     arch_ == ARCH::LOONGARCH || arch_ == ARCH::X86_64;
 
