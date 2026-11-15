@@ -241,6 +241,23 @@ class LIEF_API Binary : public LIEF::Binary {
      * enforcement.
      */
     SEGMENT_GAP,
+
+
+    /**
+     * For a non-PIE image only: duplicate backward the ELF header and the
+     * segments table. The new PHDR table is located between the former ELF
+     * header and the new one.
+     *
+     * This strategy ensures that the virtual addresses stay exactly at the
+     * same place as in the unmodified binary.
+     *
+     * It requires the first LOAD segment to map the ELF header and the
+     * segments table, and the page before this segment to be free.
+     *
+     * Credit: this is the layout that patchelf uses for the non-PIE
+     * executables (`ET_EXEC`).
+     */
+    EXEC_BACKWARD,
   };
 
   /// This enum defines where the content of a newly added section should be
@@ -1257,7 +1274,9 @@ class LIEF_API Binary : public LIEF::Binary {
 
   LIEF_LOCAL uint64_t relocate_phdr_table_auto(size_t required_segments = 1);
   LIEF_LOCAL uint64_t reuse_phdr_table();
+  LIEF_LOCAL uint64_t reuse_phdr_table_backward();
   LIEF_LOCAL uint64_t relocate_phdr_table_pie();
+  LIEF_LOCAL uint64_t relocate_phdr_table_backward(size_t required_segments = 1);
   LIEF_LOCAL uint64_t relocate_phdr_table_v1();
   LIEF_LOCAL uint64_t relocate_phdr_table_v2();
   LIEF_LOCAL uint64_t relocate_phdr_table_v3();

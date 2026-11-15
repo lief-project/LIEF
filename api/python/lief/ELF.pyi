@@ -587,6 +587,8 @@ class Binary(lief.Binary):
 
         SEGMENT_GAP = 4
 
+        EXEC_BACKWARD = 5
+
     class SEC_INSERT_POS(enum.Enum):
         AUTO = 0
 

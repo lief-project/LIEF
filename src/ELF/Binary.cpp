@@ -2862,6 +2862,7 @@ uint64_t Binary::relocate_phdr_table(PHDR_RELOC type) {
     case PHDR_RELOC::SEGMENT_GAP: return relocate_phdr_table_v1();
     case PHDR_RELOC::BSS_END: return relocate_phdr_table_v2();
     case PHDR_RELOC::BINARY_END: return relocate_phdr_table_v3();
+    case PHDR_RELOC::EXEC_BACKWARD: return relocate_phdr_table_backward();
     case PHDR_RELOC::AUTO:
     default: return relocate_phdr_table_auto();
   }
@@ -2874,7 +2875,7 @@ uint64_t Binary::relocate_phdr_table(PHDR_RELOC type) {
 uint64_t Binary::reuse_phdr_table() {
   const Segment* pt_phdr = get(Segment::TYPE::PHDR);
   if (pt_phdr == nullptr) {
-    return 0;
+    return reuse_phdr_table_backward();
   }
 
   const uint64_t phdr_offset = header_.program_headers_offset();
@@ -2920,6 +2921,64 @@ uint64_t Binary::reuse_phdr_table() {
   return phdr_offset;
 }
 
+uint64_t Binary::reuse_phdr_table_backward() {
+  // Without PT_PHDR (static binaries), the space left by
+  // `relocate_phdr_table_backward()` is fingerprinted by its layout: the segment
+  // table is padded with null bytes up to the former ELF header.
+  if (header_.file_type() != Header::FILE_TYPE::EXEC) {
+    return 0;
+  }
+
+  const Segment* first_load = segment_from_offset(Segment::TYPE::LOAD, 0);
+  if (first_load == nullptr) {
+    return 0;
+  }
+
+  const uint64_t phdr_offset = header_.program_headers_offset();
+
+  const uint64_t phdr_size = type() == Header::CLASS::ELF32 ?
+                                 sizeof(details::ELF32::Elf_Phdr) :
+                                 sizeof(details::ELF64::Elf_Phdr);
+
+  const uint64_t phdr_end =
+      phdr_offset + (uint64_t)header_.numberof_segments() * phdr_size;
+
+  const span<const uint8_t> content = first_load->content();
+  if (phdr_offset == 0 || phdr_end >= content.size()) {
+    return 0;
+  }
+
+  const auto former_header =
+      std::find_if_not(content.begin() + phdr_end, content.end(),
+                       [](uint8_t byte) { return byte == 0; });
+
+  const uint64_t padding_end = std::distance(content.begin(), former_header);
+
+  const Header::identity_t& identity = header_.identity();
+  if (padding_end % page_size() != 0 ||
+      content.size() - padding_end < identity.size())
+  {
+    return 0;
+  }
+
+  if (!std::equal(identity.begin(), identity.end(), former_header)) {
+    return 0;
+  }
+
+  const size_t available = (padding_end - phdr_end) / phdr_size;
+  if (available == 0) {
+    return 0;
+  }
+
+  LIEF_DEBUG("Reusing the current segment table location ({:#x}) which can "
+             "still hold {} segments",
+             phdr_offset, available);
+
+  phdr_reloc_info_.new_offset = phdr_offset;
+  phdr_reloc_info_.nb_segments = available;
+  return phdr_offset;
+}
+
 uint64_t Binary::relocate_phdr_table_auto(size_t required_segments) {
   if (phdr_reloc_info_.new_offset > 0 &&
       phdr_reloc_info_.nb_segments >= required_segments)
@@ -2953,6 +3012,14 @@ uint64_t Binary::relocate_phdr_table_auto(size_t required_segments) {
   if (is_dyn && !(has_phdr_s || has_interp_s) && !has_ep) {
     // See libm-ubuntu24.so
     if (offset = relocate_phdr_table_pie();
+        offset > 0 && phdr_reloc_info_.nb_segments >= required_segments)
+    {
+      return offset;
+    }
+  }
+
+  if (is_exec) {
+    if (offset = relocate_phdr_table_backward(required_segments);
         offset > 0 && phdr_reloc_info_.nb_segments >= required_segments)
     {
       return offset;
@@ -3073,6 +3140,169 @@ uint64_t Binary::relocate_phdr_table_pie() {
   if (header().entrypoint() >= from) {
     header().entrypoint(header().entrypoint() + shift);
   }
+  return phdr_offset;
+}
+
+uint64_t Binary::relocate_phdr_table_backward(size_t required_segments) {
+  // 0x40000           PT_LOAD   |
+  // +-------------+ <--------+  |  +-------------+ <-------+
+  // | Ehdr        |          |  |  | New Ehdr    |         |    ^
+  // +-------------+ <-+      |  |  +-------------+ <-+     |    |
+  // | Phdr        |   | PHDR |  |  | New Phdr    |   |     |    |
+  // |             |   |      |  |  |             |   |     |    |
+  // +-------------+ <-+      |  |  +-------------+ <-+     |    |
+  // |      .      |          |  |  |      .      |         |    |
+  // |      .      |          |  |  |      .      | -pagesz |    |
+  // |      .      |          |  |  | + Page size |    ^    |    |
+  // |      .      |          |  |  |      .      |    |    |    |
+  // |      .      |          .  |  |      .      |    |    |    |
+  // |             |          .  |  +-------------+ 0x40000 +----+
+  //                             |  | Old Ehdr    |         |    |
+  //                             |  +-------------+         |    |
+  //                             |  | Old Phdr    |         |    |
+  //                                |             |         |    |
+  //                                +-------------+         |    v
+  //                                |             |
+  //                                |             |
+  //  ----------------------------------------------------------------------
+  //
+  // This strategy prepends a complete ELF Header + Segment table and the
+  // original ones are shifted by a page size. The new ELF Header is mapped
+  // at `imagebase - pagesz` while the original one stays at `imagebase`.
+  // The same address shift happens for the segments table referenced by
+  // `PT_PHDR`.
+  //
+  // This strategy keeps the original address at their original place.
+  //
+  // NOTE: This code is inspired by patchelf: https://github.com/NixOS/patchelf
+
+  LIEF_DEBUG("Relocating PHDR Table (EXEC)");
+
+  if (phdr_reloc_info_.new_offset > 0) {
+    return phdr_reloc_info_.new_offset;
+  }
+
+  Header& header = this->header();
+  if (header.file_type() != Header::FILE_TYPE::EXEC) {
+    return 0;
+  }
+
+  const uint64_t phdr_offset = header.program_headers_offset();
+
+  const uint64_t phdr_size = type() == Header::CLASS::ELF32 ?
+                                 sizeof(details::ELF32::Elf_Phdr) :
+                                 sizeof(details::ELF64::Elf_Phdr);
+  const uint64_t phdr_end = phdr_offset + phdr_size * segments_.size();
+
+  if (phdr_offset == 0) {
+    return 0;
+  }
+
+  // Locate the load segment that wraps the ELF header
+  Segment* first_load = segment_from_offset(Segment::TYPE::LOAD, 0);
+  if (first_load == nullptr) {
+    return 0;
+  }
+
+  if (first_load->file_offset() != 0 || phdr_end > first_load->physical_size()) {
+    LIEF_DEBUG("The segments table is not mapped by the first LOAD segment");
+    return 0;
+  }
+
+  const uint64_t shift = layout_pagesize();
+
+  if (phdr_end + required_segments * phdr_size > shift) {
+    LIEF_DEBUG("The segments table ({:#x}) does not fit in the new page",
+               phdr_end);
+    return 0;
+  }
+
+  // Lowest address allowed by the kernel to map a binary
+  static constexpr uint64_t MIN_ADDRESS = 0x10000;
+
+  if (first_load->virtual_address() < MIN_ADDRESS + shift) {
+    LIEF_DEBUG("The first LOAD segment can't be extended backward ({:#x})",
+               first_load->virtual_address());
+    return 0;
+  }
+
+  const uint64_t new_page = first_load->virtual_address() - shift;
+
+  const auto is_mapped_in_new_page = [&](const std::unique_ptr<Segment>& S) {
+    const uint64_t end = align(S->virtual_address() + S->virtual_size(), shift);
+    if (!S->is_load()) {
+      return false;
+    }
+    return new_page < end && S->virtual_address() < first_load->virtual_address();
+  };
+
+  if (std::any_of(segments_.begin(), segments_.end(), is_mapped_in_new_page)) {
+    LIEF_DEBUG("The page before the first LOAD segment is already mapped");
+    return 0;
+  }
+
+  if (auto alloc = datahandler_->make_hole(0, shift); !alloc) {
+    LIEF_ERR("Allocation failed");
+    return 0;
+  }
+
+  for (std::unique_ptr<Segment>& S : segments_) {
+    if (S->is_phdr()) {
+      assert(S->virtual_address() > 0);
+      S->virtual_address(S->virtual_address() - shift);
+      if (S->physical_address() > 0) {
+        S->physical_address(S->physical_address() - shift);
+      }
+
+      S->virtual_size(shift - phdr_offset);
+      S->physical_size(shift - phdr_offset);
+
+      continue;
+    }
+
+    if (S.get() == first_load) {
+      assert(S->virtual_address() > 0);
+      S->virtual_address(S->virtual_address() - shift);
+      if (S->physical_address() > 0) {
+        S->physical_address(S->physical_address() - shift);
+      }
+
+      S->virtual_size(S->virtual_size() + shift);
+      S->physical_size(S->physical_size() + shift);
+
+      if (first_load->alignment() > shift &&
+          first_load->virtual_address() % first_load->alignment() != 0)
+      {
+        first_load->alignment(shift);
+      }
+      continue;
+    }
+
+    if (S->file_offset() > 0 || S->physical_size() > 0) {
+      S->file_offset(S->file_offset() + shift);
+    }
+    // The alignment must remain consistent with the new offset
+    if (S->is_load() && S->alignment() > shift) {
+      const uint64_t alignment =
+          (S->virtual_address() - S->file_offset()) % S->alignment();
+      if (alignment != 0) {
+        S->alignment(shift);
+      }
+    }
+  }
+
+  for (std::unique_ptr<Section>& S : sections_) {
+    if (!S->is_frame() && S->file_offset() > 0) {
+      S->file_offset(S->file_offset() + shift);
+    }
+  }
+
+  if (header.section_headers_offset() > 0) {
+    header.section_headers_offset(header.section_headers_offset() + shift);
+  }
+
+  phdr_reloc_info_.new_offset = phdr_offset;
+  phdr_reloc_info_.nb_segments = (shift - phdr_end) / phdr_size;
   return phdr_offset;
 }
 
@@ -3377,7 +3607,8 @@ uint64_t Binary::relocate_phdr_table_v1() {
   // to consider this relocation valid
   static constexpr auto MIN_POTENTIAL_SIZE = 2;
 
-  // Check if we already relocated the segment table in the largest segment's cave
+  // Check if we already relocated the segment table in the largest segment's
+  // cave
   if (phdr_reloc_info_.new_offset > 0) {
     return phdr_reloc_info_.new_offset;
   }
@@ -3808,5 +4039,4 @@ std::ostream& Binary::print(std::ostream& os) const {
 }
 
 Binary::~Binary() = default;
-
 }

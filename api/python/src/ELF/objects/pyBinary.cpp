@@ -104,6 +104,21 @@ void create<Binary>(nb::module_& m) {
              The new segments table is relocated between two LOAD segments.
              This kind of relocation is only doable when there is an alignment
              enforcement.
+             )delim"_doc)
+      .value("EXEC_BACKWARD", Binary::PHDR_RELOC::EXEC_BACKWARD,
+             R"delim(
+             For a non-PIE image only: duplicate backward the ELF header and the
+             segments table. The new PHDR table is located between the former ELF
+             header and the new one.
+
+             This strategy ensures that the virtual addresses stay exactly at the
+             same place as in the unmodified binary.
+
+             It requires the first LOAD segment to map the ELF header and the
+             segments table, and the page before this segment to be free.
+
+             Credit: this is the layout that patchelf uses for the non-PIE
+             executables (``ET_EXEC``).
              )delim"_doc);
 
   nb::enum_<Binary::SEC_INSERT_POS>(bin, "SEC_INSERT_POS", R"delim(

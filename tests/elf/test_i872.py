@@ -50,6 +50,7 @@ def test_issue_872(tmp_path: Path):
         lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
         lief.ELF.Binary.PHDR_RELOC.FILE_END,
         lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
     ],
 )
 def test_static_musl(tmp_path: Path, mode):
@@ -84,6 +85,7 @@ def test_static_musl(tmp_path: Path, mode):
         lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
         lief.ELF.Binary.PHDR_RELOC.FILE_END,
         lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
     ],
 )
 def test_static_musl_bss(tmp_path: Path, mode):
@@ -118,6 +120,7 @@ def test_static_musl_bss(tmp_path: Path, mode):
         lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
         lief.ELF.Binary.PHDR_RELOC.FILE_END,
         lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
     ],
 )
 def test_static(tmp_path: Path, mode):
@@ -152,6 +155,7 @@ def test_static(tmp_path: Path, mode):
         lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
         lief.ELF.Binary.PHDR_RELOC.FILE_END,
         lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
     ],
 )
 def test_static_bss(tmp_path: Path, mode):
@@ -187,6 +191,7 @@ def test_static_bss(tmp_path: Path, mode):
         lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
         lief.ELF.Binary.PHDR_RELOC.FILE_END,
         lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
     ],
 )
 def test_docker_init(tmp_path: Path, mode):
@@ -217,7 +222,12 @@ def test_docker_init(tmp_path: Path, mode):
 
 @pytest.mark.linux("x86-64")
 @pytest.mark.parametrize(
-    "mode", [lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP, lief.ELF.Binary.PHDR_RELOC.BSS_END]
+    "mode",
+    [
+        lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP,
+        lief.ELF.Binary.PHDR_RELOC.BSS_END,
+        lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD,
+    ],
 )
 def test_python312d(tmp_path: Path, mode: lief.ELF.Binary.PHDR_RELOC):
     sample = Path(get_sample("ELF/python3.12d"))
@@ -240,6 +250,9 @@ def test_python312d(tmp_path: Path, mode: lief.ELF.Binary.PHDR_RELOC):
 
     if mode == lief.ELF.Binary.PHDR_RELOC.BSS_END:
         assert delta_size < 0x6000
+
+    if mode == lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD:
+        assert delta_size < 0x3000
 
     if glibc_version() >= (2, 38):
         outpath.chmod(outpath.stat().st_mode | stat.S_IEXEC)

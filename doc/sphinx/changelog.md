@@ -63,6 +63,11 @@
   * The alignment of a ``LOAD`` segment implicitly added when adding a new section
     is now at least the page size.
   * Remove ``DT_VERSYM/.gnu.version`` when the binary does not define versions.
+  * Add the ``EXEC_BACKWARD`` strategy to relocate
+    the segments table of the non-PIE executables. The ELF header and the
+    table are duplicated in a page inserted before the first ``LOAD`` segment so
+    that the original content keeps its virtual addresses. LIEF now uses this
+    strategy by default for these binaries.
 
 :COFF:
 

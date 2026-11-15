@@ -638,3 +638,224 @@ def test_symtab_info(tmp_path: Path):
     for idx, sym in enumerate(elf.symtab_symbols):
         is_local = sym.binding == lief.ELF.Symbol.BINDING.LOCAL
         assert is_local == (idx < symtab.information), sym.name
+
+
+def test_exec_backward(tmp_path: Path):
+    elf = parse_elf("ELF/ELF64_x86-64_binary_hello-c.bin")
+    phoff = elf.header.program_header_offset
+    loads = [s for s in elf.segments if s.type == lief.ELF.Segment.TYPE.LOAD]
+    base = min(s.virtual_address for s in loads)
+
+    lief.logging.enable_debug()
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) == phoff
+
+    elf.add(lief.ELF.DynamicEntryRunPath("/" + "x" * 0x200))
+
+    output = tmp_path / "hello-c.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert new.header.program_header_offset == phoff
+
+    loads = [s for s in new.segments if s.type == lief.ELF.Segment.TYPE.LOAD]
+    first = min(loads, key=lambda s: s.virtual_address)
+    assert first.file_offset == 0
+    assert first.virtual_address == base - 0x1000
+    for seg in loads:
+        assert (seg.virtual_address - seg.file_offset) % seg.alignment == 0
+
+    # Linux < 5.18 computes AT_PHDR from the first LOAD segment
+    phdr = new.get(lief.ELF.Segment.TYPE.PHDR)
+    assert phdr is not None
+    assert phdr.virtual_address == first.virtual_address + phoff
+
+    if is_linux() and is_x86_64():
+        output.chmod(0o755)
+        with Popen(
+            [output.as_posix()],
+            universal_newlines=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        ) as proc:
+            assert proc.stdout is not None
+            stdout = proc.stdout.read()
+            proc.poll()
+            assert "Hello" in stdout
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "test.clang.lld.norosegment.nopie.bin",
+        "test.clang.lld.tbss.tdata.nopie.bin",
+    ],
+)
+def test_exec_backward_null_alignment(tmp_path: Path, sample: str):
+    """
+    lld sets the alignment of PT_GNU_STACK to 0
+    """
+    elf = parse_elf(f"ELF/batch-x86-64/{sample}")
+    stack = elf.get(lief.ELF.Segment.TYPE.GNU_STACK)
+    assert stack is not None
+    assert stack.alignment == 0
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) > 0
+
+    output = tmp_path / sample
+    elf.write(output)
+    check_layout(output)
+
+
+def test_exec_backward_capacity(tmp_path: Path):
+    sample = get_path_sample("ELF/ELF64_x86-64_binary_hello-c.bin")
+    elf = parse_elf(sample)
+    base = elf.imagebase
+    former_header = sample.read_bytes()[: elf.header.header_size]
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) > 0
+
+    phdr = elf.get(lief.ELF.Segment.TYPE.PHDR)
+    assert phdr is not None
+    assert phdr.virtual_address + phdr.virtual_size == base
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.content = [0] * 0x100
+
+    # Add segments until the table is full
+    assert any(elf.add(segment) is None for _ in range(100))
+
+    output = tmp_path / "hello-c.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    header = new.header
+    table_size = header.numberof_segments * header.program_header_size
+    assert new.imagebase + header.program_header_offset + table_size == base
+    content = new.get_content_from_virtual_address(base, len(former_header))
+    assert bytes(content) == former_header
+
+    if is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")
+
+
+def test_exec_backward_relocated_table(tmp_path: Path):
+    elf = parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+    base = elf.imagebase
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP) > 0x1000
+
+    output = tmp_path / "ls.bin"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) == 0
+    assert elf.imagebase == base
+
+
+def test_exec_backward_mapped_page(tmp_path: Path):
+    """
+    The first LOAD segment can't be extended over another LOAD segment
+    """
+    elf = parse_elf("ELF/ELF64_x86-64_binary_hello-c.bin")
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) > 0
+    base = elf.imagebase
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.virtual_address = base - 0x1000
+    segment.content = [0] * 0x100
+    assert elf.add(segment) is not None
+
+    output = tmp_path / "hello-c.bin"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    check_layout(elf)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) == 0
+
+    first_load = elf.segment_from_offset(0)
+    assert first_load is not None
+    assert first_load.virtual_address == base
+
+
+def test_exec_backward_physical_address():
+    elf = parse_elf("ELF/elf-HPUX-ia64-bash")
+    assert all(segment.physical_address == 0 for segment in elf.segments)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD) > 0
+    assert all(segment.physical_address == 0 for segment in elf.segments)
+
+
+def test_exec_backward_static(tmp_path: Path):
+    """
+    A static binary has no PT_PHDR segment to describe the room left in the
+    inserted page
+    """
+    sample = get_path_sample("ELF/i872_hello.elf")
+    elf = parse_elf(sample)
+    assert not elf.has(lief.ELF.Segment.TYPE.PHDR)
+    base = elf.imagebase
+    former_header = sample.read_bytes()[: elf.header.header_size]
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.content = [0] * 0x100
+
+    output = tmp_path / "hello.elf"
+    for _ in range(3):
+        assert elf.add(segment) is not None
+        elf.write(output)
+        elf = parse_elf(output)
+        assert elf.imagebase == base - 0x1000
+
+    # Add segments until the table is full
+    assert any(elf.add(segment) is None for _ in range(100))
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    header = new.header
+    table_size = header.numberof_segments * header.program_header_size
+    assert new.imagebase + header.program_header_offset + table_size == base
+    content = new.get_content_from_virtual_address(base, len(former_header))
+    assert bytes(content) == former_header
+
+    if is_linux() and is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")
+
+
+def test_exec_backward_static_padding(tmp_path: Path):
+    """
+    The inserted page is only reused when the table is followed by null bytes
+    """
+    elf = parse_elf("ELF/i872_hello.elf")
+    base = elf.imagebase
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.content = [0] * 0x100
+    assert elf.add(segment) is not None
+
+    output = tmp_path / "hello.elf"
+    elf.write(output)
+
+    raw = bytearray(output.read_bytes())
+    assert raw[0xFFF] == 0
+    raw[0xFFF] = 1
+    output.write_bytes(raw)
+
+    elf = parse_elf(output)
+    assert elf.imagebase == base - 0x1000
+    assert elf.add(segment) is not None
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert new.imagebase == base - 0x2000
+    assert new.get_content_from_virtual_address(base - 1, 1)[0] == 1

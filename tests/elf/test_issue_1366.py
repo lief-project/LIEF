@@ -162,6 +162,7 @@ def test_reuse_last_phdr_slots(tmp_path: Path):
     """A builder batch can reuse a reservation with three slots left."""
     output = tmp_path / "reused-phdr.elf"
     elf = parse_elf("ELF/nopie_bss_671.elf")
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END)
 
     for value in range(7):
         _add_read_load(elf, value)
@@ -191,6 +192,7 @@ def test_builder_reused_phdr_capacity(tmp_path: Path):
     """A multi-segment rebuild must not partially consume a reservation."""
     output = tmp_path / "one-phdr-slot.elf"
     elf = parse_elf("ELF/nopie_bss_671.elf")
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END)
 
     for value in range(9):
         _add_read_load(elf, value)

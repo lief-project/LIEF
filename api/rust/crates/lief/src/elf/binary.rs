@@ -61,6 +61,10 @@ enum_from_int! {
         BINARY_END = 3,
         /// Relocate between two LOAD segments
         SEGMENT_GAP = 4,
+        /// Duplicate the ELF header and the PHDR table in a page inserted before
+        /// the first LOAD segment (non-PIE executables only). The original
+        /// content keeps its virtual addresses
+        EXEC_BACKWARD = 5,
     }
 }
 

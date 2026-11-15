@@ -26,6 +26,7 @@ def test_issue_671(tmp_path: Path):
     """
     binary_name = "nopie_bss_671.elf"
     target = parse_elf(f"ELF/{binary_name}")
+    target.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END)
 
     for s in filter(lambda e: e.exported, target.symtab_symbols):
         target.add_dynamic_symbol(s)

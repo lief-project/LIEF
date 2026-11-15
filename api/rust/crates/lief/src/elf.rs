@@ -11,7 +11,6 @@
 //! ```
 
 use crate::common::AsFFI;
-use crate::enum_from_int;
 use lief_ffi as ffi;
 use std::path::Path;
 
@@ -67,35 +66,8 @@ pub use symbol_versioning::{
 #[doc(inline)]
 pub use parser_config::Config as ParserConfig;
 
-enum_from_int! {
-    /// Strategy used for relocating the PHDR table
-    #[allow(non_camel_case_types)]
-    PhdrReloc: u32 {
-        /// Let LIEF choose the best strategy
-        AUTO = 0,
-        /// Shift content after the PHDR table (PIE binaries only)
-        PIE_SHIFT = 1,
-        /// Relocate the PHDR after the first BSS-like segment
-        BSS_END = 2,
-        /// Relocate at the end of the binary
-        BINARY_END = 3,
-        /// Relocate between two LOAD segments
-        SEGMENT_GAP = 4,
-    }
-}
-
-enum_from_int! {
-    /// Strategy for inserting a new section
-    #[allow(non_camel_case_types)]
-    SecInsertPos: u32 {
-        /// Let LIEF choose the best strategy
-        AUTO = 0,
-        /// Insert after the last segment offset, before debug info
-        POST_SEGMENT = 1,
-        /// Insert after the last section offset, at binary end
-        POST_SECTION = 2,
-    }
-}
+#[doc(inline)]
+pub use binary::{PhdrReloc, SecInsertPos};
 
 /// Parse an ELF file from the given filepath
 pub fn parse<P: AsRef<Path>>(path: P) -> Option<Binary> {

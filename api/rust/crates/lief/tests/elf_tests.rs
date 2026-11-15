@@ -422,3 +422,19 @@ fn test_remove_segment_section_if() {
     assert_eq!(elf.sections().count(), nb_sections - 1);
     assert!(elf.section_by_name(".comment").is_none());
 }
+
+#[test]
+fn test_layout_strategies() {
+    use lief::elf::{PhdrReloc, SecInsertPos};
+
+    let path = utils::get_elf_sample("ELF64_x86-64_binary_hello-c.bin").unwrap();
+    let mut elf = lief::elf::Binary::parse(path).unwrap();
+    let phdr_offset = elf.header().program_headers_offset();
+
+    let new_offset = elf.relocate_phdr_table(PhdrReloc::EXEC_BACKWARD);
+    assert_eq!(new_offset, phdr_offset);
+
+    let section = lief::elf::Section::new_with_name(".lief");
+    let added = elf.add_section(&section, true, SecInsertPos::AUTO);
+    assert!(added.is_some());
+}
