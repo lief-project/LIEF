@@ -1242,6 +1242,8 @@ class LIEF_API Binary : public LIEF::Binary {
   LIEF_LOCAL void shift_dynamic_entries(uint64_t from, uint64_t shift);
   LIEF_LOCAL void shift_symbols(uint64_t from, uint64_t shift);
   LIEF_LOCAL void shift_relocations(uint64_t from, uint64_t shift);
+  LIEF_LOCAL void shift_section_indices(size_t idx, bool removed);
+  LIEF_LOCAL void unlink(const Section& section);
 
   template<class ELF_T>
   LIEF_LOCAL void fix_got_entries(uint64_t from, uint64_t shift);

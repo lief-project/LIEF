@@ -7,6 +7,7 @@ from pathlib import Path
 from subprocess import Popen
 
 import lief
+import pytest
 from utils import (
     check_layout,
     get_sample,
@@ -14,6 +15,7 @@ from utils import (
     is_aarch64,
     is_linux,
     is_x86_64,
+    parse_elf,
 )
 
 CWD = Path(__file__).parent
@@ -110,3 +112,86 @@ def test_gcc(tmp_path: Path):
             stdout = P.stdout.read().decode("utf8")
             lief.logging.info(stdout)
             assert re.search(r"LIEF is Working", stdout) is not None
+
+
+@pytest.mark.private
+def test_section_indices(tmp_path: Path):
+    def _section_refs(elf: lief.ELF.Binary) -> list[tuple[str, str]]:
+        """section xref as a list of `(name, ref)`"""
+        SHN_LORESERVE = 0xFF00
+
+        names = [str(section.name) for section in elf.sections]
+        refs = []
+        for idx, section in enumerate(elf.sections):
+            if section.link != 0:
+                refs.append((f"{names[idx]}.link", names[section.link]))
+
+            if section.has(lief.ELF.Section.FLAGS.INFO_LINK):
+                refs.append((f"{names[idx]}.info", names[section.information]))
+
+        for sym in [*elf.symtab_symbols, *elf.dynamic_symbols]:
+            if 0 < sym.shndx < SHN_LORESERVE:
+                refs.append((str(sym.name), names[sym.shndx]))
+        return sorted(refs)
+
+    elf = parse_elf("private/ELF/test_section_indices.elf")
+
+    expected = _section_refs(elf)
+
+    section = lief.ELF.Section(".lief.test", lief.ELF.Section.TYPE.PROGBITS)
+    section += lief.ELF.Section.FLAGS.ALLOC
+    section.content = list(b"LIEF" * 8)
+
+    assert elf.add(section, loaded=True) is not None
+
+    names = [section.name for section in elf.sections]
+    assert names.index(".lief.test") < len(names) - 1
+
+    added = tmp_path / "main.added"
+    elf.write(added)
+
+    elf = lief.ELF.parse(added)
+    assert elf is not None
+
+    assert _section_refs(elf) == expected
+
+    elf.remove_section(".lief.test", clear=True)
+    removed = tmp_path / "main.removed"
+    elf.write(removed)
+
+    elf = lief.ELF.parse(removed)
+    assert elf is not None
+    assert _section_refs(elf) == expected
+
+    for output in (added, removed):
+        check_layout(output)
+
+        if is_linux():
+            output.chmod(0o755)
+            assert subprocess.run([output], check=False).returncode == 42
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "ELF/ELF64_x86-64_binary_hello-c.bin",
+        "ELF/ELF64_x86-64_library_libadd.so",
+    ],
+)
+def test_loaded_section_alignment(sample: str):
+    # The alignment of the section must not be used for its LOAD segment: the
+    # alignment of a LOAD segment must be a multiple of the page size.
+    elf = lief.ELF.parse(get_sample(sample))
+    assert elf is not None
+    section = lief.ELF.Section(".lief.test", lief.ELF.Section.TYPE.PROGBITS)
+    section += lief.ELF.Section.FLAGS.ALLOC
+    section.alignment = 4
+    section.content = list(b"LIEF" * 8)
+    added = elf.add(section, loaded=True)
+    assert added is not None
+    segments = list(added.segments)
+    assert len(segments) == 1
+    assert segments[0].type == lief.ELF.Segment.TYPE.LOAD
+    assert segments[0].alignment >= 0x1000
+    assert segments[0].alignment % 0x1000 == 0
+    assert added.alignment == 4

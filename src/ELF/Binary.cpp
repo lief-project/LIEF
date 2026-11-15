@@ -60,6 +60,16 @@
 
 namespace LIEF::ELF {
 
+inline uint32_t remap(size_t ref_idx, uint32_t target_idx, bool removed) {
+  if (target_idx < ref_idx) {
+    return target_idx;
+  }
+
+  if (!removed) {
+    return target_idx + 1;
+  }
+  return target_idx == ref_idx ? 0 : target_idx - 1;
+}
 
 inline size_t get_relocation_sizeof(const Binary& bin, const Relocation& R) {
   const bool is64 = bin.type() == Header::CLASS::ELF64;
@@ -194,18 +204,8 @@ void Binary::remove(const Section& section, bool clear) {
                    sections.end());
   }
 
-  // Patch Section link
-  for (std::unique_ptr<Section>& section : sections_) {
-    if (section->link() == idx) {
-      section->link(0);
-      continue;
-    }
-
-    if (section->link() > idx) {
-      section->link(section->link() - 1);
-      continue;
-    }
-  }
+  unlink(*s);
+  shift_section_indices(idx, /*removed=*/true);
 
   if (clear) {
     s->clear(0);
@@ -1888,6 +1888,62 @@ void Binary::shift_sections(uint64_t from, uint64_t shift, bool shift_address) {
   }
 }
 
+void Binary::unlink(const Section& section) {
+  for (symbols_t* symbols : {&dynamic_symbols_, &symtab_symbols_}) {
+    for (std::unique_ptr<Symbol>& sym : *symbols) {
+      if (sym->section_ != &section) {
+        continue;
+      }
+      sym->section_ = nullptr;
+
+      if (sym->type() == Symbol::TYPE::SECTION) {
+        sym->shndx(Symbol::SECTION_INDEX::UNDEF);
+      }
+    }
+  }
+
+  for (std::unique_ptr<Relocation>& reloc : relocations_) {
+    if (reloc->section_ == &section) {
+      reloc->section_ = nullptr;
+    }
+    if (reloc->symbol_table_ == &section) {
+      reloc->symbol_table_ = nullptr;
+    }
+  }
+}
+
+void Binary::shift_section_indices(size_t idx, bool removed) {
+  static constexpr uint32_t SHN_LORESERVE = 0xff00;
+
+  for (std::unique_ptr<Section>& section : sections_) {
+    section->link(remap(idx, section->link(), removed));
+
+    // whether `sh_info` is used as a section index
+    const bool is_info_sec_idx = section->type() == Section::TYPE::REL ||
+                                 section->type() == Section::TYPE::RELA ||
+                                 section->has(Section::FLAGS::INFO_LINK);
+    if (is_info_sec_idx) {
+      section->information(remap(idx, section->information(), removed));
+    }
+  }
+
+  for (symbols_t* symbols : {&dynamic_symbols_, &symtab_symbols_}) {
+    for (std::unique_ptr<Symbol>& sym : *symbols) {
+      const uint16_t shndx = sym->shndx();
+      if (shndx < idx || shndx >= SHN_LORESERVE) {
+        continue;
+      }
+
+      // keep the index but set unlink() set SECTION_INDEX::UNDEF
+      if (removed && shndx == idx) {
+        continue;
+      }
+
+      sym->shndx(remap(idx, shndx, removed));
+    }
+  }
+}
+
 void Binary::shift_segments(uint64_t from, uint64_t shift) {
 
   LIEF_DEBUG("Shifting segments by {:#x} from {:#x}", shift, from);
@@ -3539,12 +3595,7 @@ Section* Binary::add_section(std::unique_ptr<Section> sec) {
     sec_ptr = sections_.emplace_back(std::move(sec)).get();
   } else {
     size_t idx = std::distance(sections_.begin(), it_new_sec_place);
-    for (const auto& section : sections_) {
-      const uint32_t link = section->link();
-      if (link >= idx) {
-        section->link(link + 1);
-      }
-    }
+    shift_section_indices(idx, /*removed=*/false);
     if (header_.section_name_table_idx() >= idx) {
       header_.section_name_table_idx(header_.section_name_table_idx() + 1);
     }
