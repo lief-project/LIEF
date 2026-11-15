@@ -1,5 +1,6 @@
 [rules]
 unused-type-ignore-comment = "ignore"
 unused-ignore-comment = "ignore"
-unresolved-attribute = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 unsupported-operator = "ignore"
