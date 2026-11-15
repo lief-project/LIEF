@@ -1867,7 +1867,11 @@ void Binary::accept(LIEF::Visitor& visitor) const {
   visitor.visit(*this);
 }
 
-void Binary::shift_sections(uint64_t from, uint64_t shift) {
+void Binary::shift_sections(uint64_t from, uint64_t shift, bool shift_address) {
+  // Note about shift_address:
+  // When the content is only moved in the file like after the last segment,
+  // we must keep section VA. In particular, bss-like section whose offset
+  // is the end of the segment must keep its address
   LIEF_DEBUG("[+] Shift Sections");
   for (std::unique_ptr<Section>& section : sections_) {
     if (section->is_frame()) {
@@ -1876,7 +1880,7 @@ void Binary::shift_sections(uint64_t from, uint64_t shift) {
     if (section->file_offset() >= from) {
       LIEF_DEBUG("[BEFORE] {}", to_string(*section));
       section->file_offset(section->file_offset() + shift);
-      if (section->virtual_address() > 0) {
+      if (shift_address && section->virtual_address() > 0) {
         section->virtual_address(section->virtual_address() + shift);
       }
       LIEF_DEBUG("[AFTER ] {}", to_string(*section));
@@ -3049,7 +3053,7 @@ uint64_t Binary::relocate_phdr_table_v3() {
   const size_t new_segtbl_sz =
       (header.numberof_segments() + USER_SEGMENTS) * phdr_size;
   const uint64_t delta = last_off_aligned - last_off + new_segtbl_sz;
-  shift_sections(last_off, delta);
+  shift_sections(last_off, delta, /*shift_address=*/false);
 
   uint64_t sections_tbl_off = header.section_headers_offset() + delta;
   header.section_headers_offset(sections_tbl_off);

@@ -57,6 +57,9 @@
   * Fix the ``sh_info`` value of ``.symtab`` after the binary is written: it was
     set to the index of the first exported symbol instead of the first non-local
     symbol.
+  * Fix the address of the bss-like sections when a segment is
+    added to a PIE ELF. Its VA was shifted resulting in a broken binary after a
+    ``strip``.
 
 :COFF:
 

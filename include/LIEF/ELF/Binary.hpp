@@ -1236,7 +1236,8 @@ class LIEF_API Binary : public LIEF::Binary {
   LIEF_LOCAL void patch_addend(Relocation& relocatio, uint64_t from,
                                uint64_t shift);
 
-  LIEF_LOCAL void shift_sections(uint64_t from, uint64_t shift);
+  LIEF_LOCAL void shift_sections(uint64_t from, uint64_t shift,
+                                 bool shift_address = true);
   LIEF_LOCAL void shift_segments(uint64_t from, uint64_t shift);
   LIEF_LOCAL void shift_dynamic_entries(uint64_t from, uint64_t shift);
   LIEF_LOCAL void shift_symbols(uint64_t from, uint64_t shift);

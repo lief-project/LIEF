@@ -278,3 +278,38 @@ def test_issue_1333(tmp_path: Path, sample: Path):
     new_seg = new.segment_from_offset(off)
     assert new_seg is not None
     assert new_seg.virtual_address == va
+
+
+@pytest.mark.parametrize(
+    "sample", ["ELF/ls-glibc2.40-relr.elf", "ELF/libcrypto.so", "ELF/python3.12d"]
+)
+def test_add_segment_bss(tmp_path: Path, sample: str):
+    """
+    Adding a segment must not change the address of the bss-like sections,
+    whose offset is the end of the content of their segment
+    """
+    elf = parse_elf(sample)
+    nobits = {
+        s.name: s.virtual_address
+        for s in elf.sections
+        if s.type == lief.ELF.Section.TYPE.NOBITS
+    }
+    assert len(nobits) > 0
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.content = [0xCC] * 0x40
+    assert elf.add(segment) is not None
+
+    out = tmp_path / Path(sample).name
+    elf.write(out)
+    check_layout(out)
+
+    new = lief.ELF.parse(out)
+    assert new is not None
+
+    for name, address in nobits.items():
+        assert isinstance(name, str)
+        section = new.get_section(name)
+        assert section is not None
+        assert section.virtual_address == address, name

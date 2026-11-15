@@ -633,7 +633,7 @@ Segment* Binary::add_segment<Header::FILE_TYPE::DYN>(const Segment& segment,
 
   const uint64_t delta = last_offset_aligned + segmentsize - last_offset;
 
-  shift_sections(last_offset, delta);
+  shift_sections(last_offset, delta, /*shift_address=*/false);
 
   new_segment->file_offset(last_offset_aligned);
   if (base == 0) {
@@ -858,7 +858,7 @@ Section* Binary::add_section</*loaded=*/false>(const Section& section,
   }
 
   const uint64_t delta = section.size();
-  shift_sections(last_offset, delta);
+  shift_sections(last_offset, delta, /*shift_address=*/false);
 
   auto alloc = datahandler_->make_hole(last_offset, section.size());
   if (!alloc) {
