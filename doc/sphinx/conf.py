@@ -61,7 +61,7 @@ suppress_warnings = ["config.cache"]
 
 project = "LIEF"
 html_title = "LIEF Documentation"
-copyright = "2020, Quarkslab"
+copyright = "2017 - 2026, R. Thomas"
 author = "Romain Thomas"
 
 language = "en"

@@ -216,11 +216,11 @@ int main(int argc, char** argv) {
 
 ### Authors
 
-Romain Thomas ([@rh0main](https://www.romainthomas.fr/)) - Formerly at [Quarkslab](https://www.quarkslab.com)
+Romain Thomas ([@rh0main](https://www.romainthomas.fr/))
 
 ### License
 
-[Apache 2.0](https://github.com/lief-project/LIEF/blob/1.0.0/LICENSE).
+[Apache 2.0](https://github.com/lief-project/LIEF/blob/main/LICENSE).
 
 ### BibTeX
 
@@ -228,7 +228,7 @@ Romain Thomas ([@rh0main](https://www.romainthomas.fr/)) - Formerly at [Quarksla
 @MISC {LIEF,
   author       = "Romain Thomas",
   title        = "LIEF - Library to Instrument Executable Formats",
-  howpublished = "https://lief.quarkslab.com/",
+  howpublished = "https://lief.re/",
   month        = "apr",
   year         = "2017"
 }
