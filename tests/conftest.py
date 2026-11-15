@@ -2,6 +2,7 @@
 Module containing configuration functions for Pytest.
 """
 
+from collections.abc import Iterator
 from typing import cast
 
 import lief
@@ -94,3 +95,10 @@ def pytest_runtest_setup(item: pytest.Function):
         "--skip-runtime"
     ):
         pytest.skip("Skipping runtime tests")
+
+
+@pytest.fixture(autouse=True)
+def restore_logging_level() -> Iterator[None]:
+    level = lief.logging.get_level()
+    yield
+    lief.logging.set_level(level)
