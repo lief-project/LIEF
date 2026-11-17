@@ -21,6 +21,7 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include "LIEF/endianness_support.hpp"
 #include "LIEF/errors.hpp"
 #include "LIEF/utils.hpp"
 #include "LIEF/version.h"
@@ -34,82 +35,50 @@
 
 namespace LIEF {
 
-template<typename octet_iterator>
-result<uint32_t> next(octet_iterator& it, octet_iterator end) {
-  using namespace utf8;
-  using namespace utf8::internal;
-  octet_iterator start = it;
-  internal::utf_error err_code = validate_next(it, end);
-  switch (err_code) {
-    case UTF8_OK: break;
-    case NOT_ENOUGH_ROOM: return make_error_code(lief_errors::data_too_large);
-    case INVALID_LEAD:
-    case INCOMPLETE_SEQUENCE:
-    case OVERLONG_SEQUENCE:
-    case INVALID_CODE_POINT: return make_error_code(lief_errors::read_error);
+inline std::u16string host_order_utf16(const char16_t* buffer, size_t size,
+                                       bool remove_null_char) {
+  constexpr char16_t BYTE_ORDER_MARK = 0xFEFF;
+  constexpr char16_t SWAPPED_BYTE_ORDER_MARK = 0xFFFE;
+
+  std::u16string_view str(buffer, size);
+  if (remove_null_char) {
+    str = str.substr(0, str.find(u'\0'));
   }
-  return utf8::unchecked::next(start);
+
+  std::u16string units(str);
+  if (!units.empty() && units.front() == SWAPPED_BYTE_ORDER_MARK) {
+    for (char16_t& unit : units) {
+      swap_endian(&unit);
+    }
+  }
+
+  if (!units.empty() && units.front() == BYTE_ORDER_MARK) {
+    units.erase(units.begin());
+  }
+  return units;
 }
 
 result<std::string> u16tou8(const char16_t* buffer, size_t size,
                             bool remove_null_char) {
-  using namespace utf8::internal;
-  if (remove_null_char) {
-    size = std::find(buffer, buffer + size, u'\0') - buffer;
+  const std::u16string units = host_order_utf16(buffer, size, remove_null_char);
+  if (!utf8::is_valid16(units.begin(), units.end())) {
+    return make_error_code(lief_errors::conversion_error);
   }
 
-  if (size == 0) {
-    return std::string();
-  }
-
-  const bool swapped = (buffer[0] == 0xFFFE);
-
-  const auto get = [&](size_t idx) -> uint32_t {
-    const uint16_t value = buffer[idx];
-    return swapped ? uint16_t((value >> 8) | (value << 8)) : value;
-  };
-
-  std::string name;
-  auto out = std::back_inserter(name);
-  size_t i = 0;
-
-  if (get(0) == 0xFEFF) {
-    i = 1;
-  }
-
-  while (i < size) {
-    uint32_t cp = get(i++);
-    if (is_lead_surrogate(cp) && i < size && is_trail_surrogate(get(i))) {
-      cp = (cp << 10) + get(i++) + SURROGATE_OFFSET;
-    } else if (is_surrogate(cp)) {
-      return make_error_code(lief_errors::conversion_error);
-    }
-    out = utf8::unchecked::append(cp, out);
-  }
-  return name;
+  std::string out;
+  utf8::unchecked::utf16to8(units.begin(), units.end(), std::back_inserter(out));
+  return out;
 }
 
 
 result<std::u16string> u8tou16(std::string_view string) {
-  using namespace utf8::internal;
-  std::u16string name;
-  auto start = string.begin();
-  auto end = string.end();
-  auto res = std::back_inserter(name);
-  while (start < end) {
-    auto cp = next(start, end);
-    if (!cp) {
-      return make_error_code(lief_errors::conversion_error);
-    }
-    uint32_t cp_val = *cp;
-    if (cp_val > 0xffff) {
-      *res++ = uint16_t((cp_val >> 10) + LEAD_OFFSET);
-      *res++ = uint16_t((cp_val & 0x3ff) + TRAIL_SURROGATE_MIN);
-    } else {
-      *res++ = uint16_t(cp_val);
-    }
+  if (!utf8::is_valid(string.begin(), string.end())) {
+    return make_error_code(lief_errors::conversion_error);
   }
-  return name;
+
+  std::u16string out;
+  utf8::unchecked::utf8to16(string.begin(), string.end(), std::back_inserter(out));
+  return out;
 }
 
 inline std::string pretty_hex(char c) {

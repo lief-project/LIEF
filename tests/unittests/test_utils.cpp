@@ -68,9 +68,12 @@ TEST_CASE("lief.test.utils", "[lief][test][utils]") {
     CHECK(is_invalid({0xD83D, 0xD83D, 0xDE00}));
 
     // Byte order mark
+    CHECK(convert({0xFEFF}).empty());
+    CHECK(convert({0xFFFE}).empty());
     CHECK(convert({0xFEFF, u'a'}) == "a");
     CHECK(convert({0xFEFF, 0xFEFF}) == "\xef\xbb\xbf");
     CHECK(convert({0xFFFE, 0x6100, 0x3DD8, 0x00DE}) == "a\xf0\x9f\x98\x80");
+    CHECK(is_invalid({0xFFFE, 0x00D8, 0x6100}));
 
     // Null characters
     CHECK(convert({u'a', 0, u'b'}) == std::string("a\0b", 3));
@@ -82,5 +85,33 @@ TEST_CASE("lief.test.utils", "[lief][test][utils]") {
     REQUIRE(u16.has_value());
     CHECK(*u16 == std::u16string{u'a', 0xD83D, 0xDE00});
     CHECK(convert(*u16) == "a\xf0\x9f\x98\x80");
+  }
+
+  SECTION("u8tou16") {
+    const auto convert = [](std::string_view str) {
+      result<std::u16string> u16 = u8tou16(str);
+      REQUIRE(u16.has_value());
+      return *u16;
+    };
+
+    const auto is_invalid = [](std::string_view str) {
+      result<std::u16string> u16 = u8tou16(str);
+      return !u16 && u16.error() == lief_errors::conversion_error;
+    };
+
+    CHECK(convert("").empty());
+    CHECK(convert("abc") == u"abc");
+    CHECK(convert("\xc3\xa9\xe2\x82\xac") == std::u16string{0x00E9, 0x20AC});
+    CHECK(convert("\xf4\x8f\xbf\xbf") == std::u16string{0xDBFF, 0xDFFF});
+
+    // Invalid lead byte, truncated and overlong sequences
+    CHECK(is_invalid("\xff"));
+    CHECK(is_invalid("\x80"));
+    CHECK(is_invalid("a\xe2\x82"));
+    CHECK(is_invalid("\xc0\xaf"));
+
+    // Surrogates and code points beyond U+10FFFF
+    CHECK(is_invalid("\xed\xa0\x80"));
+    CHECK(is_invalid("\xf4\x90\x80\x80"));
   }
 }
