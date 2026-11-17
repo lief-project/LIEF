@@ -35,6 +35,13 @@ def _dump_icon(icon: lief.PE.ResourceIcon):  # pragma: no cover
         lief.logging.info(":".join(line))
 
 
+def _named_nodes(node: lief.PE.ResourceNode):
+    if node.has_name:
+        yield node
+    for child in node.childs:
+        yield from _named_nodes(child)
+
+
 def quick_hash(content: memoryview) -> str:
     return md5(content).hexdigest()
 
@@ -862,6 +869,16 @@ def test_node_name_surrogate_pair():
     assert node.has_name
     assert node.name == "icon-\U0001f600"
     assert json.loads(lief.to_json(node))["name"] == "icon-\U0001f600"
+
+
+@pytest.mark.private
+def test_node_name_unpaired_surrogate():
+    patched = parse_pe("private/PE/unpaired_surrogate.pe")
+
+    assert patched.resources is not None
+    node = next(n for n in _named_nodes(patched.resources) if n.id == 0x80000328)
+    assert node.name == "�DI_APPICON"
+    assert json.loads(lief.to_json(node))["name"] == "�DI_APPICON"
 
 
 def test_add_node(tmp_path: Path):

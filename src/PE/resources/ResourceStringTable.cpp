@@ -137,15 +137,15 @@ result<ResourceStringTable> ResourceStringTable::parse(BinaryStream& stream) {
 }
 
 std::string ResourceStringTable::entry_t::key_u8() const {
-  return u16tou8(key).value_or("");
+  return u16tou8_lossy(key);
 }
 
 std::string ResourceStringTable::entry_t::value_u8() const {
-  return u16tou8(value).value_or("");
+  return u16tou8_lossy(value);
 }
 
 std::string ResourceStringTable::key_u8() const {
-  return u16tou8(key()).value_or("");
+  return u16tou8_lossy(key());
 }
 
 std::optional<std::string> ResourceStringTable::get(std::string_view key) const {
@@ -155,9 +155,7 @@ std::optional<std::string> ResourceStringTable::get(std::string_view key) const 
   }
 
   if (auto value = get(*u16)) {
-    if (auto u8 = u16tou8(*value)) {
-      return std::move(*u8);
-    }
+    return u16tou8_lossy(*value);
   }
 
   return std::nullopt;

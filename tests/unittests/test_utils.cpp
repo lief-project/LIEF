@@ -87,6 +87,26 @@ TEST_CASE("lief.test.utils", "[lief][test][utils]") {
     CHECK(convert(*u16) == "a\xf0\x9f\x98\x80");
   }
 
+  SECTION("u16tou8_lossy") {
+    const std::string replacement = "\xef\xbf\xbd";
+
+    CHECK(u16tou8_lossy(u"").empty());
+    CHECK(u16tou8_lossy(u"abc") == "abc");
+    CHECK(u16tou8_lossy({u'a', 0xD83D, 0xDE00}) == "a\xf0\x9f\x98\x80");
+
+    // Unpaired surrogates
+    CHECK(u16tou8_lossy({0xD800, u'a'}) == replacement + "a");
+    CHECK(u16tou8_lossy({0xDC00, u'a'}) == replacement + "a");
+    CHECK(u16tou8_lossy({u'a', 0xD83D}) == "a" + replacement);
+    CHECK(u16tou8_lossy({0xDE00, 0xD83D}) == replacement + replacement);
+    CHECK(u16tou8_lossy({0xD83D, 0xD83D, 0xDE00}) ==
+          replacement + "\xf0\x9f\x98\x80");
+
+    // Byte order mark and null characters
+    CHECK(u16tou8_lossy({0xFFFE, 0x00D8, 0x6100}) == replacement + "a");
+    CHECK(u16tou8_lossy({u'a', 0, 0xD800}, /*remove_null_char=*/true) == "a");
+  }
+
   SECTION("u8tou16") {
     const auto convert = [](std::string_view str) {
       result<std::u16string> u16 = u8tou16(str);

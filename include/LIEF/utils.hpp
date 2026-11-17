@@ -119,6 +119,18 @@ inline result<std::string> u16tou8(const std::u16string& string,
   return u16tou8(string.data(), string.size(), remove_null_char);
 }
 
+/// Convert a UTF-16 buffer to a UTF-8 string, replacing each unpaired
+/// surrogate with the replacement character (`U+FFFD`).
+LIEF_API std::string u16tou8_lossy(const char16_t* buffer, size_t size,
+                                   bool remove_null_char = false);
+
+/// Convert a UTF-16 string to a UTF-8 one, replacing each unpaired surrogate
+/// with `U+FFFD`
+inline std::string u16tou8_lossy(const std::u16string& string,
+                                 bool remove_null_char = false) {
+  return u16tou8_lossy(string.data(), string.size(), remove_null_char);
+}
+
 /// Convert a UTF-8 string to a UTF-16 one
 LIEF_API result<std::u16string> u8tou16(std::string_view string);
 

@@ -166,4 +166,15 @@ In C++, UTF-16 strings (e.g. PE resource names) can be converted to UTF-8 with:
 .. doxygenfunction:: LIEF::u16tou8(const std::u16string &string, bool remove_null_char = false)
 ```
 
+These functions fail on an unpaired surrogate, while the lossy versions replace
+it with `U+FFFD`:
+
+```{eval-rst}
+.. doxygenfunction:: LIEF::u16tou8_lossy(const char16_t *buffer, size_t size, bool remove_null_char = false)
+```
+
+```{eval-rst}
+.. doxygenfunction:: LIEF::u16tou8_lossy(const std::u16string &string, bool remove_null_char = false)
+```
+
 {{ cross_api }}

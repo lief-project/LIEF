@@ -79,7 +79,7 @@ void ResourceVarFileInfo::accept(Visitor& visitor) const {
 
 
 std::string ResourceVarFileInfo::key_u8() const {
-  return u16tou8(key()).value_or("");
+  return u16tou8_lossy(key());
 }
 
 std::ostream& operator<<(std::ostream& os, const ResourceVarFileInfo& info) {

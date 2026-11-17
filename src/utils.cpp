@@ -58,16 +58,28 @@ inline std::u16string host_order_utf16(const char16_t* buffer, size_t size,
   return units;
 }
 
+inline std::string valid_utf16_to_utf8(const std::u16string& units) {
+  std::string out;
+  utf8::unchecked::utf16to8(units.begin(), units.end(), std::back_inserter(out));
+  return out;
+}
+
 result<std::string> u16tou8(const char16_t* buffer, size_t size,
                             bool remove_null_char) {
   const std::u16string units = host_order_utf16(buffer, size, remove_null_char);
   if (!utf8::is_valid16(units.begin(), units.end())) {
     return make_error_code(lief_errors::conversion_error);
   }
+  return valid_utf16_to_utf8(units);
+}
 
-  std::string out;
-  utf8::unchecked::utf16to8(units.begin(), units.end(), std::back_inserter(out));
-  return out;
+std::string u16tou8_lossy(const char16_t* buffer, size_t size,
+                          bool remove_null_char) {
+  const std::u16string units = host_order_utf16(buffer, size, remove_null_char);
+  std::u16string valid_units;
+  utf8::unchecked::replace_invalid16(units.begin(), units.end(),
+                                     std::back_inserter(valid_units));
+  return valid_utf16_to_utf8(valid_units);
 }
 
 

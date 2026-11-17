@@ -1436,7 +1436,7 @@ result<std::string> SignatureParser::parse_spc_string(BinaryStream& stream) {
       return make_error_code(lief_errors::read_error);
     }
 
-    return u16tou8(*progname);
+    return u16tou8_lossy(*progname);
   }
 
   // NOLINTNEXTLINE(bugprone-assignment-in-if-condition)
