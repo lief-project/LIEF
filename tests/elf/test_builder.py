@@ -983,6 +983,36 @@ def test_segment_gap_readable(tmp_path: Path):
         subprocess.check_call([output.as_posix(), "--version"], timeout=60)
 
 
+def test_segment_gap_sections(tmp_path: Path):
+    """
+    The sections that are not wrapped by a segment can be located between two
+    LOAD segments (e.g. after BINARY_END): SEGMENT_GAP can't use this gap
+    """
+    elf = parse_elf("ELF/i872_hello.elf")
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.FILE_END) > 0
+    for _ in range(2):
+        assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "hello.elf"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    sections = _unloaded_sections(elf)
+    assert len(sections) > 0
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP) > 0
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _unloaded_sections(new) == sections
+    assert _count_added_segments(new) == 2
+
+    if is_linux() and is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")
+
+
 def test_file_end_sections_content(tmp_path: Path):
     """
     BINARY_END inserts the segments table after the last LOAD segment: the

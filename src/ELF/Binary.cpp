@@ -3690,6 +3690,12 @@ uint64_t Binary::relocate_phdr_table_v1() {
       continue;
     }
 
+    if (contains_sections(adjacent->file_offset() - gap, adjacent->file_offset()))
+    {
+      LIEF_DEBUG("Gap between {:d} <-> {:d} is used by sections", i, i + 1);
+      continue;
+    }
+
     const size_t nb_seg_gap = gap / phdr_size;
     LIEF_DEBUG("Gap between {:d} <-> {:d}: {:x} ({:d} segments)", i, i + 1, gap,
                nb_seg_gap);
@@ -3966,6 +3972,35 @@ bool Binary::is_symbolic() const {
   const auto* flags = entry->cast<DynamicEntryFlags>();
 
   return flags != nullptr && flags->has(DynamicEntryFlags::FLAG::SYMBOLIC);
+}
+
+bool Binary::contains_sections(uint64_t start, uint64_t end) const {
+  const Header& hdr = header();
+  const uint64_t shdr_start = hdr.section_headers_offset();
+  const uint64_t shdr_size =
+      (uint64_t)hdr.numberof_sections() * hdr.section_header_size();
+  const uint64_t shdr_end = shdr_start + shdr_size;
+
+  if (end <= start) {
+    return false;
+  }
+
+  if (shdr_start < end && start < shdr_end) {
+    return true;
+  }
+
+  for (const Section& S : sections()) {
+    if (S.is_frame() || S.size() == 0 || S.type() == Section::TYPE::NOBITS) {
+      continue;
+    }
+
+    const uint64_t section_end = S.file_offset() + S.size();
+
+    if (S.file_offset() < end && start < section_end) {
+      return true;
+    }
+  }
+  return false;
 }
 
 

@@ -904,6 +904,13 @@ void create<Binary>(nb::module_& m) {
            )doc"_doc,
            "libname"_a, nb::lock_self())
 
+      .def("contains_sections", &Binary::contains_sections,
+           R"doc(
+           Check if the file range ``[start, end)`` is owned by a section or
+           the section headers table.
+           )doc"_doc,
+           "start"_a, "end"_a)
+
       .def(nb::self += Segment(), nb::rv_policy::reference_internal)
       .def(nb::self += Section(), nb::rv_policy::reference_internal)
       .def(nb::self += DynamicEntry(), nb::rv_policy::reference_internal)

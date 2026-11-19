@@ -576,3 +576,20 @@ def test_header_setters():
     hdr.section_header_size = hdr.section_header_size
     hdr.numberof_sections = hdr.numberof_sections
     hdr.section_name_table_idx = hdr.section_name_table_idx
+
+
+def test_contains_sections():
+    elf = parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+
+    text = elf.get_section(".text")
+    assert text is not None
+
+    assert elf.contains_sections(text.file_offset, text.file_offset + 1)
+    assert elf.contains_sections(text.file_offset - 1, text.file_offset + text.size + 1)
+    assert not elf.contains_sections(text.file_offset, text.file_offset)
+
+    shdr = elf.header.section_header_offset
+    assert elf.contains_sections(shdr, shdr + 1)
+
+    # The ELF header is not wrapped by any section
+    assert not elf.contains_sections(0, 1)

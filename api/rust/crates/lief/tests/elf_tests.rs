@@ -438,3 +438,19 @@ fn test_layout_strategies() {
     let added = elf.add_section(&section, true, SecInsertPos::AUTO);
     assert!(added.is_some());
 }
+
+#[test]
+fn test_contains_sections() {
+    let path = utils::get_elf_sample("ELF64_x86-64_binary_ls.bin").unwrap();
+    let elf = lief::elf::Binary::parse(path).unwrap();
+
+    let text = elf.section_by_name(".text").unwrap();
+    assert!(elf.contains_sections(text.file_offset(), text.file_offset() + 1));
+    assert!(!elf.contains_sections(text.file_offset(), text.file_offset()));
+
+    let shdr = elf.header().section_headers_offset();
+    assert!(elf.contains_sections(shdr, shdr + 1));
+
+    // The ELF header is not wrapped by any section
+    assert!(!elf.contains_sections(0, 1));
+}

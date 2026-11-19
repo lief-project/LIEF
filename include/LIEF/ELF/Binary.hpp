@@ -1108,6 +1108,9 @@ class LIEF_API Binary : public LIEF::Binary {
   ///          library name.
   bool remove_version_requirement(std::string_view libname);
 
+  // Check if the given range is owned by a section or the section headers table
+  bool contains_sections(uint64_t start, uint64_t end) const;
+
   uint8_t ptr_size() const {
     switch (type()) {
       case Header::CLASS::ELF32: return sizeof(uint32_t);

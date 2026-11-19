@@ -614,6 +614,10 @@ class ELF_Binary : public AbstractBinary {
     return impl().remove_version_requirement(libname);
   }
 
+  auto contains_sections(uint64_t start, uint64_t end) const {
+    return impl().contains_sections(start, end);
+  }
+
   auto remove_segment(const ELF_Segment& segment, bool clear) {
     impl().remove(segment.get(), clear);
   }

@@ -555,6 +555,12 @@ impl Binary {
         self.ptr.pin_mut().remove_version_requirement(&__cxx_s)
     }
 
+    /// Check if the file range `[start, end)` is owned by a
+    /// section or the section headers table.
+    pub fn contains_sections(&self, start: u64, end: u64) -> bool {
+        self.ptr.contains_sections(start, end)
+    }
+
     /// Remove the given segment. If `clear` is set, the original content of the
     /// segment will be filled with zeros before removal.
     pub fn remove_segment(&mut self, segment: Segment, clear: bool) {

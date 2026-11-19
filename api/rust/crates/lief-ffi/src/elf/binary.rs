@@ -140,6 +140,7 @@ pub mod ffi {
             libname: &CxxString,
         ) -> UniquePtr<ELF_SymbolVersionRequirement>;
         fn remove_version_requirement(self: Pin<&mut ELF_Binary>, libname: &CxxString) -> bool;
+        fn contains_sections(self: &ELF_Binary, start: u64, end: u64) -> bool;
         fn symbols(self: &ELF_Binary) -> UniquePtr<ELF_Binary_it_symbols>;
         fn strings(self: &ELF_Binary, min_size: u64) -> UniquePtr<CxxVector<CxxString>>;
         fn last_offset_section(self: &ELF_Binary) -> u64;
