@@ -1004,3 +1004,23 @@ def test_file_end_sections_content(tmp_path: Path):
     if is_linux() and is_x86_64():
         output.chmod(0o755)
         _run(output, "Hello")
+
+
+def test_file_end_section_headers(tmp_path: Path):
+    """
+    BINARY_END must only shift the section headers table when it is located
+    after the new segments table (which is not the case after BSS_END)
+    """
+    elf = parse_elf("ELF/lib_symbol_versions.so")
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END) > 0
+
+    output = tmp_path / "lib_symbol_versions.so"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    section_headers_offset = elf.header.section_header_offset
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.FILE_END) > 0
+    assert elf.header.section_header_offset == section_headers_offset
+
+    elf.write(output)
+    check_layout(output)

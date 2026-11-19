@@ -3347,8 +3347,9 @@ uint64_t Binary::relocate_phdr_table_v3() {
   const uint64_t delta = last_off_aligned - last_off + new_segtbl_sz;
   shift_sections(last_off, delta, /*shift_address=*/false);
 
-  uint64_t sections_tbl_off = header.section_headers_offset() + delta;
-  header.section_headers_offset(sections_tbl_off);
+  if (header.section_headers_offset() >= last_off) {
+    header.section_headers_offset(header.section_headers_offset() + delta);
+  }
 
   auto alloc = datahandler_->make_hole(last_off, delta);
 
