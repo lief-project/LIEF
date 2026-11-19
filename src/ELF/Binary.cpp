@@ -3350,7 +3350,7 @@ uint64_t Binary::relocate_phdr_table_v3() {
   uint64_t sections_tbl_off = header.section_headers_offset() + delta;
   header.section_headers_offset(sections_tbl_off);
 
-  auto alloc = datahandler_->make_hole(phdr_reloc_info_.new_offset, new_segtbl_sz);
+  auto alloc = datahandler_->make_hole(last_off, delta);
 
   if (!alloc) {
     LIEF_ERR("Allocation failed");

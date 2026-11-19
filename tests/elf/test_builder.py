@@ -50,6 +50,14 @@ def _count_added_segments(elf: lief.ELF.Binary) -> int:
     return sum(bytes(segment.content[:0x100]) == content for segment in elf.segments)
 
 
+def _unloaded_sections(elf: lief.ELF.Binary) -> dict[str, bytes]:
+    return {
+        str(section.name): bytes(section.content)
+        for section in elf.sections
+        if str(section.name).startswith((".comment", ".debug_"))
+    }
+
+
 def _normalize(instr: str) -> str:
     instr = instr.replace("\n", "").replace(" ", "").strip()
     return instr
@@ -973,3 +981,26 @@ def test_segment_gap_readable(tmp_path: Path):
     if is_linux() and is_x86_64() and glibc_version() >= (2, 40):
         output.chmod(0o755)
         subprocess.check_call([output.as_posix(), "--version"], timeout=60)
+
+
+def test_file_end_sections_content(tmp_path: Path):
+    """
+    BINARY_END inserts the segments table after the last LOAD segment: the
+    sections that follow (.comment, .debug_*, ...) must keep their content
+    """
+    elf = parse_elf("ELF/i872_hello.elf")
+    sections = _unloaded_sections(elf)
+    assert sections[".comment"].startswith(b"GCC")
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.FILE_END) > 0
+
+    output = tmp_path / "hello.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _unloaded_sections(new) == sections
+
+    if is_linux() and is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")
