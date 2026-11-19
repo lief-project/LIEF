@@ -3665,10 +3665,23 @@ uint64_t Binary::relocate_phdr_table_v1() {
                  current->virtual_size());
       continue;
     }
+
+    if (!current->has(Segment::FLAGS::R)) { // Need to be readable
+      continue;
+    }
+
     Segment* adjacent = load_seg[i + 1];
     const int64_t gap = adjacent->file_offset() -
                         (current->file_offset() + current->physical_size());
     if (gap <= 0) {
+      continue;
+    }
+
+    // The segment is extended in memory as well
+    const int64_t va_gap = adjacent->virtual_address() -
+                           (current->virtual_address() + current->virtual_size());
+    if (va_gap < gap) {
+      LIEF_DEBUG("Gap between {:d} <-> {:d} is not available in memory", i, i + 1);
       continue;
     }
 

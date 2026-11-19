@@ -909,3 +909,67 @@ def test_bss_end_trailing_segments(tmp_path: Path):
     if is_x86_64():
         output.chmod(0o755)
         _run(output, "Hello")
+
+
+def test_segment_gap_memory(tmp_path: Path):
+    """
+    SEGMENT_GAP extends a LOAD segment up to the next one: the gap between
+    their offsets must also exist between their virtual addresses
+    """
+    elf = parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END) > 0
+
+    # Fill the entries reserved by BSS_END
+    for _ in range(10):
+        assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "ls.bin"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP) > 0
+    assert elf.add(_added_segment()) is not None
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _count_added_segments(new) == 11
+
+
+def test_segment_gap_readable(tmp_path: Path):
+    """
+    The loader reads the segments table from the memory: SEGMENT_GAP can't
+    extend a LOAD segment that is not readable
+    """
+    elf = parse_elf("ELF/ls-glibc2.40-relr.elf")
+
+    # The largest gap is located between these two segments
+    for _ in range(2):
+        segment = _added_segment()
+        assert not segment.has(lief.ELF.Segment.FLAGS.R)
+        assert elf.add(segment) is not None
+
+    output = tmp_path / "ls.elf"
+    elf.write(output)
+
+    elf = parse_elf(output)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SEGMENT_GAP) > 0
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _count_added_segments(new) == 2
+
+    table = new.header.program_header_offset
+    wrappers = [
+        segment
+        for segment in new.segments
+        if segment.type == lief.ELF.Segment.TYPE.LOAD
+        and segment.file_offset <= table < segment.file_offset + segment.physical_size
+    ]
+    assert len(wrappers) == 1
+    assert wrappers[0].has(lief.ELF.Segment.FLAGS.R)
+
+    if is_linux() and is_x86_64() and glibc_version() >= (2, 40):
+        output.chmod(0o755)
+        subprocess.check_call([output.as_posix(), "--version"], timeout=60)
