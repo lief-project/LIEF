@@ -38,6 +38,18 @@ LOOKUP_RW[1]: 11111111
 """
 
 
+def _added_segment() -> lief.ELF.Segment:
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.content = [0xCC] * 0x100
+    return segment
+
+
+def _count_added_segments(elf: lief.ELF.Binary) -> int:
+    content = bytes([0xCC] * 0x100)
+    return sum(bytes(segment.content[:0x100]) == content for segment in elf.segments)
+
+
 def _normalize(instr: str) -> str:
     instr = instr.replace("\n", "").replace(" ", "").strip()
     return instr
@@ -859,3 +871,41 @@ def test_exec_backward_static_padding(tmp_path: Path):
     check_layout(new)
     assert new.imagebase == base - 0x2000
     assert new.get_content_from_virtual_address(base - 1, 1)[0] == 1
+
+
+def test_bss_end_trailing_segments(tmp_path: Path):
+    """
+    BSS_END expands the bss-like segment in the file: the segments located
+    after it (e.g. added by a previous run) would not follow
+    """
+    elf = parse_elf("ELF/ELF64_x86-64_binary_hello-c.bin")
+
+    added = sum(elf.add(_added_segment()) is not None for _ in range(100))
+    assert added > 0
+
+    output = tmp_path / "hello-c.bin"
+    elf.write(output)
+
+    elf = parse_elf(output)
+
+    bss_segment = elf.segments[3]
+
+    assert bss_segment is not None
+    assert bss_segment.virtual_size > bss_segment.physical_size
+
+    next_segment = elf.segments[4]
+    assert next_segment is not None
+    assert next_segment.virtual_size == next_segment.physical_size
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END) == 0
+
+    added += sum(elf.add(_added_segment()) is not None for _ in range(10))
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _count_added_segments(new) == added
+
+    if is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")

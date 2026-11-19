@@ -3439,6 +3439,20 @@ uint64_t Binary::relocate_phdr_table_v2() {
     return 0;
   }
 
+  const uint64_t bss_end =
+      bss_segment->file_offset() + bss_segment->physical_size();
+
+  const bool is_last =
+      std::none_of(segments_.begin(), segments_.end(),
+                   [bss_end](const std::unique_ptr<Segment>& S) {
+                     return S->physical_size() > 0 && S->file_offset() >= bss_end;
+                   });
+
+  if (!is_last) {
+    LIEF_DEBUG("The bss-like segment is followed by other segments");
+    return 0;
+  }
+
   // Expand the .bss area. This is required since the mapped bss area
   // needs to be zero-initialized.
   const uint64_t original_psize = bss_segment->physical_size();
