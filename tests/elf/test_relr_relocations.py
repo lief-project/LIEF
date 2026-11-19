@@ -25,6 +25,7 @@ def test_relr_relocations(tmp_path: Path):
 
     out = tmp_path / "libm.so.6"
 
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.PIE_SHIFT)
     config = lief.ELF.Builder.config_t()
     config.force_relocate = True
     elf.write(out, config)
@@ -51,7 +52,7 @@ def test_relr_relocations(tmp_path: Path):
 
 def test_relr_addend(tmp_path: Path):
     elf = parse_elf("ELF/ls-glibc2.40-relr.elf")
-    elf.relocate_phdr_table()
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.PIE_SHIFT)
     out = tmp_path / "out.elf"
     elf.write(out)
 

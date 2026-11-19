@@ -50,6 +50,7 @@
 
 #include "ELF/DataHandler/Handler.hpp"
 #include "ELF/SizingInfo.hpp"
+#include "ELF/relocator/PhdrTableSections.hpp"
 
 #include "Binary.tcc"
 #include "Object.tcc"
@@ -2862,6 +2863,7 @@ uint64_t Binary::relocate_phdr_table(PHDR_RELOC type) {
     case PHDR_RELOC::BSS_END: return relocate_phdr_table_v2();
     case PHDR_RELOC::BINARY_END: return relocate_phdr_table_v3();
     case PHDR_RELOC::EXEC_BACKWARD: return relocate_phdr_table_backward();
+    case PHDR_RELOC::SECTIONS_SHIFT: return relocate_phdr_table_sections();
     case PHDR_RELOC::AUTO:
     default: return relocate_phdr_table_auto();
   }
@@ -2908,6 +2910,10 @@ uint64_t Binary::reuse_phdr_table() {
                   });
 
   if (!wrapped) {
+    return 0;
+  }
+
+  if (available == 0) {
     return 0;
   }
 
@@ -2998,7 +3004,19 @@ uint64_t Binary::relocate_phdr_table_auto(size_t required_segments) {
   const bool is_exec = header_.file_type() == Header::FILE_TYPE::EXEC;
   const bool has_ep = entrypoint() > 0;
 
+  // The current table can't accept the required segments: relocate it
+  // (potentially again)
+  phdr_reloc_info_.clear();
+
   uint64_t offset = 0;
+  if (is_dyn) {
+    if (offset = relocate_phdr_table_sections(required_segments);
+        offset > 0 && phdr_reloc_info_.nb_segments >= required_segments)
+    {
+      return offset;
+    }
+  }
+
   if (is_dyn && (has_phdr_s || has_interp_s || has_soname)) {
     if (offset = relocate_phdr_table_pie();
         offset > 0 && phdr_reloc_info_.nb_segments >= required_segments)
@@ -3307,6 +3325,170 @@ uint64_t Binary::relocate_phdr_table_backward(size_t required_segments) {
   phdr_reloc_info_.new_offset = phdr_offset;
   phdr_reloc_info_.nb_segments = (shift - phdr_end) / phdr_size;
   return phdr_offset;
+}
+
+uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
+  // spellcheck: ignore
+  //
+  // ===========================================================================
+  // (GNU) ld layout
+  // ===========================================================================
+  //
+  //  0x00000 +----------------------+  0x00000 +----------------------+
+  //          | ELF header           |          | ELF header           |
+  //  0x00040 +----------------------+  0x00040 +----------------------+
+  //          | segments table (13)  |          | segments table (13)  |
+  //  0x00318 +----------------------+  0x00318 +- - - - - - - - - - - +
+  //          | .interp              |          | 16 free entries      |
+  //          | .note.*              |          | (16 * 56 = 0x380)    |
+  //          | .gnu.hash  .dynsym   |  0x00698 +----------------------+
+  //          | .dynstr  .gnu.version|          | .interp              | \
+  //          | .rela.dyn  .relr.dyn |          | .note.*              |  |
+  //  0x021a8 +----------------------+          | .gnu.hash  .dynsym   |  | +0x380
+  //          :                      :          | .dynstr  .gnu.version|  |
+  //          :   padding (0xe58)    :          | .rela.dyn  .relr.dyn | /
+  //          :                      :  0x02528 +----------------------+
+  //          :                      :          :   padding (0xad8)    :
+  //  0x03000 +----------------------+  0x03000 +----------------------+
+  //          | .init                |          | .init                | \
+  //  0x03040 | .text                |  0x03040 | .text                |  |
+  //          | .fini                |          | .fini                |  |
+  //  0x18000 +----------------------+  0x18000 +----------------------+  | not
+  //          | .rodata  .eh_frame   |          | .rodata  .eh_frame   |  | moved
+  //  0x20f10 +----------------------+  0x20f10 +----------------------+  |
+  //          | .dynamic  .got       |          | .dynamic  .got       |  |
+  //          | .data  .bss          |          | .data  .bss          | /
+  //          +----------------------+          +----------------------+
+  //
+  // ===========================================================================
+  // (LLVM) lld layout
+  // ===========================================================================
+  //
+  // 0x0000 +------------------+ 0x0000     0x0000 +------------------+ 0x0000
+  //        | ELF header       |                   | ELF header       |
+  // 0x0040 | segments table   | 0x0040     0x0040 | segments table   | 0x0040
+  // 0x0200 +------------------+ 0x0200     0x0200 | 16 free entries  |
+  //        | .dynsym .gnu.hash|            0x0580 +------------------+ 0x0580
+  //        | .dynstr .rela.dyn|                   | .dynsym .gnu.hash|
+  // 0x0298 +------------------+ 0x0298            | .dynstr .rela.dyn|
+  // 0x02a0 | .text            | 0x12a0     0x0618 +------------------+ 0x0618
+  // 0x02b0 | .dynamic  .got   | 0x22b0            |//////////////////|
+  // 0x0348 | .data            | 0x3348            |// page inserted /|
+  //        +------------------+                   |// in the file ///|
+  //                                        0x12a0 +------------------+
+  //                                               | .text            | 0x12a0
+  //                                        0x12b0 | .dynamic  .got   | 0x22b0
+  //                                        0x1348 | .data            | 0x3348
+  //                                               +------------------+
+
+  static constexpr auto MIN_SEGMENTS = 4;
+
+  if (phdr_reloc_info_.new_offset > 0) {
+    return phdr_reloc_info_.new_offset;
+  }
+
+  LIEF_DEBUG("Relocating PHDR Table (sections shift)");
+
+  details::PhdrTableSections relocator(*this);
+
+  uint64_t alignment = 1;
+  uint64_t sections_alignment = 1;
+
+  Segment* first_load = relocator.first_load(&alignment);
+
+  if (first_load == nullptr || first_load->file_offset() != 0 ||
+      first_load->virtual_address() != 0)
+  {
+    // Not supported
+    return 0;
+  }
+
+  if (relocator.phdr_end() > first_load->physical_size() ||
+      first_load->physical_size() != first_load->virtual_size() ||
+      sections_.empty())
+  {
+    // Not supported
+    return 0;
+  }
+
+  const uint64_t base = first_load->virtual_address();
+  const uint64_t end = first_load->virtual_size();
+  const uint64_t va_start = base + relocator.phdr_end();
+  const uint64_t va_end = base + end;
+
+  auto moved_sections = relocator.sections_to_move(*first_load, va_start, va_end,
+                                                   base, end, &sections_alignment);
+
+  if (!moved_sections) {
+    return 0;
+  }
+
+  if (!relocator.check_relocations(va_start, va_end)) {
+    return 0;
+  }
+
+  std::vector<DynamicEntry*> dyn_entries = relocator.dt_entries(va_start, va_end);
+
+  Segment* second_load = relocator.second_load(*first_load);
+  if (second_load == nullptr) {
+    return 0;
+  }
+
+  // At this point, we can assess which layout is used and how the movable
+  // sections should be shifted (padding vs new page)
+
+  LIEF_DEBUG("First  LOAD: [{:#016x}, {:#016x}]", first_load->virtual_address(),
+             first_load->virtual_address() + first_load->virtual_size());
+  LIEF_DEBUG("Second LOAD: [{:#016x}, {:#016x}]", second_load->virtual_address(),
+             second_load->virtual_address() + second_load->virtual_size());
+
+  const uint64_t pagesize = std::max(alignment, layout_pagesize());
+  const uint64_t second_page =
+      align_down(second_load->virtual_address(), pagesize);
+
+  if (second_load->file_offset() < end || second_page < va_end) {
+    LIEF_DEBUG("The second LOAD segment overlaps the first one");
+    return 0;
+  }
+
+  const uint64_t needed =
+      align(std::max<uint64_t>(required_segments, MIN_SEGMENTS) *
+                relocator.phdr_size(),
+            sections_alignment);
+
+  const uint64_t va_room = second_page - va_end;
+  if (va_room < needed) {
+    LIEF_DEBUG("Not enough space before the second LOAD segment ({:#x})", va_room);
+    return 0;
+  }
+
+  uint64_t padding = second_load->file_offset() - end;
+
+  if (padding >= needed) {
+    LIEF_DEBUG("GNU ld layout. Padding: {:#010x} (capacity #{})", padding,
+               padding / relocator.phdr_size());
+  } else {
+    // LLD
+    const uint64_t size = align(needed - padding, pagesize);
+    if (!relocator.insert_page(size, end)) {
+      return 0;
+    }
+    padding += size;
+  }
+
+  const uint64_t delta =
+      align_down(std::min(padding, va_room), sections_alignment);
+
+  relocator.shift(delta, end, va_start, va_end, *moved_sections, dyn_entries);
+
+  first_load->virtual_size(first_load->virtual_size() + delta);
+  first_load->physical_size(first_load->physical_size() + delta);
+
+  phdr_reloc_info_.new_offset = relocator.phdr_offset();
+  phdr_reloc_info_.nb_segments = delta / relocator.phdr_size();
+
+
+  return phdr_reloc_info_.new_offset;
 }
 
 /*

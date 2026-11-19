@@ -43,6 +43,7 @@ target_sources(LIB_LIEF PRIVATE
 
 add_subdirectory(NoteDetails)
 add_subdirectory(DataHandler)
+add_subdirectory(relocator)
 
 if(LIEF_ENABLE_JSON)
   target_sources(LIB_LIEF PRIVATE json.cpp)

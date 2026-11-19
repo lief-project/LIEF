@@ -2,6 +2,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from subprocess import Popen
 
@@ -18,6 +19,26 @@ from utils import (
 )
 
 CWD = Path(__file__).parent
+
+
+def _add_load_segments(elf: lief.ELF.Binary, count: int):
+    for _ in range(count):
+        segment = lief.ELF.Segment()
+        segment.type = lief.ELF.Segment.TYPE.LOAD
+        segment.content = [0xCC] * 0x40
+        assert elf.add(segment) is not None
+
+
+def _run_modified(output: Path):
+    if not (is_linux() and is_x86_64()):
+        return
+
+    output.chmod(0o755)
+    if output.suffix == ".so":
+        code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
+        subprocess.check_call([sys.executable, "-c", code], timeout=60)
+    elif "glibc2.40" not in output.name or glibc_version() >= (2, 40):
+        subprocess.check_call([output.as_posix(), "--version"], timeout=60)
 
 
 def test_simple(tmp_path: Path):
@@ -260,7 +281,7 @@ def test_issue_1333(tmp_path: Path, sample: Path):
     alignment = new_segment.alignment
     match sample.name:
         case "ld-linux-x86-64.so.2":
-            assert va == 0x35000
+            assert va == 0x34000
 
         case "ELF64_AARCH64_piebinary_toybox.pie":
             assert va == 0x5D000
@@ -313,3 +334,47 @@ def test_add_segment_bss(tmp_path: Path, sample: str):
         section = new.get_section(name)
         assert section is not None
         assert section.virtual_address == address, name
+
+
+@pytest.mark.parametrize("sample", ["ELF/ls-glibc2.40-relr.elf", "ELF/libcrypto.so"])
+def test_pie_shift_free_entries(tmp_path: Path, sample: str):
+    """
+    The page inserted by PIE_SHIFT after the segments table holds 73 new
+    entries, whatever the number of entries already in the table
+    """
+    elf = parse_elf(sample)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.PIE_SHIFT) > 0
+    dynsym = elf.get_section(".dynsym")
+    assert dynsym is not None
+    dynsym_va = dynsym.virtual_address
+
+    _add_load_segments(elf, 73)
+
+    # The table was not relocated again
+    dynsym = elf.get_section(".dynsym")
+    assert dynsym is not None
+
+    assert dynsym.virtual_address == dynsym_va
+
+    output = tmp_path / Path(sample).name
+    elf.write(output)
+
+    check_layout(output)
+    _run_modified(output)
+
+
+@pytest.mark.parametrize("sample", ["ELF/ls-glibc2.40-relr.elf", "ELF/libcrypto.so"])
+def test_add_segment_full_table(tmp_path: Path, sample: str):
+    """
+    Once the free entries of the segments table of a PIE binary or a library
+    are used, the table is relocated again (e.g. SECTIONS_SHIFT only made room
+    for 4 entries in /usr/bin/openssl)
+    """
+    elf = parse_elf(sample)
+    _add_load_segments(elf, 150)
+
+    output = tmp_path / Path(sample).name
+    elf.write(output)
+    check_layout(output)
+
+    _run_modified(output)

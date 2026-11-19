@@ -69,6 +69,12 @@
     that the original content keeps its virtual addresses. LIEF now uses this
     strategy by default for these binaries.
   * Fix the descriptions of the notes in big-endian binaries
+  * Add the ``SECTIONS_SHIFT`` strategy to relocate the segments table of the
+    PIE binaries and the libraries. The sections located right after the table
+    (``.interp``, the GNU build ID, ``.dynsym``, ...) are shifted into the free space
+    that follows the first ``LOAD`` segment so that the code and the data keep
+    their virtual addresses. LIEF now tries this strategy first for these
+    binaries (e.g. ``ld-linux-x86-64.so.2`` crashed once a segment was added).
 
 :COFF:
 

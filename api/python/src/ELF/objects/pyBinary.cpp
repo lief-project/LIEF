@@ -118,7 +118,21 @@ void create<Binary>(nb::module_& m) {
 
              Credit: this is the layout that patchelf uses for the non-PIE
              executables (``ET_EXEC``).
-             )delim"_doc);
+             )delim"_doc)
+
+      .value(
+          "SECTIONS_SHIFT", Binary::PHDR_RELOC::SECTIONS_SHIFT,
+          R"delim(
+          Grow the PHDR table by shifting known section in the first LOAD segment.
+          Code and data **keep** their virtual addresses but this strategy assumes
+          that the sections are consistent and not corrupted.
+
+          .. warning::
+
+            If the underlying code (or data) references the beginning of the
+            first segment or tricks the ELF sections, you must fallback to ``PIE_SHIFT``.
+          )delim"_doc
+      );
 
   nb::enum_<Binary::SEC_INSERT_POS>(bin, "SEC_INSERT_POS", R"delim(
     This enum defines where the content of a newly added section should be

@@ -1,7 +1,9 @@
 import os
 import shutil
 import stat
+import struct
 import subprocess
+import sys
 from pathlib import Path
 from subprocess import Popen
 from textwrap import dedent
@@ -36,6 +38,14 @@ LOOKUP_RO[1]: 11111111
 LOOKUP_RW[0]: 0
 LOOKUP_RW[1]: 11111111
 """
+
+
+def _sections_content(elf: lief.ELF.Binary) -> list[bytes]:
+    return [
+        bytes(section.content)
+        for section in elf.sections
+        if section.type != lief.ELF.Section.TYPE.DYNAMIC
+    ]
 
 
 def _added_segment() -> lief.ELF.Segment:
@@ -832,8 +842,12 @@ def test_exec_backward_static(tmp_path: Path):
         elf = parse_elf(output)
         assert elf.imagebase == base - 0x1000
 
-    # Add segments until the table is full
-    assert any(elf.add(segment) is None for _ in range(100))
+    # Fill the inserted page
+    header = elf.header
+    table_size = header.numberof_segments * header.program_header_size
+    table_end = elf.imagebase + header.program_header_offset + table_size
+    for _ in range((base - table_end) // header.program_header_size):
+        assert elf.add(segment) is not None
     elf.write(output)
 
     new = parse_elf(output)
@@ -1084,3 +1098,203 @@ def test_pie_shift_relocated_table(tmp_path: Path):
     if is_linux() and is_x86_64() and glibc_version() >= (2, 40):
         output.chmod(0o755)
         subprocess.check_call([output.as_posix(), "--version"], timeout=60)
+
+
+def test_file_end_full_table(tmp_path: Path):
+    """
+    Once the entries reserved by a strategy are used, the segments table is
+    relocated again, whatever the type of the binary
+    """
+    elf = parse_elf("ELF/i872_hello.elf")
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.FILE_END) > 0
+
+    # BINARY_END reserves 9 entries
+    for _ in range(12):
+        assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "hello.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _count_added_segments(new) == 12
+
+    if is_linux() and is_x86_64():
+        output.chmod(0o755)
+        _run(output, "Hello")
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "ELF/ls-glibc2.40-relr.elf",
+        "ELF/libcrypto.so",
+        "ELF/libm-ubuntu24.so",
+        "ELF/elf64_static_pie.bin",
+        "ELF/main.relr.elf",
+    ],
+)
+def test_sections_shift(tmp_path: Path, sample: str):
+    elf = parse_elf(sample)
+
+    phoff = elf.header.program_header_offset
+
+    text = elf.get_section(".text")
+    assert text is not None
+
+    text_va = text.virtual_address
+    contents = _sections_content(elf)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == phoff
+    assert _sections_content(elf) == contents
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.add(lief.ELF.Segment.FLAGS.R)
+    segment.content = [0xCC] * 0x100
+    assert elf.add(segment) is not None
+
+    output = tmp_path / Path(sample).name
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    assert new.header.program_header_offset == phoff
+
+    new_text = new.get_section(".text")
+    assert new_text is not None
+    assert new_text.virtual_address == text_va
+
+    if not (is_linux() and is_x86_64()):
+        return
+
+    output.chmod(0o755)
+    if sample.endswith(".so"):
+        code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
+        subprocess.check_call([sys.executable, "-c", code], timeout=60)
+    elif "glibc2.40" not in sample or glibc_version() >= (2, 40):
+        subprocess.check_call([output.as_posix(), "--version"], timeout=60)
+
+
+def test_sections_shift_no_room():
+    """
+    The free space after the first LOAD segment can't take 4 entries
+    """
+    elf = parse_elf("ELF/test_897.elf")
+    contents = _sections_content(elf)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+    assert _sections_content(elf) == contents
+
+
+@pytest.mark.parametrize("reference", ["address", "addend", "relr"])
+def test_sections_shift_relocation(reference: str):
+    """
+    The sections are not shifted when a relocation patches or references them
+    """
+    elf = parse_elf("ELF/ls-glibc2.40-relr.elf")
+    interp = elf.get_section(".interp")
+    data = elf.get_section(".data")
+    assert interp is not None and data is not None
+
+    if reference == "relr":
+        relr = next(
+            r
+            for r in elf.relocations
+            if r.encoding == lief.ELF.Relocation.ENCODING.RELR
+        )
+        elf.patch_address(relr.address, interp.virtual_address, 8)
+    else:
+        relocation = lief.ELF.Relocation(
+            data.virtual_address,
+            lief.ELF.Relocation.TYPE.X86_64_RELATIVE,
+            lief.ELF.Relocation.ENCODING.RELA,
+        )
+        if reference == "address":
+            relocation.address = interp.virtual_address
+        else:
+            relocation.addend = interp.virtual_address
+        elf.add_dynamic_relocation(relocation)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+
+
+@pytest.mark.parametrize(
+    "sample", ["ELF/ld-linux-x86-64.so.2", "ELF/ld-linux-x32.so.2"]
+)
+def test_sections_shift_dynamic_table(tmp_path: Path, sample: str):
+    """
+    ld.so reads its dynamic table through `_DYNAMIC`, even when the `PT_DYNAMIC`
+    segment is relocated. LIEF must ensures bare minimal fixes (inplace)
+    """
+
+    elf = parse_elf(sample)
+    is64 = elf.type == lief.ELF.Header.CLASS.ELF64
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) > 0
+
+    dynamic = elf.get(lief.ELF.Segment.TYPE.DYNAMIC)
+    assert dynamic is not None
+
+    raw_entries = dict(struct.iter_unpack("<QQ" if is64 else "<II", dynamic.content))
+    for entry in elf.dynamic_entries:
+        assert raw_entries[entry.tag.value] == entry.value, entry.tag
+
+    config = lief.ELF.Builder.config_t()
+    config.force_relocate = True
+
+    output = tmp_path / "ld.so"
+    elf.write(output, config)
+    check_layout(output)
+
+    if is_linux() and is_x86_64() and (is64 or not is_github_ci()):
+        output.chmod(0o755)
+        subprocess.check_call([output.as_posix(), "--version"], timeout=60)
+
+
+@pytest.mark.private
+def test_sections_shift_lld(tmp_path: Path):
+    """
+    The segments of a library linked by lld follow each other in the file but
+    not in memory. `SECTIONS_SHIFT` inserts a new page in the file.
+    """
+    elf = parse_elf("private/ELF/lld_layout.bin")
+
+    phoff = elf.header.program_header_offset
+
+    text = elf.get_section(".text")
+    assert text is not None
+
+    text_va = text.virtual_address
+    text_offset = text.file_offset
+    contents = _sections_content(elf)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == phoff
+    assert _sections_content(elf) == contents
+
+    for section in elf.sections:
+        assert section.virtual_address % max(section.alignment, 1) == 0, section.name
+
+    text = elf.get_section(".text")
+    assert text is not None
+
+    assert text.virtual_address == text_va
+    assert text.file_offset == text_offset + 0x1000
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.LOAD
+    segment.add(lief.ELF.Segment.FLAGS.R)
+    segment.content = [0xCC] * 0x100
+
+    assert elf.add(segment) is not None
+
+    output = tmp_path / "lld_layout.so"
+    elf.write(output)
+    check_layout(output)
+
+    if not (is_linux() and is_x86_64()):
+        return
+
+    code = f"import ctypes; assert ctypes.CDLL({output.as_posix()!r}).add(1, 2) == 6"
+    subprocess.check_call([sys.executable, "-c", code], timeout=60)

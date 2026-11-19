@@ -192,9 +192,10 @@ def test_builder_reused_phdr_capacity(tmp_path: Path):
     """A multi-segment rebuild must not partially consume a reservation."""
     output = tmp_path / "one-phdr-slot.elf"
     elf = parse_elf("ELF/nopie_bss_671.elf")
-    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END)
+    # The page inserted by this strategy can't be extended
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.EXEC_BACKWARD)
 
-    for value in range(9):
+    for value in range(_available_phdr_slots(elf) - 1):
         _add_read_load(elf, value)
 
     elf.write(output)
@@ -205,6 +206,7 @@ def test_builder_reused_phdr_capacity(tmp_path: Path):
     elf.add(lief.ELF.DynamicEntryRunPath(RUNPATH))
     original_phoff = elf.header.program_header_offset
     original_segment_count = len(elf.segments)
+    original_imagebase = elf.imagebase
 
     builder = lief.ELF.Builder(elf)
     builder.build()
@@ -213,3 +215,33 @@ def test_builder_reused_phdr_capacity(tmp_path: Path):
     assert elf.header.program_header_offset == original_phoff
     assert len(elf.segments) == original_segment_count
     assert _available_phdr_slots(elf) == 1
+    assert elf.imagebase == original_imagebase
+
+
+def test_builder_relocated_phdr_table(tmp_path: Path):
+    """The table is relocated again when its reservation can't hold a rebuild."""
+    output = tmp_path / "one-phdr-slot.elf"
+    elf = parse_elf("ELF/nopie_bss_671.elf")
+    elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END)
+
+    for value in range(9):
+        _add_read_load(elf, value)
+
+    elf.write(output)
+    elf = parse_elf(output)
+    check_layout(elf)
+    assert elf.header.program_header_offset == 0x3000
+    assert _available_phdr_slots(elf) == 1
+
+    elf.add(lief.ELF.DynamicEntryRunPath(RUNPATH))
+    elf.write(output)
+    elf = parse_elf(output)
+    check_layout(elf)
+    assert elf.header.program_header_offset != 0x3000
+
+    contents = {bytes(segment.content[:0x50]) for segment in elf.segments}
+    assert all(bytes([value] * 0x50) in contents for value in range(9))
+
+    runpath = elf.get(lief.ELF.DynamicEntry.TAG.RUNPATH)
+    assert isinstance(runpath, lief.ELF.DynamicEntryRunPath)
+    assert runpath.runpath == RUNPATH

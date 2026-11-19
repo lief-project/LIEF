@@ -589,6 +589,8 @@ class Binary(lief.Binary):
 
         EXEC_BACKWARD = 5
 
+        SECTIONS_SHIFT = 6
+
     class SEC_INSERT_POS(enum.Enum):
         AUTO = 0
 

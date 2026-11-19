@@ -65,6 +65,16 @@ enum_from_int! {
         /// the first LOAD segment (non-PIE executables only). The original
         /// content keeps its virtual addresses
         EXEC_BACKWARD = 5,
+
+        /// Grow the PHDR table by shifting known section in the first LOAD segment.
+        /// Code and data **keep** their virtual addresses but this strategy assumes
+        /// that the sections are consistent and not corrupted.
+        ///
+        /// <div class="warning">
+        /// If the underlying code (or data) references the beginning of the
+        /// first segment or tricks the ELF sections, you must fallback to PIE_SHIFT.
+        /// </div>
+        SECTIONS_SHIFT = 6,
     }
 }
 

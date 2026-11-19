@@ -40,6 +40,10 @@ namespace DataHandler {
 class Handler;
 }
 
+namespace details {
+class PhdrTableSections;
+}
+
 class ExeLayout;
 class GnuHash;
 class Layout;
@@ -257,6 +261,17 @@ class LIEF_API Binary : public LIEF::Binary {
      * executables (`ET_EXEC`).
      */
     EXEC_BACKWARD,
+
+    /**
+     * Grow the PHDR table by shifting known section in the first LOAD segment.
+     * Code and data **keep** their virtual addresses but this strategy assumes
+     * that the sections are consistent and not corrupted.
+     *
+     * \warning If the underlying code (or data) references the beginning of the
+     *          first segment or tricks the ELF sections, you must fallback
+     *          to `PIE_SHIFT`.
+     */
+    SECTIONS_SHIFT,
   };
 
   /// This enum defines where the content of a newly added section should be
@@ -1215,6 +1230,8 @@ class LIEF_API Binary : public LIEF::Binary {
   }
 
   protected:
+  friend class details::PhdrTableSections;
+
   struct phdr_relocation_info_t {
     uint64_t new_offset = 0;
     size_t nb_segments = 0;
@@ -1279,6 +1296,7 @@ class LIEF_API Binary : public LIEF::Binary {
   LIEF_LOCAL uint64_t reuse_phdr_table_backward();
   LIEF_LOCAL uint64_t relocate_phdr_table_pie();
   LIEF_LOCAL uint64_t relocate_phdr_table_backward(size_t required_segments = 1);
+  LIEF_LOCAL uint64_t relocate_phdr_table_sections(size_t required_segments = 1);
   LIEF_LOCAL uint64_t relocate_phdr_table_v1();
   LIEF_LOCAL uint64_t relocate_phdr_table_v2();
   LIEF_LOCAL uint64_t relocate_phdr_table_v3();
