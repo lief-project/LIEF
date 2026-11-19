@@ -3103,7 +3103,7 @@ uint64_t Binary::relocate_phdr_table_pie() {
   LIEF_DEBUG("Shift: {:#x} (default: {:#x})", shift, DEFAULT_SHIFT);
 
   phdr_reloc_info_.new_offset = from;
-  phdr_reloc_info_.nb_segments = shift / phdr_size - header_.numberof_segments();
+  phdr_reloc_info_.nb_segments = shift / phdr_size;
 
   auto alloc = datahandler_->make_hole(from, shift);
   if (!alloc) {
