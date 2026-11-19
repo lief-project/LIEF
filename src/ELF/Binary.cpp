@@ -3075,6 +3075,10 @@ uint64_t Binary::relocate_phdr_table_pie() {
     phdr_size = sizeof(details::ELF64::Elf_Phdr);
   }
 
+  if (phdr_offset != header().header_size()) {
+    LIEF_DEBUG("The segments table does not follow the ELF header");
+    return 0;
+  }
 
   const uint64_t from = phdr_offset + phdr_size * segments_.size();
 
