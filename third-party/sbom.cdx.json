@@ -1,0 +1,171 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "library",
+      "bom-ref": "lief",
+      "name": "LIEF",
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "externalReferences": [{"type": "website", "url": "https://lief.re"}, {"type": "vcs", "url": "https://github.com/lief-project/LIEF"}]
+    },
+    "properties": [
+      {"name": "gitlab:meta:schema_version", "value": "1"},
+      {"name": "gitlab:dependency_scanning:input_file:path", "value": "third-party/sbom.cdx.json"}
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "catch2",
+      "name": "catch2",
+      "version": "3.16.1",
+      "scope": "excluded",
+      "hashes": [{"alg": "SHA-256", "content": "7509086e230246c393e82a4065b0c2b3b934c3f9e0572b7ab4927a74cf50efc0"}],
+      "licenses": [{"license": {"id": "BSL-1.0"}}],
+      "purl": "pkg:conan/catch2@3.16.1",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/catchorg/Catch2"}],
+      "evidence": {"occurrences": [{"location": "third-party/Catch2-3.16.1.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "fmt",
+      "name": "fmt",
+      "version": "12.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "cpe": "cpe:2.3:a:fmt:fmt:12.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:conan/fmt@12.1.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/fmtlib/fmt"}],
+      "evidence": {"occurrences": [{"location": "third-party/spdlog-1.17.0.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "frozen",
+      "name": "frozen",
+      "version": "1a6065f",
+      "hashes": [{"alg": "SHA-256", "content": "39a3df068f8dfff07f5d6d885d37a397fe91fd2d8189e47c30126f677d823ea8"}],
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/serge-sans-paille/frozen"}],
+      "evidence": {"occurrences": [{"location": "third-party/frozen-1a6065f.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "mbedtls",
+      "name": "mbedtls",
+      "version": "4.2.0",
+      "hashes": [{"alg": "SHA-256", "content": "d5583a10fb18ee3d5e71be68ccfedd00517ba3c96cbed61ca199d42c86eb5611"}],
+      "licenses": [{"expression": "Apache-2.0 OR GPL-2.0-or-later"}],
+      "cpe": "cpe:2.3:a:arm:mbed_tls:4.2.0:*:*:*:*:*:*:*",
+      "purl": "pkg:conan/mbedtls@4.2.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/Mbed-TLS/mbedtls"}],
+      "evidence": {"occurrences": [{"location": "third-party/mbedtls-4.2.0.r0.gece41aa84d.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "Melkor_ELF_Fuzzer",
+      "name": "Melkor_ELF_Fuzzer",
+      "version": "ac2495b",
+      "scope": "excluded",
+      "hashes": [{"alg": "SHA-256", "content": "8cccc4ca5e05e305215cc74761413746b660b76f5869a563f52cec1f23d79f2e"}],
+      "licenses": [{"license": {"id": "GPL-3.0-only"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/romainthomas/elf_fuzzer"}],
+      "evidence": {"occurrences": [{"location": "third-party/Melkor_ELF_Fuzzer-ac2495b.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "nanobind",
+      "name": "nanobind",
+      "version": "3.1.0",
+      "hashes": [{"alg": "SHA-256", "content": "200f3715ff015bc8d4a41af5cd01bdfa18f7d2f80a3e3b5bc3957b6ec51785d1"}],
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "purl": "pkg:conan/nanobind@3.1.0",
+      "pedigree": {"patches": [{"type": "unofficial"}], "notes": "LIEF fork: upstream af676a38 (3.1.0 and the next 12 commits) and 11 LIEF commits, up to d36a3d5f"},
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/wjakob/nanobind"}],
+      "evidence": {"occurrences": [{"location": "third-party/nanobind-3.1.0.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "nlohmann_json",
+      "name": "nlohmann_json",
+      "version": "3.12.0",
+      "hashes": [{"alg": "SHA-256", "content": "6a2249e5d61c2a8351abfac218e08e9a43426dddb493950d30f3b8acfbbc648d"}],
+      "licenses": [{"license": {"id": "MIT"}}],
+      "cpe": "cpe:2.3:a:nlohmann:json:3.12.0:*:*:*:*:*:*:*",
+      "purl": "pkg:conan/nlohmann_json@3.12.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/nlohmann/json"}],
+      "evidence": {"occurrences": [{"location": "third-party/json-3.12.0.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "spdlog",
+      "name": "spdlog",
+      "version": "1.17.0",
+      "hashes": [{"alg": "SHA-256", "content": "b11912a82d149792fef33fabd0503b13d54aeac25c1464755461d4108ea71fc2"}],
+      "licenses": [{"license": {"id": "MIT"}}],
+      "cpe": "cpe:2.3:a:gabime:spdlog:1.17.0:*:*:*:*:*:*:*",
+      "purl": "pkg:conan/spdlog@1.17.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/gabime/spdlog"}],
+      "evidence": {"occurrences": [{"location": "third-party/spdlog-1.17.0.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "tcb-span",
+      "name": "tcb-span",
+      "version": "b70b0ff",
+      "hashes": [{"alg": "SHA-256", "content": "f3d47ed83507fce94245a9f3cf97bc433cd1116f94d11ac0dca1a6f53bbeb239"}],
+      "licenses": [{"license": {"id": "BSL-1.0"}}],
+      "pedigree": {"patches": [{"type": "unofficial"}], "notes": "Upstream d6c6e30, with the `#include <exception>` that `std::terminate` needs when TCB_SPAN_NO_EXCEPTIONS is defined"},
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/tcbrindle/span"}],
+      "evidence": {"occurrences": [{"location": "third-party/tcb-span-b70b0ff.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "tf-psa-crypto",
+      "name": "tf-psa-crypto",
+      "version": "1.2.0",
+      "licenses": [{"expression": "Apache-2.0 OR GPL-2.0-or-later"}],
+      "cpe": "cpe:2.3:a:trustedfirmware:tf-psa-crypto:1.2.0:*:*:*:*:*:*:*",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/Mbed-TLS/TF-PSA-Crypto"}],
+      "evidence": {"occurrences": [{"location": "third-party/mbedtls-4.2.0.r0.gece41aa84d.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "tl-expected",
+      "name": "tl-expected",
+      "version": "1.3.1",
+      "hashes": [{"alg": "SHA-256", "content": "68bbfd81a6d312c4518b5a1831f465fa03811355af9aa9c7403348545d1d2a56"}],
+      "licenses": [{"license": {"id": "CC0-1.0"}}],
+      "purl": "pkg:conan/tl-expected@1.3.1",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/TartanLlama/expected"}],
+      "evidence": {"occurrences": [{"location": "third-party/expected-1.3.1.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "tsl-robin-map",
+      "name": "tsl-robin-map",
+      "version": "1.4.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "purl": "pkg:conan/tsl-robin-map@1.4.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/Tessil/robin-map"}],
+      "evidence": {"occurrences": [{"location": "third-party/nanobind-3.1.0.zip"}]}
+    },
+    {
+      "type": "library",
+      "bom-ref": "utfcpp",
+      "name": "utfcpp",
+      "version": "5.0.0",
+      "hashes": [{"alg": "SHA-256", "content": "e6c6f74371915dec6562d3a346095a1194f60c94c88b22d5ed2688cbb5407a68"}],
+      "licenses": [{"license": {"id": "BSL-1.0"}}],
+      "purl": "pkg:conan/utfcpp@5.0.0",
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/nemtrif/utfcpp"}],
+      "evidence": {"occurrences": [{"location": "third-party/utfcpp-5.0.0.zip"}]}
+    }
+  ],
+  "dependencies": [
+    {"ref": "lief", "dependsOn": ["catch2", "fmt", "frozen", "mbedtls", "Melkor_ELF_Fuzzer", "nanobind", "nlohmann_json", "spdlog", "tcb-span", "tf-psa-crypto", "tl-expected", "utfcpp"]},
+    {"ref": "mbedtls", "dependsOn": ["tf-psa-crypto"]},
+    {"ref": "nanobind", "dependsOn": ["tsl-robin-map"]},
+    {"ref": "spdlog", "dependsOn": ["fmt"]}
+  ]
+}
