@@ -9,6 +9,3 @@ if(LIEF_INSTALL)
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     COMPONENT headers)
 endif()
-
-
-

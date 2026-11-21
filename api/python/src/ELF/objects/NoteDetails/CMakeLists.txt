@@ -7,4 +7,3 @@ target_sources(pyLIEF PRIVATE
 
 add_subdirectory(core)
 add_subdirectory(properties)
-

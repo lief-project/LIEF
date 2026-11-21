@@ -10,4 +10,3 @@ target_sources(LIB_LIEF PRIVATE
   Repro.cpp
   VCFeature.cpp
 )
-

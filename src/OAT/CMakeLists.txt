@@ -20,4 +20,3 @@ target_sources(LIB_LIEF PRIVATE
 if(LIEF_ENABLE_JSON)
   target_sources(LIB_LIEF PRIVATE json.cpp)
 endif()
-

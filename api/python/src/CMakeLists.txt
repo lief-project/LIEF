@@ -57,4 +57,3 @@ endif()
 if(LIEF_ART)
   add_subdirectory(ART)
 endif()
-

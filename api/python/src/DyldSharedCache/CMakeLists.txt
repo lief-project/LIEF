@@ -6,4 +6,3 @@ target_sources(pyLIEF PRIVATE
   pySubCache.cpp
   pyUtils.cpp
 )
-

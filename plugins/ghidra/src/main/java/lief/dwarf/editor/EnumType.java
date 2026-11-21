@@ -32,4 +32,3 @@ public class EnumType extends Type {
 
     public native Value addValue(String name, long value);
 };
-

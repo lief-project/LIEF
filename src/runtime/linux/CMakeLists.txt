@@ -4,5 +4,3 @@ target_sources(LIB_LIEF_RUNTIME PRIVATE
   Module.cpp
   Process.cpp
 )
-
-

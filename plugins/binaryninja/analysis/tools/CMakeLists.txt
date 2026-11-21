@@ -95,4 +95,3 @@ install(TARGETS android-jni-typelib
   ARCHIVE DESTINATION lief-binaryninja
   LIBRARY DESTINATION lief-binaryninja
   RUNTIME DESTINATION lief-binaryninja)
-

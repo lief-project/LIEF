@@ -24,5 +24,3 @@ foreach(fuzzer ${LIEF_FUZZER_SRC})
 
   target_link_libraries("${output}" PUBLIC LIB_LIEF)
 endforeach()
-
-

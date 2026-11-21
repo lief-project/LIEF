@@ -11,4 +11,3 @@ target_sources(LIB_LIEF PRIVATE
   ResourceVarFileInfo.cpp
   ResourceVersion.cpp
 )
-
