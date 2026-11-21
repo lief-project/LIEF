@@ -1,0 +1,28 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "format-doc-ruff"
+name = "format(doc) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-doc-examples-ty"
+name = "lint(doc) - ty"
+language = "system"
+entry = "uv run ty check"
+args = ["--extra-search-path", "../../../api/python"]
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-doc-ruff"
+name = "lint(doc) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]

@@ -1,0 +1,14 @@
+default_env = { RUSTUP_TOOLCHAIN = "nightly" }
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "lint-doc-code-rust-clippy"
+name = "lint - doc code - clippy"
+language = "system"
+entry = "cargo clippy"
+args = ["--no-deps", "--", "-D", "warnings"]
+pass_filenames = false
+files = { glob = ["**/*.rs"] }
+stages = ["pre-commit"]

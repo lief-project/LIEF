@@ -1,0 +1,19 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "lint-examples-ty"
+name = "lint(examples) - ty"
+language = "system"
+entry = "uv run --no-project ty check"
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-examples-ruff"
+name = "lint(examples) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]

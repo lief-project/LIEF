@@ -1,0 +1,26 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "format-backend-ruff"
+name = "format(backend) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["backend/**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-bindings-python-ty"
+name = "lint(bindings-python) - ty"
+language = "system"
+entry = "uv run --no-project ty check"
+args = [
+  "--extra-search-path", ".",
+  "--extra-search-path", "backend",
+]
+files = { glob = [
+  "lief/**/*.pyi",
+  "lief/**/*.py",
+  "backend/**/*.py",
+] }
+stages = ["pre-commit"]

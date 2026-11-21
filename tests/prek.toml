@@ -1,0 +1,28 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "format-tests-ruff"
+name = "format(tests) - Ruff"
+language = "system"
+entry = "ruff format"
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-tests-ty"
+name = "lint(tests) - ty"
+language = "system"
+entry = "uv run ty check"
+args = ["--extra-search-path", "../api/python"]
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-tests-ruff"
+name = "lint(tests) - ruff"
+language = "system"
+entry = "ruff check"
+#args = ["--fix"]
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]

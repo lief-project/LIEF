@@ -1,0 +1,10 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "third-party-sbom"
+name = "lint - third-party SBOM"
+language = "system"
+entry = "python3 ../internal/scripts/check_sbom.py"
+pass_filenames = false
+stages = ["pre-commit"]
