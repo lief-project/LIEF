@@ -25,7 +25,7 @@
 namespace LIEF {
 
 std::string to_json_from_abstract([[maybe_unused]] const Object& v) {
-#if LIEF_JSON_SUPPORT
+#ifdef LIEF_JSON_SUPPORT
   AbstractJsonVisitor visitor;
   v.accept(visitor);
   return visitor.get().dump();
