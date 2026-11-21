@@ -9,7 +9,7 @@ from sphinx_lief_doc.config import init_config as lief_init_config
 from sphinx_lief_doc.img_comparison import setup as setup_img_comparison
 from sphinx_lief_doc.inheritance_diagram import LIEFInheritanceDiagram
 from sphinx_lief_doc.lief_api import setup as setup_lief_api
-from sphinx_lief_doc.literalinclude import LiteralInclude
+from sphinx_lief_doc.literalinclude import LIEFLiteralInclude, LiteralInclude
 from sphinx_lief_doc.plugin_package import setup as setup_plugin_packages
 from sphinx_lief_doc.python_typing import setup as setup_python_typing
 from sphinx_lief_doc.roles import setup as setup_roles
@@ -103,5 +103,6 @@ def setup(app: Sphinx):
     setup_seo(app)
     setup_ai(app)
 
+    app.add_directive("literalinclude", LIEFLiteralInclude, override=True)
     app.add_directive("lief-inheritance", LIEFInheritanceDiagram)
     app.set_translator("html", HTML5Translator)

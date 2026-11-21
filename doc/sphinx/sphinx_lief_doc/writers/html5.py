@@ -17,6 +17,11 @@ class HTML5Translator(BaseHTML5Translator):
         self.meta = [tag for tag in self.meta if 'name="viewport"' not in tag]
         self.lief_api_id_counts: Counter[str] = Counter()
 
+    def starttag(self, node, tagname, suffix="\n", empty=False, **attributes):
+        if github_url := node.get("github_url"):
+            attributes["data-github-url"] = github_url
+        return super().starttag(node, tagname, suffix, empty, **attributes)
+
     def visit_paragraph(self, node: nodes.paragraph):
         # We can't have <div></div> element in a <p> scope
         # NOT ALLOWED:

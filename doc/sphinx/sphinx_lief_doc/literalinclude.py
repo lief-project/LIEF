@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+from docutils import nodes
 from sphinx.directives.code import LiteralInclude as SphinxLiteralInclude
+from sphinx.directives.code import LiteralIncludeReader
+from sphinx.util import logging
+
+_LINE_SELECTORS = frozenset(
+    ("pyobject", "lines", "start-after", "start-at", "end-before", "end-at")
+)
 
 _LANGUAGES = {
     ".c": "c",
@@ -96,6 +103,53 @@ class LiteralInclude:
             lines.append(f":{name}: {json.dumps(value)}")
         lines.append("```")
         return "\n".join(lines)
+
+
+class LIEFLiteralInclude(SphinxLiteralInclude):
+    """Sphinx ``literalinclude`` that records the GitHub URL of the included
+    lines, for the theme's code-block button."""
+
+    def run(self) -> list[nodes.Node]:
+        result = super().run()
+        for node in result:
+            for block in node.findall(nodes.literal_block):
+                if url := self._github_url():
+                    block["github_url"] = url
+        return result
+
+    def _github_url(self) -> str | None:
+        _, filename = self.env.relfn2path(self.arguments[0])
+        path = Path(filename)
+        src_dir = self.config.lief_src_dir
+        if not path.is_relative_to(src_dir):
+            return None
+
+        commit = self.config.lief_commit or "main"
+        relative = path.relative_to(src_dir).as_posix()
+        url = f"{self.config.lief_gh_repo_url}/blob/{commit}/{relative}"
+        if lines := self._included_lines(path):
+            first, last = lines
+            url += f"#L{first}-L{last}"
+        return url
+
+    def _included_lines(self, path: Path) -> tuple[int, int] | None:
+        if not _LINE_SELECTORS & self.options.keys():
+            return None
+
+        options = {
+            name: value
+            for name, value in self.options.items()
+            if name in _LINE_SELECTORS or name == "encoding"
+        }
+        reader = LiteralIncludeReader(
+            path, {**options, "lineno-match": None}, self.config
+        )
+        try:
+            with logging.suppress_logging():
+                _, count = reader.read()
+        except ValueError:
+            return None
+        return reader.lineno_start, reader.lineno_start + count - 1
 
 
 def _single_line(name: str, value: str) -> str:

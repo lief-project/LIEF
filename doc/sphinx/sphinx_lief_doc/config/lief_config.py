@@ -110,6 +110,7 @@ def setup(app: Sphinx):
     )
 
     app.config.lief_commit = os.getenv("LIEF_COMMIT") or lief.__commit__
+    app.config.lief_src_dir = Path(app.srcdir).parents[1]
     app.config.lief_public_website = "https://lief.re"
     app.config.lief_html_theme = "sphinx_lief"
     app.config.lief_doc_endpoint = "stable" if app.config.lief_is_release else "latest"
