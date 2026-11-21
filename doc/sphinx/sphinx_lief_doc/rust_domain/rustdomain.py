@@ -40,6 +40,7 @@ class RustDomain(Domain):
         "struct": ObjType(_("struct"), "struct"),
         "trait": ObjType(_("trait"), "trait"),
         "method": ObjType(_("method"), "method"),
+        "tymethod": ObjType(_("tymethod"), "tymethod"),
         "module": ObjType(_("module"), "module"),
         "member": ObjType(_("member"), "member"),
         "enum": ObjType(_("enum"), "enum"),
@@ -52,6 +53,7 @@ class RustDomain(Domain):
         "struct": RustXRef(),
         "trait": RustXRef(),
         "method": RustXRef(),
+        "tymethod": RustXRef(),
         "module": RustXRef(),
         "member": RustXRef(),
         "enum": RustXRef(),
@@ -134,7 +136,7 @@ class RustDomain(Domain):
 
         return self.gen_url(env, target, f"{prefix}/{suffix}")
 
-    def _find_method(self, env: BuildEnvironment, target: str) -> str | None:
+    def _find_method(self, env: BuildEnvironment, target: str, typ: str) -> str | None:
         """
         e.g. :rust:method:`lief::Relocation::address [trait]`
         """
@@ -143,7 +145,7 @@ class RustDomain(Domain):
 
         parts = ref.split("::")
         prefix = "/".join(parts[:-2])
-        suffix = f"{spec}.{parts[-2]}.html#method.{parts[-1]}"
+        suffix = f"{spec}.{parts[-2]}.html#{typ}.{parts[-1]}"
 
         return self.gen_url(env, target, f"{prefix}/{suffix}")
 
@@ -192,8 +194,8 @@ class RustDomain(Domain):
         if typ == "trait":
             return self._find_trait(env, target)
 
-        if typ == "method":
-            return self._find_method(env, target)
+        if typ in {"tymethod", "method"}:
+            return self._find_method(env, target, typ)
 
         if typ == "member":
             return self._find_member(env, target)
