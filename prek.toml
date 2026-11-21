@@ -3,6 +3,14 @@ default_env = { RUSTUP_TOOLCHAIN = "nightly" }
 default_install_hook_types = ["pre-commit", "pre-push"]
 
 [[repos]]
+repo = "builtin"
+hooks = [
+    { id = "trailing-whitespace" },
+    { id = "end-of-file-fixer" },
+    { id = "check-added-large-files" },
+]
+
+[[repos]]
 repo = "local"
 
 [[repos.hooks]]
