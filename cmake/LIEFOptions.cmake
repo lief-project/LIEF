@@ -35,7 +35,7 @@ option(LIEF_DEBUG_INFO        "Build LIEF with DWARF/PDB support"              O
 option(LIEF_OBJC              "Build LIEF with ObjC metadata support"          OFF)
 option(LIEF_DYLD_SHARED_CACHE "Build LIEF with Dyld shared cache support"      OFF)
 option(LIEF_ASM               "Build LIEF with assembler/disassembler support" OFF)
-option(LIEF_RUNTIME_EXTENDED  "Build LIEF with assembler/disassembler support" OFF)
+option(LIEF_RUNTIME_EXTENDED  "Build LIEF with extended runtime features"      OFF)
 
 if (LIEF_COFF AND NOT LIEF_PE)
   message(FATAL_ERROR "COFF module requires LIEF_PE enabled")
