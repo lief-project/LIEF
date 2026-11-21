@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import lief
 import pytest
+
 from utils import (
     get_sample,
     is_windows,

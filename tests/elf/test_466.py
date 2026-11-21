@@ -7,6 +7,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import check_layout, get_sample, has_recent_glibc, is_linux, is_x86_64
 
 

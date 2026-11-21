@@ -6,6 +6,7 @@ from textwrap import dedent
 
 import lief
 import pytest
+
 from utils import address_space_limiter, get_sample, parse_elf
 
 CWD = Path(__file__).parent

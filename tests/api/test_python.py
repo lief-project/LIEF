@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import lief
 import pytest
+
 from utils import get_sample, is_x86_64, lief_samples_dir, parse_pe
 
 

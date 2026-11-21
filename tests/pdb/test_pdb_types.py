@@ -2,6 +2,7 @@ from textwrap import dedent
 
 import lief
 import pytest
+
 from utils import get_sample
 
 if not lief.__extended__:

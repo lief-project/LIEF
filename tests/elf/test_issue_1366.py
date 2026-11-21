@@ -2,6 +2,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import check_layout, parse_elf
 
 NEW_INTERPRETER = "/root/lief/ld-linux-aarch64.so.1"

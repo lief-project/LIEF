@@ -2,6 +2,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import check_layout, get_sample, parse_macho
 
 

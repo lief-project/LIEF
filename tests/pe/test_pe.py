@@ -6,6 +6,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import get_sample, is_windows, parse_pe, win_exec
 
 if is_windows():

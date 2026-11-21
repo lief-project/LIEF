@@ -8,6 +8,7 @@ from subprocess import Popen
 
 import lief
 import pytest
+
 from utils import (
     check_layout,
     get_sample,

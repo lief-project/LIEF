@@ -6,6 +6,7 @@ from subprocess import Popen
 
 import lief
 import pytest
+
 from utils import glibc_version, is_linux, lief_samples_dir, parse_elf
 
 BATCH_DIR = lief_samples_dir() / "ELF/batch-x86-64"

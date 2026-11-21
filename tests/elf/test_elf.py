@@ -8,6 +8,7 @@ from subprocess import Popen
 
 import lief
 import pytest
+
 from utils import get_sample, has_recent_glibc, is_linux, is_x86_64, parse_elf
 
 is_updated_linux = is_linux() and is_x86_64() and has_recent_glibc()

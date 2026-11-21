@@ -2,6 +2,7 @@ from functools import lru_cache
 from typing import cast
 
 import lief
+
 from utils import parse_elf
 
 

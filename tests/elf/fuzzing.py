@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import lief
+
 from utils import is_linux, is_x86_64
 
 DEFAULT_TIMEOUT = 60  # sec

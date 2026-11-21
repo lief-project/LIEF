@@ -7,6 +7,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import (
     address_space_limiter,
     check_layout,

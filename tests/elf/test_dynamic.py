@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import lief
 import pytest
+
 from utils import get_compiler, is_linux
 
 if not is_linux():  # pragma: no cover

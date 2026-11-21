@@ -9,6 +9,7 @@ from textwrap import dedent
 
 import lief
 import pytest
+
 from utils import get_sample, is_windows, is_x86_64, parse_pe, win_exec
 
 if is_windows():

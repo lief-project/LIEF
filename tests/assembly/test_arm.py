@@ -1,5 +1,6 @@
 import lief
 import pytest
+
 from utils import parse_elf, parse_macho
 
 if not lief.__extended__:

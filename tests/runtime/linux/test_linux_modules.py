@@ -5,6 +5,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import get_sample, parse_elf, resolve_runtime_library
 
 if not lief.runtime.enabled:

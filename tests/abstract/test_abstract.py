@@ -1,6 +1,7 @@
 from ctypes import c_int32, c_uint8, c_uint16, c_uint64, sizeof
 
 import lief
+
 from utils import parse_elf, parse_macho, parse_pe
 
 

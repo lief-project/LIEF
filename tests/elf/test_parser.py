@@ -6,6 +6,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import address_space_limiter, get_sample, is_64bits_platform, parse_elf
 
 

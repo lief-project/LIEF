@@ -4,6 +4,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import get_sample, is_apple_m1, is_github_ci, is_osx
 
 from .test_builder import run_program

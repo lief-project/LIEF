@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import cast
 
 import lief
+
 from utils import check_layout, parse_elf
 
 

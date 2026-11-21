@@ -1,6 +1,7 @@
 import random
 
 import lief
+
 from utils import parse_pe
 
 

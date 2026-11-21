@@ -6,6 +6,7 @@ from pathlib import Path
 from subprocess import Popen
 
 import lief
+
 from utils import (
     check_layout,
     get_sample,

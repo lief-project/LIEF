@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import lief
 import pytest
+
 from utils import check_layout, get_sample, glibc_version, parse_elf
 
 

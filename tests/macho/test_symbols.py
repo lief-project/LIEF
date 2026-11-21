@@ -3,6 +3,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import get_sample, is_osx, parse_macho
 
 from .test_builder import run_program

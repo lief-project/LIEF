@@ -5,6 +5,7 @@ from pathlib import Path
 from random import shuffle
 
 import lief
+
 from utils import is_linux, parse_elf
 
 

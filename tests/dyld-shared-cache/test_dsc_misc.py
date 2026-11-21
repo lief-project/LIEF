@@ -1,5 +1,6 @@
 import lief
 import pytest
+
 from utils import get_dsc_sample, has_dyld_shared_cache_samples
 
 if not lief.__extended__:

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import check_attributes, check_layout, disable_logging
 
 

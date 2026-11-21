@@ -5,6 +5,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import chmod_exe, get_sample, is_apple_m1, parse_macho, sign
 
 

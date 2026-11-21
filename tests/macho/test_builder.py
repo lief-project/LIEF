@@ -11,6 +11,7 @@ from typing import Any, cast
 
 import lief
 import pytest
+
 from utils import (
     chmod_exe,
     get_sample,

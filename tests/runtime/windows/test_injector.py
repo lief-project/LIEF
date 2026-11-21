@@ -2,6 +2,7 @@ import sys
 
 import lief
 import pytest
+
 from utils import resolve_runtime_library
 
 if not lief.runtime.enabled:

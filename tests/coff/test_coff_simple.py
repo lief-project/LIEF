@@ -2,6 +2,7 @@ from textwrap import dedent
 from typing import cast
 
 import lief
+
 from utils import get_sample, parse_coff
 
 

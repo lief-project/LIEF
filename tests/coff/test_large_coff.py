@@ -1,6 +1,7 @@
 from textwrap import dedent
 
 import pytest
+
 from utils import parse_coff
 
 

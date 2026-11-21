@@ -3,6 +3,7 @@ from multiprocessing import Process
 from pathlib import Path
 
 import lief
+
 from utils import get_sample, is_windows, is_windows_x86_64, win_exec
 
 if is_windows():

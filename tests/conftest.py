@@ -7,6 +7,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import has_private_samples, is_linux, is_x86_64
 
 

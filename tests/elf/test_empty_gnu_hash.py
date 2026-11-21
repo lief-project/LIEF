@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import cast
 
 import lief
+
 from utils import check_layout, get_sample, glibc_version, is_linux, is_x86_64
 
 

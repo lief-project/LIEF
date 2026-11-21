@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from pytest import MonkeyPatch
+
 from utils import import_from_file, lief_samples_dir
 
 samples_dir = Path(lief_samples_dir())

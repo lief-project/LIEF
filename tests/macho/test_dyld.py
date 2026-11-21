@@ -3,6 +3,7 @@ from pathlib import Path
 from struct import unpack_from
 
 import lief
+
 from utils import get_sample, parse_macho
 
 

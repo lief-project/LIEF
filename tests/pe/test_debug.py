@@ -6,6 +6,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import get_sample, lief_logging, parse_pe
 
 

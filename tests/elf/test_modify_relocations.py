@@ -6,6 +6,7 @@ from pathlib import Path
 from subprocess import Popen
 
 import lief
+
 from utils import check_layout, get_sample, has_recent_glibc, is_linux, is_x86_64
 
 is_updated_linux = is_linux() and is_x86_64() and has_recent_glibc()

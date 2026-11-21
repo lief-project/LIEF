@@ -2,6 +2,7 @@ from pathlib import Path
 from subprocess import check_call
 
 import pytest
+
 from utils import is_github_ci, lief_build_dir, lief_samples_dir
 
 SAMPLE = lief_samples_dir() / "PE" / "PE32_x86_library_kernel32.dll"

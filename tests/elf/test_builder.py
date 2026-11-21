@@ -11,6 +11,7 @@ from typing import Any
 
 import lief
 import pytest
+
 from utils import (
     check_layout,
     ci_runner_arch,

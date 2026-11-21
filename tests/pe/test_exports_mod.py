@@ -5,6 +5,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import (
     get_sample,
     has_private_samples,

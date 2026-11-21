@@ -2,6 +2,7 @@ import ctypes
 from pathlib import Path
 
 import lief
+
 from utils import get_sample, is_aarch64, is_osx, sign
 
 

@@ -1,6 +1,7 @@
 from functools import lru_cache
 
 import lief
+
 from utils import parse_elf
 
 

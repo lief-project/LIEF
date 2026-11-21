@@ -2,6 +2,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import align, check_attributes, disable_logging, resolve_runtime_library
 
 if not lief.runtime.enabled:

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import lief
+
 from utils import get_sample
 
 CWD = Path(__file__).parent

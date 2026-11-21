@@ -2,6 +2,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import parse_elf, parse_macho, parse_pe
 
 if not lief.__extended__:

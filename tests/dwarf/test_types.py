@@ -3,6 +3,7 @@ from typing import cast
 
 import lief
 import pytest
+
 from utils import get_debug_info, normalize_path, parse_elf, parse_macho
 
 if not lief.__extended__:

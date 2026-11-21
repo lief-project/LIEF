@@ -4,6 +4,7 @@ from subprocess import Popen
 
 import lief
 import pytest
+
 from utils import get_compiler, is_linux
 
 if not is_linux():

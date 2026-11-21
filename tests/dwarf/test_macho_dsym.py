@@ -1,5 +1,6 @@
 import lief
 import pytest
+
 from utils import get_debug_info, get_sample, parse_macho
 
 if not lief.__extended__:

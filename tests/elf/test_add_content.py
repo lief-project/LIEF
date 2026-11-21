@@ -9,6 +9,7 @@ from typing import Any
 
 import lief
 import pytest
+
 from utils import check_layout, get_compiler, is_aarch64, is_linux, is_x86_64
 
 if not is_linux():

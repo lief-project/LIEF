@@ -1,4 +1,5 @@
 import lief
+
 from utils import get_sample
 
 _kik = lief.DEX.parse(get_sample("DEX/DEX35_kik.android.12.8.0.dex"))

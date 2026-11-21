@@ -2,6 +2,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import check_objc_dump, get_sample, parse_macho
 
 if not lief.__extended__:

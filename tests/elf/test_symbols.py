@@ -6,6 +6,7 @@ from subprocess import Popen
 
 import lief
 import pytest
+
 from utils import check_layout, is_linux, is_x86_64, parse_elf
 
 

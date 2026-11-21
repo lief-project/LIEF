@@ -5,6 +5,7 @@ from pathlib import Path
 
 import lief
 import pytest
+
 from utils import get_sample, is_windows_x86_64
 
 _DEFAULT_NEW_SEC = ".ldbg"
