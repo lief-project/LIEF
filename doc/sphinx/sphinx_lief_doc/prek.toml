@@ -1,0 +1,42 @@
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "trailing-whitespace",     stages = ["pre-commit"] },
+  { id = "end-of-file-fixer",       stages = ["pre-commit"] },
+  { id = "check-added-large-files", stages = ["pre-commit"] },
+]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "format"
+name = "format - sphinx doc config "
+language = "system"
+entry = "ruff format"
+files = { glob = ["**/*.py"] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-ty"
+name = "ty - sphinx doc config"
+language = "system"
+entry = "uv run ty check"
+args = [
+  "--extra-search-path", "..",
+  "--extra-search-path", "../../../api/python",
+]
+files = { glob = [
+  "**/*.py",
+] }
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "lint-ruff"
+name = "ruff - sphinx doc config"
+language = "system"
+entry = "ruff check"
+files = { glob = [
+  "**/*.py"
+] }
+stages = ["pre-commit"]
