@@ -4,7 +4,7 @@ import json
 import re
 from html import unescape
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
 from xml.etree import ElementTree
 
@@ -12,7 +12,11 @@ from docutils import nodes
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
 from sphinx.errors import ExtensionError
+
 from sphinx_lief_doc.lief_api import liefapi_elements
+
+if TYPE_CHECKING:
+    from sphinx.builders.html import StandaloneHTMLBuilder
 
 MAX_DESCRIPTION_LENGTH = 160
 MIN_DESCRIPTION_LENGTH = 50
@@ -256,8 +260,9 @@ def remove_purged_page(app: Sphinx, env: BuildEnvironment, docname: str) -> None
     if app.builder.name != "html":
         return
 
+    builder = cast("StandaloneHTMLBuilder", app.builder)
     output = Path(app.outdir).resolve()
-    page = Path(app.builder.get_outfilename(docname)).resolve()
+    page = Path(builder.get_outfilename(docname)).resolve()
     if page.suffix == ".html" and page.is_relative_to(output):
         page.unlink(missing_ok=True)
 
@@ -272,14 +277,16 @@ class _MetadataParser:
         return _plain_text(self.soup.title.string if self.soup.title else "")
 
     def meta(self, *, name: str = "", prop: str = "") -> list[str]:
-        attrs = {"name": name} if name else {"property": prop}
         return [
-            tag.get("content", "").strip() for tag in self.soup.find_all("meta", attrs)
+            " ".join(tag.get_attribute_list("content")).strip()
+            for tag in self.soup.find_all(
+                "meta", attrs={"name": name} if name else {"property": prop}
+            )
         ]
 
     def links(self, relation: str) -> list[str]:
         return [
-            tag.get("href", "").strip()
+            " ".join(tag.get_attribute_list("href")).strip()
             for tag in self.soup.find_all("link", rel=relation)
         ]
 

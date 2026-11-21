@@ -1,25 +1,23 @@
 from __future__ import annotations
 
-import requests
-
 from typing import TYPE_CHECKING
 
-from sphinx.directives import SphinxDirective
-from sphinx.util import logging
-from sphinx.application import Sphinx
-
-from sphinx.writers.html import HTML5Translator
-
+import requests
 from docutils import nodes
 from docutils.nodes import Element, Node
+from sphinx.application import Sphinx
+from sphinx.directives import SphinxDirective
+from sphinx.util import logging
+from sphinx.writers.html import HTML5Translator
 
 if TYPE_CHECKING:
-    from typing import ClassVar
+    from typing import Final
 
     from sphinx.application import Sphinx
     from sphinx.util.typing import OptionSpec
 
 logger = logging.getLogger(__name__)
+
 
 class lief_sdk_package(nodes.General, nodes.Element):
     def __init__(self, title: str, s3_prefix: str, files: list[dict]):
@@ -28,13 +26,14 @@ class lief_sdk_package(nodes.General, nodes.Element):
         self.files = files
         self.title = title
 
-def visit_lief_sdk_package(self: HTML5Translator, node: Element):
+
+def visit_lief_sdk_package(self: HTML5Translator, node: lief_sdk_package):
     html_files = ""
     for file in node.files:
         html_files += f"""
         <li class="toctree-l1">
-        <a class="reference internal" href="{node.s3_prefix}/{file['path']}">
-        <em class="fa fa-solid fa-file-zipper">&nbsp;</em>{file['name']}</a>
+        <a class="reference internal" href="{node.s3_prefix}/{file["path"]}">
+        <em class="fa fa-solid fa-file-zipper">&nbsp;</em>{file["name"]}</a>
         </li>
         """
 
@@ -53,20 +52,24 @@ def visit_lief_sdk_package(self: HTML5Translator, node: Element):
 
     raise nodes.SkipNode
 
+
 def depart_lief_sdk_package(_: HTML5Translator, __: Element):
     pass
+
 
 def _normalize(string: str) -> str:
     string = string.lower()
     string = string.strip()
     return string
 
+
 def list_str(argument: str) -> list[str] | None:
     if argument is None:
         return None
 
-    values = argument.split(',')
+    values = argument.split(",")
     return [_normalize(s) for s in values]
+
 
 class SdkPackage(SphinxDirective):
     has_content = True
@@ -74,15 +77,15 @@ class SdkPackage(SphinxDirective):
     optional_arguments = 2
     final_argument_whitespace = False
 
-    option_spec: ClassVar[OptionSpec] = {
-        'file': str,
-        'filter': list_str,
+    option_spec: Final[OptionSpec] = {
+        "file": str,
+        "filter": list_str,
     }
 
     def run(self) -> list[Node]:
         config = self.env.config
 
-        sdk_filter = self.options['filter']
+        sdk_filter = self.options["filter"]
         title = self.arguments[0]
 
         index_file = f"{config.lief_s3_url_prefix}/{self.options['file']}"
@@ -95,13 +98,16 @@ class SdkPackage(SphinxDirective):
         else:
             filtered_files = []
             for file in content:
-                if any(s in file['name'].lower() for s in sdk_filter):
+                if any(s in file["name"].lower() for s in sdk_filter):
                     filtered_files.append(file)
             node = lief_sdk_package(title, config.lief_s3_url_prefix, filtered_files)
 
         node.document = self.state.document
         return [node]
 
+
 def setup(app: Sphinx):
     app.add_directive("sdk-package", SdkPackage)
-    app.add_node(lief_sdk_package, html=(visit_lief_sdk_package, depart_lief_sdk_package))
+    app.add_node(
+        lief_sdk_package, html=(visit_lief_sdk_package, depart_lief_sdk_package)
+    )

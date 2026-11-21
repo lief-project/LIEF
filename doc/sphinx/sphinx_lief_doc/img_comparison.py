@@ -1,31 +1,29 @@
 from __future__ import annotations
 
-
-from typing import TYPE_CHECKING
 import shutil
-
 from hashlib import md5
-
 from pathlib import Path
-from sphinx.directives import SphinxDirective
-from sphinx.util import logging
-from sphinx.application import Sphinx
-
-from sphinx.writers.html import HTML5Translator
+from typing import TYPE_CHECKING
 
 from docutils import nodes
 from docutils.nodes import Element, Node
+from sphinx.application import Sphinx
+from sphinx.directives import SphinxDirective
+from sphinx.util import logging
+from sphinx.writers.html import HTML5Translator
 
 if TYPE_CHECKING:
-    from typing import ClassVar
+    from typing import Final
 
     from sphinx.application import Sphinx
     from sphinx.util.typing import OptionSpec
 
 logger = logging.getLogger(__name__)
 
+
 def get_name(file: Path) -> str:
     return md5(bytes(file.absolute())).hexdigest() + file.name
+
 
 class image_comparison(nodes.General, nodes.Element):
     def __init__(self, left: Path, right: Path, width: str | None):
@@ -34,7 +32,8 @@ class image_comparison(nodes.General, nodes.Element):
         self.right = right
         self.width = width
 
-def visit_svg_files(self: HTML5Translator, node: Element):
+
+def visit_svg_files(self: HTML5Translator, node: image_comparison):
     left = node.left.read_text()
     right = node.right.read_text()
     self.body.append(f"""
@@ -46,11 +45,12 @@ def visit_svg_files(self: HTML5Translator, node: Element):
 
     raise nodes.SkipNode
 
-def visit_image_comparison(self: HTML5Translator, node: Element):
+
+def visit_image_comparison(self: HTML5Translator, node: image_comparison):
     if node.left.name.endswith(".svg"):
         assert node.right.name.endswith(".svg")
         return visit_svg_files(self, node)
-    images_dir = Path(self.builder.outdir / '_images')
+    images_dir = Path(self.builder.outdir / "_images")
     images_dir.mkdir(exist_ok=True)
 
     shutil.copy2(node.left, images_dir / get_name(node.left))
@@ -69,8 +69,10 @@ def visit_image_comparison(self: HTML5Translator, node: Element):
 
     raise nodes.SkipNode
 
+
 def depart_image_comparison(_: HTML5Translator, __: Element):
     pass
+
 
 class ImageComparison(SphinxDirective):
     has_content = True
@@ -78,18 +80,18 @@ class ImageComparison(SphinxDirective):
     optional_arguments = 2
     final_argument_whitespace = False
 
-    option_spec: ClassVar[OptionSpec] = {
-        'left': str,
-        'right': str,
-        'width': str,
+    option_spec: Final[OptionSpec] = {
+        "left": str,
+        "right": str,
+        "width": str,
     }
 
     def run(self) -> list[Node]:
-        left_img = Path(self.options['left'])
-        right_img = Path(self.options['right'])
-
+        left_img = Path(self.options["left"])
+        right_img = Path(self.options["right"])
 
         current_file, _ = self.get_source_info()
+        assert current_file is not None
         current_file_dir = Path(current_file).parent
 
         assert (current_file_dir / left_img).is_file()
@@ -98,11 +100,14 @@ class ImageComparison(SphinxDirective):
         node = image_comparison(
             current_file_dir / left_img,
             current_file_dir / right_img,
-            self.options.get('width', None)
+            self.options.get("width", None),
         )
         node.document = self.state.document
         return [node]
 
+
 def setup(app: Sphinx):
     app.add_directive("img-comparison", ImageComparison)
-    app.add_node(image_comparison, html=(visit_image_comparison, depart_image_comparison))
+    app.add_node(
+        image_comparison, html=(visit_image_comparison, depart_image_comparison)
+    )

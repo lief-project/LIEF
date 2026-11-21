@@ -1,14 +1,15 @@
 import inspect
+from typing import ClassVar
+
 import lief
+from docutils.nodes import Node
 from sphinx.ext.inheritance_diagram import InheritanceDiagram
 from sphinx.util.typing import OptionSpec
-from docutils.nodes import Node
+
 
 class LIEFInheritanceDiagram(InheritanceDiagram):
-    option_spec: OptionSpec = {
-        **InheritanceDiagram.option_spec,
-        'depth': int
-    }
+    option_spec: ClassVar[OptionSpec] = {**InheritanceDiagram.option_spec, "depth": int}
+
     def _check_module(self, module, obj, depth: int):
         if not module.__name__.startswith("lief"):
             return []
@@ -25,10 +26,10 @@ class LIEFInheritanceDiagram(InheritanceDiagram):
 
     def run(self) -> list[Node]:
         cls = None
-        depth = self.options.get('depth', 0)
+        depth = self.options.get("depth", 0)
         if self.arguments[0].startswith("lief._lief"):
             elements = self.arguments[0].split(".")[2:]
-            cls = lief._lief
+            cls = lief
             for element in elements:
                 cls = getattr(cls, element)
             self.arguments[0] = " ".join(self._check_module(lief, cls, depth))

@@ -1,8 +1,11 @@
+from collections import Counter
+
 from docutils import nodes
 from docutils.nodes import title
 from sphinx.builders import Builder
 from sphinx.util import logging
 from sphinx.writers.html5 import HTML5Translator as BaseHTML5Translator
+
 from sphinx_lief_doc.lief_api import liefapi
 
 logger = logging.getLogger(__name__)
@@ -12,6 +15,7 @@ class HTML5Translator(BaseHTML5Translator):
     def __init__(self, document: nodes.document, builder: Builder) -> None:
         super().__init__(document, builder)
         self.meta = [tag for tag in self.meta if 'name="viewport"' not in tag]
+        self.lief_api_id_counts: Counter[str] = Counter()
 
     def visit_paragraph(self, node: nodes.paragraph):
         # We can't have <div></div> element in a <p> scope

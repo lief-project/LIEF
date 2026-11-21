@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 
 from docutils import nodes
 from docutils.nodes import Element, Node
 from sphinx.application import Sphinx
 from sphinx.directives import SphinxDirective
 from sphinx.util import logging
-from sphinx.writers.html import HTML5Translator
+
+if TYPE_CHECKING:
+    from sphinx_lief_doc.writers.html5 import HTML5Translator
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +25,11 @@ class liefapi_name(nodes.TextElement, nodes.Inline):
 
 def visit_liefapi_name_node(self: HTML5Translator, node: Element):
     base_id = node["lief-api-id"]
-    counts = getattr(self, "_lief_api_id_counts", {})
-    count = counts.get(base_id, 0) + 1
-    counts[base_id] = count
-    self._lief_api_id_counts = counts
+    self.lief_api_id_counts[base_id] += 1
+    count = self.lief_api_id_counts[base_id]
 
     string_id = base_id if count == 1 else f"{base_id}-{count}"
+    assert node.parent is not None
     for sibling in node.parent.children:
         sibling["lief-api-rendered-id"] = string_id
 

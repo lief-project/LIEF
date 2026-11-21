@@ -1,6 +1,5 @@
 import os
 
-import lief
 import sphinx_lief
 from sphinx.application import Sphinx
 

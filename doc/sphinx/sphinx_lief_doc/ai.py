@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from html import escape
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote, urldefrag, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -12,6 +13,9 @@ from markdownify import MarkdownConverter
 from sphinx.application import Sphinx
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
+
+if TYPE_CHECKING:
+    from sphinx.builders.html import StandaloneHTMLBuilder
 
 logger = logging.getLogger(__name__)
 PLAIN_PARSER = MarkdownIt("commonmark").enable("table")
@@ -30,6 +34,10 @@ def plain_text(markdown: str) -> str:
     return " ".join(soup.get_text(" ", strip=True).split())
 
 
+def attribute(tag: Tag, name: str) -> str:
+    return " ".join(tag.get_attribute_list(name))
+
+
 def inline_code(text: str) -> str:
     fence = "`" * (1 + max((len(x) for x in re.findall(r"`+", text)), default=0))
     return f"{fence} {text} {fence}"
@@ -45,7 +53,7 @@ class DocumentationMarkdown(MarkdownConverter):
 
     def escape(self, text, parent_tags):
         # Template arguments and comparison operators are text, not HTML tags.
-        return super().escape(escape(text, quote=False), parent_tags)
+        return super().escape(escape(text, quote=False), parent_tags)  # ty: ignore[missing-attribute]
 
     def heading(self, level: int, title: str, fragment: str, *, code=False) -> str:
         title = " ".join(title.split())
@@ -108,25 +116,25 @@ class DocumentationMarkdown(MarkdownConverter):
                 + "\n".join("> " + line for line in text.strip().splitlines())
                 + "\n\n"
             )
-        return super().convert_div(el, text, parent_tags)
+        return super().convert_div(el, text, parent_tags)  # ty: ignore[missing-attribute]
 
     def convert_p(self, el, text, parent_tags):
         if "admonition-title" in el.get("class", ()):
             text = f"**{text.strip()}**"
-        return super().convert_p(el, text, parent_tags)
+        return super().convert_p(el, text, parent_tags)  # ty: ignore[missing-attribute]
 
     def convert_a(self, el, text, parent_tags):
         # Angle brackets preserve URLs containing parentheses in API anchors.
         href = el.get("href")
         if href:
             el["href"] = "<" + quote(href, safe="/:#?&=@+!$'()*;,%-._~") + ">"
-        result = super().convert_a(el, text, parent_tags)
+        result = super().convert_a(el, text, parent_tags)  # ty: ignore[missing-attribute]
         if href:
             el["href"] = href
         return result
 
     def convert_td(self, el, text, parent_tags):
-        return super().convert_td(el, text.replace("|", r"\|"), parent_tags)
+        return super().convert_td(el, text.replace("|", r"\|"), parent_tags)  # ty: ignore[missing-attribute]
 
     convert_th = convert_td
 
@@ -134,7 +142,7 @@ class DocumentationMarkdown(MarkdownConverter):
         # Markdown tables cannot represent row spans or nested tables.
         if el.select_one("[rowspan], table"):
             return f"\n\n{el}\n\n"
-        return super().convert_table(el, text, parent_tags)
+        return super().convert_table(el, text, parent_tags)  # ty: ignore[missing-attribute]
 
 
 def prepare_article(soup: BeautifulSoup, canonical: str) -> Tag:
@@ -143,11 +151,12 @@ def prepare_article(soup: BeautifulSoup, canonical: str) -> Tag:
         raise ExtensionError(f"AI export: missing documentation article in {canonical}")
 
     for panel in article.select('[role="tabpanel"]'):
-        tab = article.find(id=panel.get("aria-labelledby", ""))
+        tab = article.find(id=attribute(panel, "aria-labelledby"))
         if tab:
+            strong = soup.new_tag("strong")
+            strong.string = tab.get_text(" ", strip=True)
             label = soup.new_tag("p")
-            label.append(soup.new_tag("strong"))
-            label.strong.string = tab.get_text(" ", strip=True)
+            label.append(strong)
             panel.insert(0, label)
 
     for node in article.select(
@@ -175,7 +184,7 @@ def prepare_article(soup: BeautifulSoup, canonical: str) -> Tag:
     for node in article.select("[href], [src]"):
         for attr in ("href", "src"):
             if node.get(attr):
-                node[attr] = urljoin(canonical, node[attr])
+                node[attr] = urljoin(canonical, attribute(node, attr))
     return article
 
 
@@ -183,7 +192,7 @@ def split_chunks(
     markdown: str, headings: dict[str, dict], document: dict
 ) -> list[dict]:
     chunks = []
-    current = {
+    current: dict[str, Any] = {
         "heading": document["title"],
         "headingLevel": 0,
         "url": document["canonical"],
@@ -375,7 +384,7 @@ def add_discovery_links(app: Sphinx, pagename, templatename, context, doctree):
         return
     metadata = BeautifulSoup(context["metatags"], "lxml")
     if "noindex" in app.env.metadata.get(pagename, {}) or any(
-        "noindex" in tag.get("content", "").lower()
+        "noindex" in attribute(tag, "content").lower()
         for tag in metadata.select('meta[name="robots"]')
     ):
         return
@@ -392,7 +401,8 @@ def add_discovery_links(app: Sphinx, pagename, templatename, context, doctree):
 
 def remove_purged_markdown(app: Sphinx, env, docname: str):
     if app.builder.name == "html":
-        Path(app.builder.get_outfilename(docname)).with_suffix(".md").unlink(
+        builder = cast("StandaloneHTMLBuilder", app.builder)
+        Path(builder.get_outfilename(docname)).with_suffix(".md").unlink(
             missing_ok=True
         )
 
@@ -400,21 +410,28 @@ def remove_purged_markdown(app: Sphinx, env, docname: str):
 def export_documentation(app: Sphinx, exception: Exception | None):
     if exception is not None or app.builder.name != "html":
         return
+    builder = cast("StandaloneHTMLBuilder", app.builder)
     output = Path(app.outdir)
     base_url = app.config.html_theme_options["base_url"]
     version = app.config.release
     channel = app.config.lief_doc_endpoint
     documents, chunks, full = [], [], []
     for docname in sorted(app.env.found_docs):
-        html_path = Path(app.builder.get_outfilename(docname))
+        html_path = Path(builder.get_outfilename(docname))
         soup = BeautifulSoup(html_path.read_text(encoding="utf-8"), "lxml")
         if any(
-            "noindex" in tag.get("content", "").lower()
+            "noindex" in attribute(tag, "content").lower()
             for tag in soup.select('meta[name="robots"]')
         ):
             html_path.with_suffix(".md").unlink(missing_ok=True)
             continue
-        canonical = soup.select_one('link[rel="canonical"]')["href"]
+        canonical_link = soup.select_one('link[rel="canonical"]')
+        description = soup.select_one('meta[name="description"]')
+        if canonical_link is None or description is None or soup.title is None:
+            raise ExtensionError(
+                f"AI export: missing canonical URL, description or title in {docname}"
+            )
+        canonical = attribute(canonical_link, "href")
         markdown_url = canonical.removesuffix(".html") + ".md"
         for relation, media_type, url in (
             ("alternate", "text/markdown", markdown_url),
@@ -427,7 +444,7 @@ def export_documentation(app: Sphinx, exception: Exception | None):
             "documentID": digest(canonical),
             "docname": docname,
             "title": soup.title.get_text(),
-            "description": soup.select_one('meta[name="description"]')["content"],
+            "description": attribute(description, "content"),
             "canonical": canonical,
             "markdownURL": markdown_url,
             "documentationVersion": version,

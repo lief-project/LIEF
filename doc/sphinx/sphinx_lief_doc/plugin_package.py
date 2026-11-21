@@ -1,25 +1,23 @@
 from __future__ import annotations
 
-import requests
-
 from typing import TYPE_CHECKING
 
-from sphinx.directives import SphinxDirective
-from sphinx.util import logging
-from sphinx.application import Sphinx
-
-from sphinx.writers.html import HTML5Translator
-
+import requests
 from docutils import nodes
 from docutils.nodes import Element, Node
+from sphinx.application import Sphinx
+from sphinx.directives import SphinxDirective
+from sphinx.util import logging
+from sphinx.writers.html import HTML5Translator
 
 if TYPE_CHECKING:
-    from typing import ClassVar
+    from typing import Final
 
     from sphinx.application import Sphinx
     from sphinx.util.typing import OptionSpec
 
 logger = logging.getLogger(__name__)
+
 
 class lief_package(nodes.General, nodes.Element):
     def __init__(self, s3_prefix: str, kind: str, files: list[dict]):
@@ -28,13 +26,14 @@ class lief_package(nodes.General, nodes.Element):
         self.kind = kind
         self.files = files
 
-def visit_lief_package(self: HTML5Translator, node: Element):
+
+def visit_lief_package(self: HTML5Translator, node: lief_package):
     html_files = ""
     for file in node.files:
         html_files += f"""
         <li class="toctree-l1">
-        <a class="reference internal" href="{node.s3_prefix}/{file['path']}">
-        <em class="fa fa-solid fa-file-zipper">&nbsp;</em>{file['name']}</a>
+        <a class="reference internal" href="{node.s3_prefix}/{file["path"]}">
+        <em class="fa fa-solid fa-file-zipper">&nbsp;</em>{file["name"]}</a>
         </li>
         """
 
@@ -53,8 +52,10 @@ def visit_lief_package(self: HTML5Translator, node: Element):
 
     raise nodes.SkipNode
 
+
 def depart_lief_package(_: HTML5Translator, __: Element):
     pass
+
 
 class PluginPackage(SphinxDirective):
     has_content = True
@@ -62,8 +63,8 @@ class PluginPackage(SphinxDirective):
     optional_arguments = 0
     final_argument_whitespace = False
 
-    option_spec: ClassVar[OptionSpec] = {
-        'file': str,
+    option_spec: Final[OptionSpec] = {
+        "file": str,
     }
 
     def run(self) -> list[Node]:
@@ -78,6 +79,7 @@ class PluginPackage(SphinxDirective):
         node = lief_package(config.lief_s3_url_prefix, name, content[name])
         node.document = self.state.document
         return [node]
+
 
 def setup(app: Sphinx):
     app.add_directive("plugin-package", PluginPackage)

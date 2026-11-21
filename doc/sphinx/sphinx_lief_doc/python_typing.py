@@ -44,7 +44,7 @@ def process_property(
     if not hasattr(obj, "fget"):
         return signature, return_annotation
 
-    fget = getattr(obj, "fget")
+    fget = obj.fget
     typestr = getdoc(fget)
     if typestr is None:
         return signature, return_annotation
@@ -63,7 +63,7 @@ def process_property(
             return_annotation = ""
 
         return "()", return_annotation
-    except Exception as e:
+    except (SyntaxError, ValueError):
         logger.warning("Error: %s", name)
 
     return "()", return_annotation
@@ -97,10 +97,10 @@ def process_function(name: str, obj, options, signature: str, return_annotation:
             break
         try:
             hint = clean_nanobind_typehint(line)
-            signature = signature_from_str(hint)
-            arg, ret = process_function_signature(signature, is_overloaded)
+            parsed = signature_from_str(hint)
+            arg, ret = process_function_signature(parsed, is_overloaded)
             rettypes.add(str(ret))
-        except Exception as e:
+        except (SyntaxError, ValueError) as e:
             logger.warning(f"Error with {name}: {line} ({e})")
 
     if len(rettypes) == 0 or arg is None:
@@ -135,7 +135,7 @@ def on_process_signature(
             return process_function(name, obj, options, args, retann)
 
         case "attribute":
-            if hasattr(obj, "__call__"):
+            if callable(obj):
                 return process_function(name, obj, options, args, retann)
 
     return args, retann

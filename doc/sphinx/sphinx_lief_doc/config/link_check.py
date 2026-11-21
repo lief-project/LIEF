@@ -1,10 +1,11 @@
 from sphinx.application import Sphinx
 
+
 def setup(app: Sphinx):
     app.config.linkcheck_workers = 1
     app.config.linkcheck_ignore = [
-        'https://github.com',
-        'http://github.com',
+        "https://github.com",
+        "http://github.com",
     ]
     app.config.linkcheck_request_headers = {
         "*": {
