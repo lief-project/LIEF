@@ -23,6 +23,6 @@ id = "lint-tests-ruff"
 name = "lint(tests) - ruff"
 language = "system"
 entry = "ruff check"
-#args = ["--fix"]
+args = ["--fix"]
 files = { glob = ["**/*.py"] }
 stages = ["pre-commit"]
