@@ -1227,7 +1227,7 @@ def test_sections_shift_relocation(reference: str):
 def test_sections_shift_dynamic_table(tmp_path: Path, sample: str):
     """
     ld.so reads its dynamic table through `_DYNAMIC`, even when the `PT_DYNAMIC`
-    segment is relocated. LIEF must ensures bare minimal fixes (inplace)
+    segment moves. LIEF must update the original table entries in place.
     """
 
     elf = parse_elf(sample)
