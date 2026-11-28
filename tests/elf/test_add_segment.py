@@ -39,7 +39,8 @@ def _run_modified(output: Path):
         code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
         subprocess.check_call([sys.executable, "-c", code], timeout=60)
     elif "glibc2.40" not in output.name or glibc_version() >= (2, 40):
-        subprocess.check_call([output.as_posix(), "--version"], timeout=60)
+        interpreter = parse_elf(output).interpreter
+        subprocess.check_call([interpreter, output, "--version"], timeout=60)
 
 
 def test_simple(tmp_path: Path):
