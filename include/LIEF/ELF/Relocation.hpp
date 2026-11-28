@@ -344,10 +344,23 @@ class LIEF_API Relocation : public LIEF::Relocation {
 
   /// True if the semantic of the relocation is `<ARCH>_RELATIVE`
   bool is_relative() const {
-    return type_ == TYPE::AARCH64_RELATIVE || type_ == TYPE::X86_64_RELATIVE ||
-           type_ == TYPE::X86_RELATIVE || type_ == TYPE::ARM_RELATIVE ||
-           type_ == TYPE::HEX_RELATIVE || type_ == TYPE::PPC64_RELATIVE ||
-           type_ == TYPE::PPC_RELATIVE;
+    switch (type_) {
+      case TYPE::AARCH64_RELATIVE:
+      case TYPE::ARM_RELATIVE:
+      case TYPE::HEX_RELATIVE:
+      case TYPE::LARCH_RELATIVE:
+      case TYPE::PPC_RELATIVE:
+      case TYPE::PPC64_RELATIVE:
+      case TYPE::RISCV_RELATIVE:
+      case TYPE::SH_RELATIVE:
+      case TYPE::SH_RELATIVE64:
+      case TYPE::SPARC_RELATIVE:
+      case TYPE::SYSZ_RELATIVE:
+      case TYPE::X86_RELATIVE:
+      case TYPE::X86_64_RELATIVE:
+      case TYPE::X86_64_RELATIVE64: return true;
+      default: return false;
+    }
   }
 
   /// Return the size (in **bits**) of the value associated with this relocation
