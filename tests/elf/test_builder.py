@@ -1189,6 +1189,40 @@ def test_sections_shift_no_room():
     assert _sections_content(elf) == contents
 
 
+@pytest.mark.parametrize("occupant", ["section", "section_headers"])
+def test_sections_shift_used_gap(tmp_path: Path, occupant: str):
+    elf = parse_elf("ELF/main.relr.elf")
+
+    first = elf.get(lief.ELF.Segment.TYPE.LOAD)
+    assert first is not None
+
+    comment = elf.get_section(".comment")
+    assert comment is not None
+
+    contents = bytes(comment.content)
+    if occupant == "section":
+        comment.file_offset = first.physical_size
+        comment.content = list(contents)
+    else:
+        elf.header.section_header_offset = first.physical_size
+
+    original = bytes(first.content)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+    assert bytes(first.content) == original
+
+    assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "occupied-gap"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    comment = new.get_section(".comment")
+    assert comment is not None and bytes(comment.content) == contents
+    assert new.interpreter == elf.interpreter
+
+
 @pytest.mark.parametrize("reference", ["address", "addend", "relr"])
 def test_sections_shift_relocation(reference: str):
     """

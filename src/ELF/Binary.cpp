@@ -3462,24 +3462,34 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
     return 0;
   }
 
-  uint64_t padding = second_load->file_offset() - end;
+  const uint64_t padding = second_load->file_offset() - end;
 
-  if (padding >= needed) {
+  uint64_t insert_size = 0;
+  if (padding < needed) {
+    LIEF_DEBUG("lld layout or too short padding: inserting a new page");
+    insert_size = align(needed - padding, pagesize);
+  } else {
     LIEF_DEBUG("GNU ld layout. Padding: {:#010x} (capacity #{})", padding,
                padding / relocator.phdr_size());
-  } else {
-    // LLD
-    const uint64_t size = align(needed - padding, pagesize);
-    if (!relocator.insert_page(size, end)) {
-      return 0;
-    }
-    padding += size;
   }
 
   const uint64_t delta =
-      align_down(std::min(padding, va_room), sections_alignment);
+      align_down(std::min(padding + insert_size, va_room), sections_alignment);
 
-  relocator.shift(delta, end, va_start, va_end, *moved_sections, dyn_entries);
+  const uint64_t used_padding = delta > insert_size ? delta - insert_size : 0;
+
+  if (!relocator.padding_can_be_used(end, used_padding)) {
+    return 0;
+  }
+
+  if (insert_size > 0 && !relocator.insert_page(insert_size, end)) {
+    return 0;
+  }
+
+  if (!relocator.shift(delta, end, va_start, va_end, *moved_sections, dyn_entries))
+  {
+    return 0;
+  }
 
   first_load->virtual_size(first_load->virtual_size() + delta);
   first_load->physical_size(first_load->physical_size() + delta);

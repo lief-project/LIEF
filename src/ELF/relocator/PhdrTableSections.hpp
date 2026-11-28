@@ -58,6 +58,8 @@ class PhdrTableSections {
     return true;
   }
 
+  ok_error_t padding_can_be_used(uint64_t end, uint64_t used_padding) const;
+
   // check if the section associated with the first LOAD segment has a correct
   // layout for this relocation
   std::optional<std::vector<Section*>>

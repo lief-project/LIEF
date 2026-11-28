@@ -368,6 +368,34 @@ ok_error_t PhdrTableSections::patch_dynamic_table(span<DynamicEntry*> entries) {
   return ok();
 }
 
+ok_error_t PhdrTableSections::padding_can_be_used(uint64_t end,
+                                                  uint64_t used_padding) const {
+  const std::vector<uint8_t>& content = elf_.datahandler_->content();
+
+  if (end > content.size()) {
+    return make_error_code(lief_errors::read_out_of_bound);
+  }
+
+  if (used_padding > content.size() - end) {
+    return make_error_code(lief_errors::read_out_of_bound);
+  }
+
+  if (elf_.contains_sections(end, end + used_padding)) {
+    return make_error_code(lief_errors::not_supported);
+  }
+
+  bool not_zero_padding =
+      std::any_of(content.begin() + end, content.begin() + end + used_padding,
+                  [](uint8_t byte) { return byte != 0; });
+
+  if (not_zero_padding) {
+    return make_error_code(lief_errors::not_supported);
+  }
+
+  return ok();
+}
+
+
 template ok_error_t
     PhdrTableSections::patch_dynamic_table<details::ELF32>(span<DynamicEntry*>);
 template ok_error_t
