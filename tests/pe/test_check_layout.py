@@ -87,3 +87,39 @@ def test_architecture():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Invalid Architecture"
+
+
+@pytest.mark.private
+def test_truncated_nt_headers():
+    pe = parse_pe("private/PE/no_sections_0x200_0x148.exe")
+    pe.optional_header.sizeof_headers = 0x148
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    pe = parse_pe("private/PE/no_sections_0x200_0x144.exe")
+    pe.optional_header.sizeof_headers = 0x144
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "The NT headers are beyond the file size"
+
+
+@pytest.mark.private
+def test_section_table():
+    pe = parse_pe("private/PE/no_sections_0x200_0x400.exe")
+
+    pe.header.numberof_sections = 50
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "The section table is beyond the file size"
+
+    pe = parse_pe("private/PE/no_sections_0x200_0x2000.exe")
+
+    pe.header.numberof_sections = 50
+    pe.optional_header.sizeof_image = 0x800
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "The section table is beyond the image size"

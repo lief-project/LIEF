@@ -50,6 +50,7 @@ class LayoutChecker {
   bool check_dos_header();
   bool check_header();
   bool check_opt_header();
+  bool check_section_table();
   bool check_sections();
   bool check_unaligned_sections();
   bool check_code_integrity();
@@ -77,6 +78,10 @@ class LayoutChecker {
     }
 
     if (!check_opt_header()) {
+      return false;
+    }
+
+    if (!check_section_table()) {
       return false;
     }
 
@@ -161,6 +166,11 @@ class LayoutChecker {
 
 
 bool LayoutChecker::check_dos_header() {
+  static constexpr uint32_t SIZEOF_NT_HEADERS64 =
+      sizeof(details::pe_header) + sizeof(details::pe64_optional_header) +
+      details::DEFAULT_NUMBER_DATA_DIRECTORIES *
+          sizeof(details::pe_data_directory);
+
   const DosHeader& dos = pe.dos_header();
   if (dos.magic() != /* MZ */ 0x5A4D) {
     return error("Invalid DOS Magic");
@@ -170,8 +180,9 @@ bool LayoutChecker::check_dos_header() {
     return error("DOS.e_lfanew is not correctly aligned");
   }
 
-  if (e_lfanew > filesz) {
-    return error("DOS.e_lfanew is beyond the file size");
+  // According to `MiCreateImageFileMap`
+  if (uint64_t{e_lfanew} + SIZEOF_NT_HEADERS64 > filesz) {
+    return error("The NT headers are beyond the file size");
   }
 
   if (e_lfanew < sizeof(details::pe_dos_header)) {
@@ -293,6 +304,27 @@ bool LayoutChecker::check_opt_header() {
 
   if ((opt_hdr.imagebase() & 0xffff) != 0) {
     return error("Image base is not correctly aligned");
+  }
+
+  return true;
+}
+
+// `MiCreateImageFileMap` rejects a PE binary whose section table ends after the
+// file or after `SizeOfImage`
+bool LayoutChecker::check_section_table() {
+  const Header& hdr = pe.header();
+
+  const uint64_t section_table_end =
+      uint64_t{e_lfanew} + sizeof(details::pe_header) +
+      hdr.sizeof_optional_header() +
+      hdr.numberof_sections() * sizeof(details::pe_section);
+
+  if (section_table_end > filesz) {
+    return error("The section table is beyond the file size");
+  }
+
+  if (section_table_end > pe.optional_header().sizeof_image()) {
+    return error("The section table is beyond the image size");
   }
 
   return true;
