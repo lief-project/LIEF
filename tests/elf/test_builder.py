@@ -1189,6 +1189,23 @@ def test_sections_shift_no_room():
     assert _sections_content(elf) == contents
 
 
+@pytest.mark.parametrize("section_name", [".interp", ".dynsym", ".relr.dyn"])
+def test_sections_shift_incomplete_sections(section_name: str):
+    elf = parse_elf("ELF/main.relr.elf")
+
+    first = elf.get(lief.ELF.Segment.TYPE.LOAD)
+    assert first is not None
+
+    section = elf.get_section(section_name)
+    assert section is not None
+    original = bytes(first.content)
+
+    elf.remove(section, clear=False)
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+    assert bytes(first.content) == original
+
+
 @pytest.mark.parametrize("occupant", ["section", "section_headers"])
 def test_sections_shift_used_gap(tmp_path: Path, occupant: str):
     elf = parse_elf("ELF/main.relr.elf")

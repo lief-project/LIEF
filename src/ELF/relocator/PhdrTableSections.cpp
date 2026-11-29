@@ -91,14 +91,27 @@ std::optional<std::vector<Section*>>
     PhdrTableSections::sections_to_move(Segment& first_load, uint64_t va_start,
                                         uint64_t va_end, uint64_t base,
                                         uint64_t end, uint64_t* alignment) {
+  const span<const uint8_t> content = first_load.content();
+  if (end > content.size() ||
+      (va_start <= elf_.entrypoint() && elf_.entrypoint() < va_end))
+  {
+    return std::nullopt;
+  }
+
+
   std::vector<Section*> moved_sections;
-  for (Section& S : first_load.sections()) {
+  for (Section& S : elf_.sections()) {
     if (S.is_frame() || S.size() == 0) {
       continue;
     }
 
     const uint64_t sec_start = S.file_offset();
     const uint64_t sec_end = sec_start + S.size();
+
+    if (sec_end < sec_start) {
+      return std::nullopt;
+    }
+
     bool in_range = false;
 
     if (S.type() != Section::TYPE::NOBITS) {
@@ -144,6 +157,39 @@ std::optional<std::vector<Section*>>
       *alignment = std::max<uint64_t>(*alignment, S.alignment());
     }
   }
+
+  // Normalize sections by on-disk offset order
+  std::sort(moved_sections.begin(), moved_sections.end(),
+            [](const Section* lhs, const Section* rhs) {
+              return lhs->file_offset() < rhs->file_offset();
+            });
+
+  uint64_t cursor = phdr_end();
+
+  // check that the holes between sections is zero. LIEF is conservative:
+  // if padding or content non described by a section is not 0, we don't
+  // relocate with this strategy.
+  for (const Section* S : moved_sections) {
+    const uint64_t offset = S->file_offset();
+    if (offset < cursor || offset != align(cursor, S->alignment())) {
+      return std::nullopt;
+    }
+
+    bool is_zero_padding =
+        std::all_of(content.begin() + cursor, content.begin() + offset,
+                    [](uint8_t byte) { return byte == 0; });
+
+    if (!is_zero_padding) {
+      return std::nullopt;
+    }
+
+    cursor = offset + S->size();
+  }
+
+  if (cursor != end) {
+    return std::nullopt;
+  }
+
   return moved_sections;
 }
 
@@ -202,7 +248,9 @@ bool PhdrTableSections::can_move(const Section& S) const {
     case Section::TYPE::PROGBITS:
     {
       if (const Segment* pt_interp = elf_.get(Segment::TYPE::INTERP)) {
-        return pt_interp->virtual_address() == S.virtual_address();
+        return pt_interp->virtual_address() == S.virtual_address() &&
+               pt_interp->file_offset() == S.file_offset() &&
+               pt_interp->physical_size() == S.size();
       }
       return false;
     }
