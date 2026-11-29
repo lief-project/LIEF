@@ -79,3 +79,11 @@ def test_sizeof_headers():
     assert not ok
 
     assert err == "Size of Headers must be smaller than the image size"
+
+
+def test_architecture():
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    pe.header.machine = lief.PE.Header.MACHINE_TYPES.IA64
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Invalid Architecture"

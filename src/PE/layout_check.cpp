@@ -209,8 +209,7 @@ bool LayoutChecker::check_header() {
   }
 
   if (pe.type() == PE_TYPE::PE32_PLUS) {
-    if (arch != Header::MACHINE_TYPES::IA64 &&
-        arch != Header::MACHINE_TYPES::AMD64 &&
+    if (arch != Header::MACHINE_TYPES::AMD64 &&
         arch != Header::MACHINE_TYPES::ARM64)
     {
       return error("Invalid Architecture");
