@@ -51,6 +51,7 @@ class LayoutChecker {
   bool check_header();
   bool check_opt_header();
   bool check_sections();
+  bool check_unaligned_sections();
   bool check_code_integrity();
   bool check_load_config();
   bool check_imports();
@@ -298,7 +299,29 @@ bool LayoutChecker::check_opt_header() {
   return true;
 }
 
+bool LayoutChecker::check_unaligned_sections() {
+  for (const Section& section : pe.sections()) {
+    const uint32_t offset = section.pointerto_raw_data();
+    const uint32_t vsize = section.virtual_size() != 0 ? section.virtual_size() :
+                                                         section.sizeof_raw_data();
+
+    if (offset + section.sizeof_raw_data() < offset) {
+      return error("Section overflow");
+    }
+
+    if (section.virtual_address() != offset || section.sizeof_raw_data() < vsize) {
+      return error("Section size mismatch");
+    }
+  }
+
+  return true;
+}
+
 bool LayoutChecker::check_sections() {
+  if (section_alignment < DEFAULT_PAGE_SIZE) {
+    return check_unaligned_sections();
+  }
+
   const auto sections = pe.sections();
   if (sections.empty()) {
     return error("No sections");
@@ -310,19 +333,13 @@ bool LayoutChecker::check_sections() {
       (sizeof_image >> 12) + ((sizeof_image & (DEFAULT_PAGE_SIZE - 1)) != 0);
   uint32_t nb_sec_pages =
       align(sizeof_headers, section_alignment) / DEFAULT_PAGE_SIZE;
-  uint64_t next_va = 0;
 
-  if (section_alignment >= DEFAULT_PAGE_SIZE) {
-    if (nb_sec_pages > nb_pages) {
-      return error("Invalid number of pages");
-    }
-
-    next_va += uint64_t{nb_sec_pages} * DEFAULT_PAGE_SIZE;
-  } else {
-    nb_sec_pages = align(sizeof_image, DEFAULT_PAGE_SIZE) / DEFAULT_PAGE_SIZE;
+  if (nb_sec_pages > nb_pages) {
+    return error("Invalid number of pages");
   }
 
   nb_pages -= nb_sec_pages;
+  uint64_t next_va = uint64_t{nb_sec_pages} * DEFAULT_PAGE_SIZE;
 
   for (size_t i = 0; i < sections.size(); ++i) {
     const Section& section = sections[i];
@@ -336,50 +353,42 @@ bool LayoutChecker::check_sections() {
       return error("Section overflow");
     }
 
-    if (section_alignment < DEFAULT_PAGE_SIZE) {
-      if (section.virtual_address() != section.pointerto_raw_data() ||
-          section.sizeof_raw_data() < vsize)
-      {
-        return error("Section size mismatch");
-      }
-    } else {
-      if (next_va != section.virtual_address()) {
-        return error("Invalid section virtual address");
-      }
-
-      if ((next_va + vsize) <= next_va) {
-        return error("Invalid section vsize");
-      }
-
-      if ((vsize + (section_alignment - 1)) <= vsize) {
-        return error("Invalid section vsize");
-      }
-
-      nb_sec_pages = align(vsize, section_alignment) / DEFAULT_PAGE_SIZE;
-      if (nb_sec_pages > nb_pages) {
-        return error("Invalid section vsize");
-      }
-
-      nb_pages -= nb_sec_pages;
-
-      if (((offset + section.sizeof_raw_data() + file_alignment_mask) &
-           ~file_alignment_mask) < offset)
-      {
-        return error("Invalid section raw size");
-      }
-
-      const bool is_last_section = i == (sections.size() - 1);
-
-      if (is_last_section && section.sizeof_raw_data() != 0) {
-        if (section.pointerto_raw_data() + section.sizeof_raw_data() >
-            pe.original_size())
-        {
-          return error("File is cut");
-        }
-      }
-
-      next_va += uint64_t{nb_sec_pages} * DEFAULT_PAGE_SIZE;
+    if (next_va != section.virtual_address()) {
+      return error("Invalid section virtual address");
     }
+
+    if ((next_va + vsize) <= next_va) {
+      return error("Invalid section vsize");
+    }
+
+    if ((vsize + (section_alignment - 1)) <= vsize) {
+      return error("Invalid section vsize");
+    }
+
+    nb_sec_pages = align(vsize, section_alignment) / DEFAULT_PAGE_SIZE;
+    if (nb_sec_pages > nb_pages) {
+      return error("Invalid section vsize");
+    }
+
+    nb_pages -= nb_sec_pages;
+
+    if (((offset + section.sizeof_raw_data() + file_alignment_mask) &
+         ~file_alignment_mask) < offset)
+    {
+      return error("Invalid section raw size");
+    }
+
+    const bool is_last_section = i == (sections.size() - 1);
+
+    if (is_last_section && section.sizeof_raw_data() != 0) {
+      if (section.pointerto_raw_data() + section.sizeof_raw_data() >
+          pe.original_size())
+      {
+        return error("File is cut");
+      }
+    }
+
+    next_va += uint64_t{nb_sec_pages} * DEFAULT_PAGE_SIZE;
   }
 
   return true;

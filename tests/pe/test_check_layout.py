@@ -1,4 +1,5 @@
 import lief
+import pytest
 
 from utils import parse_pe
 
@@ -54,3 +55,15 @@ def test_section_overflow():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Section overflow"
+
+
+@pytest.mark.private
+def test_no_sections():
+    pe = parse_pe("private/PE/no_sections_0x200.exe")
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    pe = parse_pe("private/PE/no_sections_0x1000.exe")
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "No sections"
