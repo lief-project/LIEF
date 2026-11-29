@@ -67,3 +67,15 @@ def test_no_sections():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "No sections"
+
+
+@pytest.mark.private
+def test_sizeof_headers():
+    pe = parse_pe("private/PE/no_sections_0x200.exe")
+
+    pe.optional_header.sizeof_headers = pe.optional_header.sizeof_image
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+
+    assert err == "Size of Headers must be smaller than the image size"

@@ -288,8 +288,8 @@ bool LayoutChecker::check_opt_header() {
     return error("Image is too big");
   }
 
-  if (sizeof_headers > opt_hdr.sizeof_image()) {
-    return error("Size of Headers is larger than the image size");
+  if (sizeof_headers >= opt_hdr.sizeof_image()) {
+    return error("Size of Headers must be smaller than the image size");
   }
 
   if ((opt_hdr.imagebase() & 0xffff) != 0) {
