@@ -1387,9 +1387,7 @@ bool Parser::is_valid_import_name(std::string_view name) {
   if (name.empty() || name.size() > MAX_IMPORT_NAME_SIZE) {
     return false;
   }
-  const bool valid_chars =
-      std::all_of(name.begin(), name.end(), [](char c) { return ::isprint(c); });
-  return valid_chars;
+  return is_printable(name);
 }
 
 
