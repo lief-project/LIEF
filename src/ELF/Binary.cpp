@@ -3995,7 +3995,12 @@ std::vector<uint64_t>
       continue;
     }
 
-    if (reloc.is_relative()) {
+    const bool consume_addend =
+        reloc.is_relative() &&
+        (reloc.is_rela() ||
+         (reloc.is_android_packed() && has(DynamicEntry::TAG::ANDROID_RELA)));
+
+    if (consume_addend) {
       result[idx] = reloc.addend();
     }
   }
