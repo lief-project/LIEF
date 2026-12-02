@@ -27,6 +27,8 @@
 
 :ELF:
 
+  * Add |lief-elf-binary-required_glibc_version| to report the highest glibc
+    version required by an ELF .
   * Enhance the symbol-version API with the masked version index
     (|lief-elf-symbol-version-version|), local/global classification
     (|lief-elf-symbol-version-is_local| / |lief-elf-symbol-version-is_global|),

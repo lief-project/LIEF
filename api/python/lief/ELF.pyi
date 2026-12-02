@@ -668,6 +668,9 @@ class Binary(lief.Binary):
     def symbols_version_definition(self) -> Binary.it_symbols_version_definition: ...
 
     @property
+    def required_glibc_version(self) -> tuple[int, int]: ...
+
+    @property
     def use_gnu_hash(self) -> bool: ...
 
     @property

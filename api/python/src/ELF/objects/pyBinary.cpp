@@ -19,6 +19,7 @@
 #include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/operators.h>
+#include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
 #include <nanobind/stl/unique_ptr.h>
@@ -282,6 +283,17 @@ void create<Binary>(nb::module_& m) {
           nb::overload_cast<>(&Binary::symbols_version_definition),
           "Return an iterator to :class:`~lief.ELF.SymbolVersionDefinition`"_doc,
           nb::keep_alive<0, 1>()
+      )
+
+      .def_prop_ro(
+          "required_glibc_version", &Binary::required_glibc_version,
+          R"doc(
+          Highest glibc version ``(major, minor)`` required by this binary.
+
+          Patch components are ignored and ``GLIBC_ABI_DT_RELR`` counts as ``glibc 2.36``.
+
+          Returns ``(0, 0)`` if no glibc requirement is identified.
+          )doc"_doc
       )
 
       .def_prop_ro("use_gnu_hash", &Binary::use_gnu_hash,

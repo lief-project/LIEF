@@ -17,6 +17,7 @@
 
 #include <string_view>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "LIEF/compiler_attributes.hpp"
@@ -444,6 +445,13 @@ class LIEF_API Binary : public LIEF::Binary {
       symbols_version_requirement() const LIEF_LIFETIMEBOUND {
     return symbol_version_requirements_;
   }
+
+  /// Highest glibc version `(major, minor)` required by this binary.
+  ///
+  /// Patch components are ignored and `GLIBC_ABI_DT_RELR` counts as `glibc 2.36`.
+  ///
+  /// Returns `(0, 0)` if no glibc requirement is identified.
+  std::pair<uint32_t, uint32_t> required_glibc_version() const;
 
   /// Return dynamic relocations
   it_dynamic_relocations dynamic_relocations() LIEF_LIFETIMEBOUND;

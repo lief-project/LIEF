@@ -260,6 +260,16 @@ impl Binary {
         SymbolsVersionDefinition::new(self.ptr.symbols_version_definition())
     }
 
+    /// Highest glibc version `(major, minor)` required by this binary.
+    ///
+    /// Patch components are ignored and `GLIBC_ABI_DT_RELR` counts as `glibc 2.36`.
+    ///
+    /// Returns `(0, 0)` if no glibc requirement is identified.
+    pub fn required_glibc_version(&self) -> (u32, u32) {
+        let [major, minor] = self.ptr.required_glibc_version();
+        (major, minor)
+    }
+
     /// Return an iterator over the  [`crate::elf::Notes`] of the binary
     pub fn notes(&self) -> ItNotes<'_> {
         ItNotes::new(self.ptr.notes())
