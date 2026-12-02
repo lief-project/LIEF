@@ -176,6 +176,7 @@
   * Python 3.9 is no longer supported. nanobind 3 requires Python 3.10 or newer.
   * Fix the quadratic complexity of the iterators that own their container. This
     results in performance improvement.
+  * Fix the build with a MinGW Python, which tried to set up the MSVC environment
 ```
 
 ## 1.0.0 - July 12th, 2026
