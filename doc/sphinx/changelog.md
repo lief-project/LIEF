@@ -120,6 +120,8 @@
   * Fix a use-after-free when |lief-macho-binary-relocations| is called while
     the iterator returned by a previous call is still in use (advisory
     ``GHSA-mcxr-6hpf-2w2q``)
+  * Fix the shift of the sections aligned on more than a page
+    (:pr:`1411` by :github_user:`Henglie`)
 
 :Runtime:
 
