@@ -36,13 +36,16 @@ def _run_modified(output: Path):
     if not (is_linux() and is_x86_64()):
         return
 
+    elf = parse_elf(output)
+    if glibc_version() < elf.required_glibc_version:
+        return
+
     output.chmod(0o755)
     if output.suffix == ".so":
         code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
         subprocess.check_call([sys.executable, "-c", code], timeout=60)
-    elif "glibc2.40" not in output.name or glibc_version() >= (2, 40):
-        interpreter = parse_elf(output).interpreter
-        subprocess.check_call([interpreter, output, "--version"], timeout=60)
+    else:
+        subprocess.check_call([elf.interpreter, output, "--version"], timeout=60)
 
 
 def test_simple(tmp_path: Path):

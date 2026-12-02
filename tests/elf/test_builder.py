@@ -1170,11 +1170,14 @@ def test_sections_shift(tmp_path: Path, sample: str):
     if not (is_linux() and is_x86_64()):
         return
 
+    if glibc_version() < new.required_glibc_version:
+        return
+
     output.chmod(0o755)
     if sample.endswith(".so"):
         code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
         subprocess.check_call([sys.executable, "-c", code], timeout=60)
-    elif "glibc2.40" not in sample or glibc_version() >= (2, 40):
+    else:
         subprocess.check_call([output.as_posix(), "--version"], timeout=60)
 
 
