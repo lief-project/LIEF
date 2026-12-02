@@ -130,7 +130,7 @@ void create<Binary>(nb::module_& m) {
           .. warning::
 
             If the underlying code (or data) references the beginning of the
-            first segment or tricks the ELF sections, you must fallback to ``PIE_SHIFT``.
+            first segment or tricks the ELF sections, you must fall back to ``PIE_SHIFT``.
           )delim"_doc
       );
 

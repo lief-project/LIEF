@@ -268,7 +268,7 @@ class LIEF_API Binary : public LIEF::Binary {
      * that the sections are consistent and not corrupted.
      *
      * \warning If the underlying code (or data) references the beginning of the
-     *          first segment or tricks the ELF sections, you must fallback
+     *          first segment or tricks the ELF sections, you must fall back
      *          to `PIE_SHIFT`.
      */
     SECTIONS_SHIFT,
