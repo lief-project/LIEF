@@ -13,6 +13,7 @@ from utils import (
     get_sample,
     is_linux,
     is_x86_64,
+    needs_linux,
     parse_elf,
 )
 
@@ -303,7 +304,7 @@ def test_verneed_vna_next_wrap_bounded():
     assert len(reqs[0].get_auxiliary_symbols()) <= 2
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.private
 def test_verneed_next_wrap_no_oom():
     sample = Path(get_sample("private/ELF/verneed_combined.elf")).absolute()

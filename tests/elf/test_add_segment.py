@@ -16,6 +16,8 @@ from utils import (
     is_aarch64,
     is_linux,
     is_x86_64,
+    needs_linux,
+    needs_linux_x86_64,
     parse_elf,
 )
 
@@ -108,7 +110,7 @@ def test_gcc(tmp_path: Path):
             assert re.search(r"LIEF is Working", stdout) is not None
 
 
-@pytest.mark.linux("x86_64")
+@needs_linux_x86_64
 def test_static(tmp_path: Path):
     sample_path = get_sample("ELF/ELF64_x86-64_binary_static-binary.bin")
     stub = lief.ELF.parse(CWD / "hello_lief.bin")
@@ -140,7 +142,7 @@ def test_static(tmp_path: Path):
         assert re.search(r"LIEF is Working", stdout) is not None
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.parametrize(
     "binpath",
     [

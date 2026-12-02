@@ -5,7 +5,7 @@ from pathlib import Path
 import lief
 import pytest
 
-from utils import check_layout, get_sample, parse_elf
+from utils import check_layout, get_sample, needs_linux, parse_elf
 
 
 @pytest.mark.slow
@@ -200,7 +200,7 @@ def _address_space_limiter():
 
 
 @pytest.mark.private
-@pytest.mark.linux
+@needs_linux
 def test_large_packed_relocations():
     sample = Path(get_sample("private/ELF/large_packed_reloc.elf"))
 

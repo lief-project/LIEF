@@ -7,7 +7,7 @@ from textwrap import dedent
 import lief
 import pytest
 
-from utils import address_space_limiter, get_sample, parse_macho
+from utils import address_space_limiter, get_sample, needs_linux, parse_macho
 
 
 def test_945():
@@ -458,7 +458,7 @@ def test_va_out_of_segment():
 
 
 @pytest.mark.parametrize("file_size", [0xFFFFFFFFFFFFFFF0, 0x40000000000])
-@pytest.mark.linux
+@needs_linux
 def test_add_section_corrupted_file_size(tmp_path: Path, file_size: int):
     """See: GHSA-4qm2-44wq-hwxw"""
     macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)

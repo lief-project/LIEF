@@ -8,10 +8,10 @@ from subprocess import Popen
 import lief
 import pytest
 
-from utils import check_layout
+from utils import check_layout, needs_linux
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.parametrize(
     "target",
     [

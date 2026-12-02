@@ -15,6 +15,7 @@ from utils import (
     is_aarch64,
     is_linux,
     is_x86_64,
+    needs_linux,
 )
 
 is_updated_linux = is_linux() and is_x86_64() and has_recent_glibc()
@@ -96,7 +97,7 @@ def test_gcc(tmp_path: Path):
             assert re.search(r"LIEF is Working", stdout) is not None
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.skipif(not os.path.isfile("/usr/bin/ssh"), reason="missing '/usr/bin/ssh'")
 def test_ssh(tmp_path: Path):
     stub = None

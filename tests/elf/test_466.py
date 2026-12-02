@@ -6,12 +6,18 @@ from subprocess import Popen
 from typing import cast
 
 import lief
-import pytest
 
-from utils import check_layout, get_sample, has_recent_glibc, is_linux, is_x86_64
+from utils import (
+    check_layout,
+    get_sample,
+    has_recent_glibc,
+    is_linux,
+    is_x86_64,
+    needs_linux,
+)
 
 
-@pytest.mark.linux
+@needs_linux
 def test_freebl(tmp_path: Path):
     libfreebl3_path = get_sample("ELF/ELF64_x86-64_library_libfreebl3.so")
 

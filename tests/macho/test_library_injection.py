@@ -8,7 +8,7 @@ from subprocess import Popen
 import lief
 import pytest
 
-from utils import get_sample, is_apple_m1, is_osx
+from utils import get_sample, needs_apple_m1, needs_osx
 
 from .test_builder import run_program
 
@@ -48,7 +48,7 @@ def compile(output: Path, extra_flags: list[str] | None = None) -> str:
         return stdout
 
 
-@pytest.mark.skipif(not is_osx(), reason="requires OSX")
+@needs_osx
 def test_ssh(tmp_path: Path):
     bin_path = Path(get_sample("MachO/MachO64_x86-64_binary_sshd.bin"))
     fat_parsed = lief.MachO.parse(bin_path)
@@ -77,7 +77,7 @@ def test_ssh(tmp_path: Path):
     assert re.search(r"CTOR CALLED", stdout) is not None
 
 
-@pytest.mark.skipif(not is_apple_m1(), reason="requires Apple M1")
+@needs_apple_m1
 def test_crypt_and_hash(tmp_path: Path):
     bin_path = pathlib.Path(
         get_sample(
@@ -110,7 +110,7 @@ def test_crypt_and_hash(tmp_path: Path):
     assert re.search(r"CTOR CALLED", stdout) is not None
 
 
-@pytest.mark.skipif(not is_apple_m1(), reason="requires Apple M1")
+@needs_apple_m1
 def test_all_arm64(tmp_path: Path):
     bin_path = Path(get_sample("MachO/MachO64_AArch64_binary_all.bin"))
     fat_parsed = lief.MachO.parse(bin_path)
@@ -137,7 +137,7 @@ def test_all_arm64(tmp_path: Path):
     assert re.search(r"CTOR CALLED", stdout) is not None
 
 
-@pytest.mark.skipif(not is_osx(), reason="requires OSX")
+@needs_osx
 def test_all_x86_64(tmp_path: Path):
     bin_path = Path(get_sample("MachO/MachO64_x86-64_binary_all.bin"))
     fat_parsed = lief.MachO.parse(bin_path)
