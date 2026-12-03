@@ -29,6 +29,16 @@ struct has_yield<It, std::void_t<decltype(std::declval<It&>().yield())>>
 
 template<class T>
 constexpr bool has_yield_v = has_yield<T>::value;
+
+template<class It, class = void>
+struct has_is_end : std::false_type {};
+
+template<class It>
+struct has_is_end<It, std::void_t<decltype(std::declval<It&>().is_end())>>
+  : std::true_type {};
+
+template<class T>
+constexpr bool has_is_end_v = has_is_end<T>::value;
 }
 
 template<class T, class V>
@@ -36,7 +46,11 @@ class Iterator {
   public:
   using lief_t = V;
   std::unique_ptr<T> next() {
-    if (it_ == it_.end()) {
+    if constexpr (details::has_is_end_v<V>) {
+      if (it_.is_end()) {
+        return nullptr;
+      }
+    } else if (it_ == it_.end()) {
       return nullptr;
     }
     if constexpr (details::has_yield_v<V>) {
@@ -44,7 +58,9 @@ class Iterator {
       ++it_;
       return owned ? std::make_unique<T>(std::move(owned)) : nullptr;
     } else {
-      return std::make_unique<T>(*it_++);
+      auto&& value = *it_;
+      ++it_;
+      return std::make_unique<T>(std::forward<decltype(value)>(value));
     }
   }
 
