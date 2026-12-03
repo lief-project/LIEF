@@ -7,7 +7,7 @@ from textwrap import dedent
 import lief
 import pytest
 
-from utils import address_space_limiter, get_sample, parse_elf
+from utils import address_space_limiter, get_sample, needs_linux, parse_elf
 
 CWD = Path(__file__).parent
 
@@ -33,7 +33,7 @@ def test_relocations():
     assert relocations[10].symbol.name == "strlen"
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.private
 def test_section_overflow():
     sample = Path(get_sample("private/ELF/section_overflow.elf")).absolute()
@@ -98,7 +98,7 @@ def test_section_segment_links():
 
 
 @pytest.mark.private
-@pytest.mark.linux
+@needs_linux
 def test_section_segment_links_capped():
     nb_sections = 0xFFFF
     nb_segments = 10_000
@@ -188,7 +188,7 @@ def test_write_unreadable_content():
     assert 0 < len(built) < 0x10000
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.private
 def test_corrupted_section_offset(tmp_path: Path):
     testcase = Path(get_sample("private/ELF/corrupted_section_offset.elf")).absolute()

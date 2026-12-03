@@ -959,6 +959,12 @@
     :py:attr:`lief.ELF.Binary.is_targeting_android`
     :cpp:func:`LIEF::ELF::Binary::is_targeting_android`
 
+.. |lief-elf-binary-required_glibc_version| lief-api:: lief.ELF.Binary.required_glibc_version
+
+    :rust:method:`lief::elf::Binary::required_glibc_version [struct]`
+    :py:attr:`lief.ELF.Binary.required_glibc_version`
+    :cpp:func:`LIEF::ELF::Binary::required_glibc_version`
+
 .. |lief-elf-binary-write| lief-api:: lief.ELF.Binary.write()
 
     :rust:method:`lief::elf::Binary::write [struct]`

@@ -9,7 +9,13 @@ from typing import cast
 import lief
 import pytest
 
-from utils import address_space_limiter, check_layout, get_sample, parse_elf
+from utils import (
+    address_space_limiter,
+    check_layout,
+    get_sample,
+    needs_linux,
+    parse_elf,
+)
 
 CONFIG = lief.ELF.Builder.config_t()
 CONFIG.notes = True
@@ -446,7 +452,7 @@ def test_cwe_789_descsz():
         assert len(note.description) <= 1024 * 1024
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.private
 @pytest.mark.parametrize(
     "test_case",

@@ -27,6 +27,8 @@
 
 :ELF:
 
+  * Add |lief-elf-binary-required_glibc_version| to report the highest glibc
+    version required by an ELF .
   * Enhance the symbol-version API with the masked version index
     (|lief-elf-symbol-version-version|), local/global classification
     (|lief-elf-symbol-version-is_local| / |lief-elf-symbol-version-is_global|),
@@ -118,6 +120,8 @@
   * Fix a use-after-free when |lief-macho-binary-relocations| is called while
     the iterator returned by a previous call is still in use (advisory
     ``GHSA-mcxr-6hpf-2w2q``)
+  * Fix the shift of the sections aligned on more than a page
+    (:pr:`1411` by :github_user:`Henglie`)
 
 :Runtime:
 

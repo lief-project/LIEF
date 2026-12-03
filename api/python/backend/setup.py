@@ -64,7 +64,8 @@ def _get_vc_env(vc_arch: str) -> dict[str, str]:
 
 def _fix_env():
     config = get_config()
-    if sys.platform.startswith("win"):
+    is_msvc_python = sysconfig.get_platform().startswith("win")
+    if is_msvc_python:
         if config.build.ninja:
             is64 = sys.maxsize > 2**32
             arch = "x64" if is64 else "x86"

@@ -13,8 +13,31 @@ from utils import (
     get_sample,
     is_linux,
     is_x86_64,
+    needs_linux,
     parse_elf,
 )
+
+
+@pytest.mark.parametrize(
+    ("sample", "expected"),
+    [
+        ("ELF/lib_symbol_versions.so", (2, 2)),  # GLIBC_2.2.5
+        ("ELF/test_897.elf", (2, 29)),  # libm requires 2.29, libc requires 2.17
+        ("ELF/main.relr.elf", (2, 36)),  # GLIBC_ABI_DT_RELR and GLIBC_2.34
+        ("ELF/ls-glibc2.40-relr.elf", (2, 38)),  # GLIBC_2.38 and GLIBC_ABI_DT_RELR
+        ("ELF/ld-linux-x86-64.so.2", (0, 0)),  # Version definitions only
+    ],
+)
+def test_required_glibc_version(sample: str, expected: tuple[int, int]):
+    assert parse_elf(sample).required_glibc_version == expected
+
+
+def test_required_glibc_version_unknown_names():
+    elf = parse_elf("ELF/lib_symbol_versions.so")
+    aux = elf.symbols_version_requirement[0].get_auxiliary_symbols()[0]
+    for name in ("GLIBC_PRIVATE", "GLIBCXX_3.4", "GLIBC_2.99x", "GLIBC_4294967296.0"):
+        aux.name = name
+        assert elf.required_glibc_version == (0, 0), name
 
 
 def test_issue_749():
@@ -303,7 +326,7 @@ def test_verneed_vna_next_wrap_bounded():
     assert len(reqs[0].get_auxiliary_symbols()) <= 2
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.private
 def test_verneed_next_wrap_no_oom():
     sample = Path(get_sample("private/ELF/verneed_combined.elf")).absolute()

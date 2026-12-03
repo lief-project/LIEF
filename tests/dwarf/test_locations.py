@@ -4,7 +4,7 @@ from typing import cast
 import lief
 import pytest
 
-from utils import get_sample, parse_elf
+from utils import get_sample, needs_linux, parse_elf
 
 if not lief.__extended__:
     pytest.skip("skipping: extended version only", allow_module_level=True)
@@ -215,7 +215,7 @@ def test_memory_locations():
     assert str(frame) == "memory [frame base -72]"
 
 
-@pytest.mark.linux
+@needs_linux
 def test_lifetime():
     """
     Locations are self-contained: they remain valid once the debug info is

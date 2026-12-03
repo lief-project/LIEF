@@ -256,6 +256,191 @@ def test_1058():
     assert relocated_fini == [0xFFFFFFFFFFFFFFFF, 0x0]
 
 
+def test_relocated_dynamic_array():
+    # Implicit addends with DT_REL (ELF32)
+    elf = parse_elf("ELF/ELF32_x86_binary_all.bin")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+    assert init_entry.array == [0x8A0, 0x6F6]
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+        == init_entry.array
+    )
+
+    fini_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+    )
+    assert fini_entry is not None
+    assert fini_entry.array == [0x850, 0x6D0]
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+        == fini_entry.array
+    )
+
+    # Implicit addends with DT_RELR
+    elf = parse_elf("ELF/main.relr.elf")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+    assert init_entry.array == [0x1110]
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+        == init_entry.array
+    )
+
+    fini_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+    )
+    assert fini_entry is not None
+    assert fini_entry.array == [0x10C0]
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+        == fini_entry.array
+    )
+
+    # Explicit addends with DT_RELA (AArch64)
+    elf = parse_elf("ELF/hello_aarch64_attr")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+
+    assert init_entry.array == [0x0]
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x10A20
+    ]
+
+    fini_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+    )
+    assert fini_entry is not None
+
+    assert fini_entry.array == [0x0]
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY) == [
+        0x109CC
+    ]
+
+    # Explicit addends with DT_RELA (RISC-V, including PREINIT_ARRAY)
+    elf = parse_elf("ELF/issue-1082-pie.elf")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    fini_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+    )
+    preinit_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.PREINIT_ARRAY)
+    )
+    assert (
+        init_entry is not None and fini_entry is not None and preinit_entry is not None
+    )
+    assert init_entry.array == [0x0]
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x666
+    ]
+    assert fini_entry.array == [0x0]
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY) == [
+        0x62C
+    ]
+    assert preinit_entry.array == [0x0]
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.PREINIT_ARRAY) == [
+        0x5D2
+    ]
+
+    # RELR entries remain untouched even when DT_ANDROID_RELA is also present
+    elf = parse_elf("ELF/libnl.so")
+    assert elf.has(lief.ELF.DynamicEntry.TAG.ANDROID_RELA)
+
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    fini_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+    )
+
+    assert init_entry is not None and fini_entry is not None
+    assert len(init_entry.array) == 14
+    assert init_entry.array[0] == 0x1C30C
+    assert all(x != 0 for x in init_entry.array)
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+        == init_entry.array
+    )
+
+    assert len(fini_entry.array) == 11
+    assert fini_entry.array[0] == 0x1C020
+    assert all(x != 0 for x in fini_entry.array)
+    assert (
+        elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY)
+        == fini_entry.array
+    )
+
+
+def test_relocated_dynamic_array_encodings():
+    # Android packed relative relocation with DT_ANDROID_REL (implicit addend)
+    elf = parse_elf("ELF/main.relr.elf")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+    assert init_entry.array == [0x1110]
+
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_REL, 0))
+    reloc = lief.ELF.Relocation(
+        init_entry.value,
+        lief.ELF.Relocation.TYPE.X86_64_RELATIVE,
+        lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+    )
+    reloc.addend = 0x1234
+    elf.add_dynamic_relocation(reloc)
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x1110
+    ]
+
+    # Android packed relative relocation with DT_ANDROID_RELA (explicit addend)
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_RELA, 0))
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x1234
+    ]
+
+    # REL encoding ignores any non-zero addend field
+    elf = parse_elf("ELF/main.relr.elf")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+    rel_reloc = lief.ELF.Relocation(
+        init_entry.value,
+        lief.ELF.Relocation.TYPE.X86_64_RELATIVE,
+        lief.ELF.Relocation.ENCODING.REL,
+    )
+    rel_reloc.addend = 0x5678
+    elf.add_dynamic_relocation(rel_reloc)
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x1110
+    ]
+
+    # Non-relative RELA relocation is ignored
+    elf = parse_elf("ELF/main.relr.elf")
+    init_entry = cast(
+        lief.ELF.DynamicEntryArray, elf.get(lief.ELF.DynamicEntry.TAG.INIT_ARRAY)
+    )
+    assert init_entry is not None
+    non_rel = lief.ELF.Relocation(
+        init_entry.value,
+        lief.ELF.Relocation.TYPE.X86_64_64,
+        lief.ELF.Relocation.ENCODING.RELA,
+    )
+    non_rel.addend = 0x5678
+    elf.add_dynamic_relocation(non_rel)
+    assert elf.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x1110
+    ]
+
+
 def test_is_android():
     elf = parse_elf("ELF/ELF64_AArch64_piebinary_ndkr16.bin")
     assert elf.is_targeting_android

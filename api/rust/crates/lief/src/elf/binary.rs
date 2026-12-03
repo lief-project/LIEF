@@ -72,7 +72,7 @@ enum_from_int! {
         ///
         /// <div class="warning">
         /// If the underlying code (or data) references the beginning of the
-        /// first segment or tricks the ELF sections, you must fallback to PIE_SHIFT.
+        /// first segment or tricks the ELF sections, you must fall back to PIE_SHIFT.
         /// </div>
         SECTIONS_SHIFT = 6,
     }
@@ -258,6 +258,16 @@ impl Binary {
     /// Return an iterator over the  [`crate::elf::SymbolVersionDefinition`] of the binary
     pub fn symbols_version_definition(&self) -> SymbolsVersionDefinition<'_> {
         SymbolsVersionDefinition::new(self.ptr.symbols_version_definition())
+    }
+
+    /// Highest glibc version `(major, minor)` required by this binary.
+    ///
+    /// Patch components are ignored and `GLIBC_ABI_DT_RELR` counts as `glibc 2.36`.
+    ///
+    /// Returns `(0, 0)` if no glibc requirement is identified.
+    pub fn required_glibc_version(&self) -> (u32, u32) {
+        let [major, minor] = self.ptr.required_glibc_version();
+        (major, minor)
     }
 
     /// Return an iterator over the  [`crate::elf::Notes`] of the binary

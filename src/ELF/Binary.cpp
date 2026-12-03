@@ -15,6 +15,7 @@
 #include <string_view>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <iterator>
 #include <numeric>
 #include <sstream>
@@ -82,6 +83,43 @@ inline size_t get_relocation_sizeof(const Binary& bin, const Relocation& R) {
   LIEF_WARN("get_relocation_sizeof() only supports REL/RELA encoding");
   return size_t(-1);
 }
+
+static std::pair<uint32_t, uint32_t>
+    glibc_version_from_name(std::string_view name) {
+  if (name == "GLIBC_ABI_DT_RELR") {
+    return {2, 36};
+  }
+
+  constexpr std::string_view PREFIX = "GLIBC_";
+  if (name.substr(0, PREFIX.size()) != PREFIX) {
+    return {};
+  }
+
+  const char* end = name.data() + name.size();
+  uint32_t major = 0;
+  const auto [dot, major_err] =
+      std::from_chars(name.data() + PREFIX.size(), end, major);
+
+  if (major_err != std::errc{} || dot == end || *dot != '.') {
+    return {};
+  }
+
+  uint32_t minor = 0;
+  const auto [tail, minor_err] = std::from_chars(dot + 1, end, minor);
+  if (minor_err != std::errc{}) {
+    return {};
+  }
+
+  if (tail != end) {
+    uint32_t patch = 0;
+    const auto parsed = std::from_chars(tail + 1, end, patch);
+    if (*tail != '.' || parsed.ec != std::errc{} || parsed.ptr != end) {
+      return {};
+    }
+  }
+  return {major, minor};
+}
+
 
 Binary::Binary() :
   LIEF::Binary(LIEF::Binary::FORMATS::ELF),
@@ -3995,7 +4033,12 @@ std::vector<uint64_t>
       continue;
     }
 
-    if (reloc.is_relative()) {
+    const bool consume_addend =
+        reloc.is_relative() &&
+        (reloc.is_rela() ||
+         (reloc.is_android_packed() && has(DynamicEntry::TAG::ANDROID_RELA)));
+
+    if (consume_addend) {
       result[idx] = reloc.addend();
     }
   }
@@ -4098,6 +4141,17 @@ uint64_t Binary::layout_pagesize() const {
   return std::max<uint64_t>(
       page_size, std::min<uint64_t>(alignment, get_max_pagesize(*this))
   );
+}
+
+std::pair<uint32_t, uint32_t> Binary::required_glibc_version() const {
+  std::pair<uint32_t, uint32_t> version{};
+
+  for (const SymbolVersionRequirement& req : symbols_version_requirement()) {
+    for (const SymbolVersionAuxRequirement& aux : req.auxiliary_symbols()) {
+      version = std::max(version, glibc_version_from_name(aux.name()));
+    }
+  }
+  return version;
 }
 
 const SymbolVersionRequirement*

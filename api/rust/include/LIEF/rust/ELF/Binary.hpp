@@ -15,6 +15,7 @@
 #pragma once
 #include <LIEF/ELF/Binary.hpp>
 #include <LIEF/ELF/Parser.hpp>
+#include <array>
 #include <sstream>
 #include <string>
 
@@ -491,6 +492,11 @@ class ELF_Binary : public AbstractBinary {
 
   auto symbols_version_definition() const {
     return std::make_unique<it_symbols_version_definition>(impl());
+  }
+
+  std::array<uint32_t, 2> required_glibc_version() const {
+    const auto [major, minor] = impl().required_glibc_version();
+    return {major, minor};
   }
 
   auto section_by_name(const std::string& name) const {

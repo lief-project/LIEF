@@ -5,7 +5,7 @@ from pathlib import Path
 import lief
 import pytest
 
-from utils import check_layout, get_sample, parse_elf
+from utils import check_layout, get_sample, needs_linux, parse_elf
 
 
 @pytest.mark.slow
@@ -33,6 +33,17 @@ def test_chrome_arm64(tmp_path: Path):
     assert packed_relocs[145598].symbol is not None
     assert packed_relocs[145598].symbol.name == "ioctl"
     assert packed_relocs[145598].type == lief.ELF.Relocation.TYPE.AARCH64_ABS64
+
+    assert chrome.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x31D6534,
+        0x31D6B14,
+        0x21CDCC8,
+        0x42544C0,
+    ]
+    assert chrome.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY) == [
+        0x31871A8,
+        0x3187190,
+    ]
 
     out_simple = tmp_path / "chrome_simple.so"
     chrome.write(out_simple)
@@ -122,6 +133,16 @@ def test_chrome_armv7(tmp_path: Path):
     assert packed_relocs[513896].symbol.name == "ioctl"
     assert packed_relocs[513896].type == lief.ELF.Relocation.TYPE.ARM_ABS32
 
+    assert chrome.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.INIT_ARRAY) == [
+        0x2657DF9,
+        0xC2F481,
+        0x1724FA9,
+    ]
+    assert chrome.get_relocated_dynamic_array(lief.ELF.DynamicEntry.TAG.FINI_ARRAY) == [
+        0xBE9A14,
+        0xBE9A00,
+    ]
+
     out_simple = tmp_path / "chrome_simple.so"
     chrome.write(out_simple)
     check_layout(out_simple)
@@ -200,7 +221,7 @@ def _address_space_limiter():
 
 
 @pytest.mark.private
-@pytest.mark.linux
+@needs_linux
 def test_large_packed_relocations():
     sample = Path(get_sample("private/ELF/large_packed_reloc.elf"))
 

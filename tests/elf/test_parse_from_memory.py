@@ -3,8 +3,10 @@ import ctypes
 import lief
 import pytest
 
+from utils import needs_linux
 
-@pytest.mark.linux
+
+@needs_linux
 def test_parse_loaded_library():
     """
     Parse an ELF shared library that is already loaded in this process

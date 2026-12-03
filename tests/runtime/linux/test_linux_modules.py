@@ -6,7 +6,7 @@ from pathlib import Path
 import lief
 import pytest
 
-from utils import get_sample, parse_elf, resolve_runtime_library
+from utils import get_sample, needs_linux_x86_64, parse_elf, resolve_runtime_library
 
 if not lief.runtime.enabled:
     pytest.skip("skipping: needs runtime support", allow_module_level=True)
@@ -84,7 +84,7 @@ def test_current_module():
 
 @pytest.mark.runtime
 @pytest.mark.private
-@pytest.mark.linux("x86_64")
+@needs_linux_x86_64
 @pytest.mark.parametrize(
     ("library", "has_phdr"),
     [

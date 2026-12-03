@@ -1,4 +1,5 @@
 import hashlib
+import os
 import subprocess
 import sys
 from hashlib import md5
@@ -8,7 +9,13 @@ from textwrap import dedent
 import lief
 import pytest
 
-from utils import address_space_limiter, get_sample, is_64bits_platform, parse_pe
+from utils import (
+    address_space_limiter,
+    get_sample,
+    is_64bits_platform,
+    needs_linux,
+    parse_pe,
+)
 
 
 def test_dos_header():
@@ -1232,3 +1239,29 @@ def test_issue_1362():
         timeout=30.0,
         preexec_fn=address_space_limiter(),
     )
+
+
+@pytest.mark.private
+@needs_linux
+def test_import_name_locale():
+    sample = Path(get_sample("private/PE/import_name_locale.exe")).absolute()
+    pe = parse_pe(sample)
+
+    kernel32 = pe.get_import("KERNEL32.dll")
+    assert kernel32 is not None
+
+    code = dedent("""\
+    import sys
+    import lief
+    pe = lief.PE.parse(sys.argv[1])
+    print(len(pe.get_import("KERNEL32.dll").entries))
+    """)
+
+    for locale in ("C", "en_US.ISO-8859-1"):
+        stdout = subprocess.check_output(
+            [sys.executable, "-c", code, str(sample)],
+            env={**os.environ, "LC_ALL": locale},
+            text=True,
+            timeout=30.0,
+        )
+        assert int(stdout) == 14, locale

@@ -293,6 +293,7 @@ fn test_symbol_version() {
         panic!("Expecting an ELF");
     };
 
+    assert_eq!(bin.required_glibc_version(), (2, 1));
     let mut version = bin
         .symbols_version()
         .find(|version| version.value() == 0x8002)

@@ -14,6 +14,7 @@
  */
 #include <string_view>
 #include <algorithm>
+#include <limits>
 
 #include "logging.hpp"
 
@@ -73,6 +74,19 @@
 
 
 namespace LIEF::MachO {
+
+static uint64_t max_sections_alignment(const Binary& binary) {
+  static constexpr uint32_t OFFSET_BITS =
+      std::numeric_limits<decltype(details::section_64::offset)>::digits;
+
+  uint64_t max_alignment = 1;
+  for (const Section& section : binary.sections()) {
+    if (section.alignment() < OFFSET_BITS) {
+      max_alignment = std::max(max_alignment, uint64_t{1} << section.alignment());
+    }
+  }
+  return max_alignment;
+}
 
 bool Binary::KeyCmp::operator()(const Relocation* lhs,
                                 const Relocation* rhs) const {
@@ -922,7 +936,7 @@ void Binary::shift_command(size_t width, uint64_t from_offset) {
 }
 
 ok_error_t Binary::shift(size_t value) {
-  value = align(value, page_size());
+  value = align(value, std::max(page_size(), max_sections_alignment(*this)));
 
   Header& header = this->header();
 

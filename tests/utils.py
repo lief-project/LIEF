@@ -18,6 +18,7 @@ from subprocess import Popen
 from typing import Any, TypeAlias, cast
 
 import lief
+import pytest
 
 CheckLayoutInput: TypeAlias = (
     str
@@ -200,6 +201,13 @@ def is_aarch64() -> bool:
     """Check if the current machine architecture is arm64"""
     machine = platform.machine().lower()
     return machine in ("aarch64", "arm64")
+
+
+needs_linux = pytest.mark.linux
+needs_linux_x86_64 = pytest.mark.linux("x86_64")
+needs_x86_64 = pytest.mark.skipif(not is_x86_64(), reason="requires x86-64")
+needs_osx = pytest.mark.skipif(not is_osx(), reason="requires OSX")
+needs_apple_m1 = pytest.mark.skipif(not is_apple_m1(), reason="requires Apple M1")
 
 
 @lru_cache(maxsize=1)

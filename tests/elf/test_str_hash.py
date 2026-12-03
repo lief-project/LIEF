@@ -1,10 +1,9 @@
 import lief
-import pytest
 
-from utils import is_x86_64, parse_elf
+from utils import needs_x86_64, parse_elf
 
 
-@pytest.mark.skipif(not is_x86_64(), reason="requires x86-64")
+@needs_x86_64
 def test_hash():
     issue_863 = parse_elf("ELF/issue_863.elf")
     hello_c_debug = parse_elf("ELF/ELF64_x86-64_binary_hello-c-debug.bin")

@@ -101,6 +101,7 @@ pub mod ffi {
         fn symbols_version_definition(
             self: &ELF_Binary,
         ) -> UniquePtr<ELF_Binary_it_symbols_version_definition>;
+        fn required_glibc_version(self: &ELF_Binary) -> [u32; 2];
         fn section_by_name(self: &ELF_Binary, name: &CxxString) -> UniquePtr<ELF_Section>;
         fn relocation_for_symbol(self: &ELF_Binary, name: &CxxString) -> UniquePtr<ELF_Relocation>;
         fn get_dynamic_symbol(self: &ELF_Binary, name: &CxxString) -> UniquePtr<ELF_Symbol>;

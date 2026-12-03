@@ -16,6 +16,8 @@ from utils import (
     is_aarch64,
     is_linux,
     is_x86_64,
+    needs_linux,
+    needs_linux_x86_64,
     parse_elf,
 )
 
@@ -34,13 +36,16 @@ def _run_modified(output: Path):
     if not (is_linux() and is_x86_64()):
         return
 
+    elf = parse_elf(output)
+    if glibc_version() < elf.required_glibc_version:
+        return
+
     output.chmod(0o755)
     if output.suffix == ".so":
         code = f"import ctypes; ctypes.CDLL({output.as_posix()!r})"
         subprocess.check_call([sys.executable, "-c", code], timeout=60)
-    elif "glibc2.40" not in output.name or glibc_version() >= (2, 40):
-        interpreter = parse_elf(output).interpreter
-        subprocess.check_call([interpreter, output, "--version"], timeout=60)
+    else:
+        subprocess.check_call([elf.interpreter, output, "--version"], timeout=60)
 
 
 def test_simple(tmp_path: Path):
@@ -108,7 +113,7 @@ def test_gcc(tmp_path: Path):
             assert re.search(r"LIEF is Working", stdout) is not None
 
 
-@pytest.mark.linux("x86_64")
+@needs_linux_x86_64
 def test_static(tmp_path: Path):
     sample_path = get_sample("ELF/ELF64_x86-64_binary_static-binary.bin")
     stub = lief.ELF.parse(CWD / "hello_lief.bin")
@@ -140,7 +145,7 @@ def test_static(tmp_path: Path):
         assert re.search(r"LIEF is Working", stdout) is not None
 
 
-@pytest.mark.linux
+@needs_linux
 @pytest.mark.parametrize(
     "binpath",
     [
