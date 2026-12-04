@@ -148,3 +148,30 @@ def test_relocations(tmp_path: Path):
 def test_relocation_resolve():
     elf = parse_elf("ELF/issue_975_aarch64.o")
     assert elf.relocations[0].resolve() == 0xFFFFFFE4
+
+
+@pytest.mark.parametrize(
+    "external", (False, True), ids=("table-symbol", "external-symbol")
+)
+def test_relocation_with_duplicate_symbol_names(external: bool):
+    elf = parse_elf("ELF/issue_975_aarch64.o")
+    name = "$d"
+
+    first, second = (s for s in elf.symtab_symbols if s.name == name)
+    assert first.shndx != second.shndx
+
+    if external:
+        target = lief.ELF.Symbol()
+        target.name = name
+        expected = first
+    else:
+        target = expected = second
+    elf.object_relocations[0].symbol = target
+
+    rebuilt = lief.ELF.parse(elf.write_to_bytes())
+    assert rebuilt is not None
+
+    symbol = rebuilt.object_relocations[0].symbol
+    assert symbol is not None
+
+    assert (symbol.name, symbol.shndx) == (expected.name, expected.shndx)

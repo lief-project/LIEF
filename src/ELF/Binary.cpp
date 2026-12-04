@@ -329,47 +329,31 @@ int64_t Binary::dynsym_idx(std::string_view name) const {
 }
 
 
+Symbol& Binary::set_export_attributes(Symbol& symbol) const {
+  symbol.binding(Symbol::BINDING::GLOBAL);
+
+  if (symbol.type() == Symbol::TYPE::NOTYPE) {
+    symbol.type(Symbol::TYPE::COMMON);
+  }
+
+  if (symbol.shndx() == Symbol::SECTION_INDEX::UNDEF) {
+    const size_t text_idx = get_section_idx(".text").value_or(sections().size());
+    symbol.shndx(uint16_t(text_idx));
+  }
+
+  symbol.visibility(Symbol::VISIBILITY::DEFAULT);
+  return symbol;
+}
+
 Symbol& Binary::export_symbol(const Symbol& symbol) {
-
-  // Check if the symbol is in the dynamic symbol table
-  const auto it_symbol =
-      std::find_if(dynamic_symbols_.begin(), dynamic_symbols_.end(),
-                   [&symbol](const std::unique_ptr<Symbol>& s) {
-                     return *s == symbol;
-                   });
-  Symbol* s = nullptr;
-  if (it_symbol == dynamic_symbols_.end()) {
-    // Create a new one
-    const SymbolVersion& version = SymbolVersion::global();
-    Symbol& new_sym = add_dynamic_symbol(symbol, &version);
-    s = &new_sym;
-  } else {
-    s = it_symbol->get();
+  const auto it = std::find_if(dynamic_symbols_.begin(), dynamic_symbols_.end(),
+                               [&symbol](const std::unique_ptr<Symbol>& s) {
+                                 return *s == symbol;
+                               });
+  if (it != dynamic_symbols_.end()) {
+    return set_export_attributes(**it);
   }
-
-  const auto it_text = std::find_if(sections_.begin(), sections_.end(),
-                                    [](const std::unique_ptr<Section>& s) {
-                                      return s->name() == ".text";
-                                    });
-
-  size_t text_idx = std::distance(sections_.begin(), it_text);
-
-  if (s->binding() != Symbol::BINDING::WEAK ||
-      s->binding() != Symbol::BINDING::GLOBAL)
-  {
-    s->binding(Symbol::BINDING::GLOBAL);
-  }
-
-  if (s->type() == Symbol::TYPE::NOTYPE) {
-    s->type(Symbol::TYPE::COMMON);
-  }
-
-  if (s->shndx() == 0) {
-    s->shndx(text_idx);
-  }
-
-  s->visibility(Symbol::VISIBILITY::DEFAULT);
-  return *s;
+  return set_export_attributes(add_dynamic_symbol(symbol));
 }
 
 Symbol& Binary::export_symbol(std::string_view symbol_name, uint64_t value) {
@@ -378,7 +362,7 @@ Symbol& Binary::export_symbol(std::string_view symbol_name, uint64_t value) {
     if (value > 0) {
       s->value(value);
     }
-    return export_symbol(*s);
+    return set_export_attributes(*s);
   }
 
   s = get_symtab_symbol(symbol_name);
@@ -386,7 +370,7 @@ Symbol& Binary::export_symbol(std::string_view symbol_name, uint64_t value) {
     if (value > 0) {
       s->value(value);
     }
-    return export_symbol(*s);
+    return set_export_attributes(add_dynamic_symbol(*s));
   }
 
   // Create a new one
@@ -397,7 +381,7 @@ Symbol& Binary::export_symbol(std::string_view symbol_name, uint64_t value) {
   newsym.visibility(Symbol::VISIBILITY::DEFAULT);
   newsym.value(value);
   newsym.size(0x10);
-  return export_symbol(newsym);
+  return set_export_attributes(add_dynamic_symbol(newsym));
 }
 
 
@@ -416,7 +400,7 @@ Symbol& Binary::add_exported_function(uint64_t address, std::string_view name) {
     s->binding(Symbol::BINDING::GLOBAL);
     s->visibility(Symbol::VISIBILITY::DEFAULT);
     s->value(address);
-    return export_symbol(*s);
+    return set_export_attributes(*s);
   }
 
   // Second: Check if a symbol with the given 'name' exists in the **static** table
@@ -426,7 +410,7 @@ Symbol& Binary::add_exported_function(uint64_t address, std::string_view name) {
     s->binding(Symbol::BINDING::GLOBAL);
     s->visibility(Symbol::VISIBILITY::DEFAULT);
     s->value(address);
-    return export_symbol(*s);
+    return set_export_attributes(add_dynamic_symbol(*s));
   }
 
   // Create a new Symbol
@@ -438,7 +422,7 @@ Symbol& Binary::add_exported_function(uint64_t address, std::string_view name) {
   funcsym.value(address);
   funcsym.size(0x10);
 
-  return export_symbol(funcsym);
+  return set_export_attributes(add_dynamic_symbol(funcsym));
 }
 
 const Symbol* Binary::get_dynamic_symbol(std::string_view name) const {

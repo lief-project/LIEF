@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <string_view>
 #include <unordered_map>
 #include <algorithm>
 #include <cassert>
@@ -52,6 +53,74 @@
 
 
 namespace LIEF::ELF {
+
+class Builder::RelocationIndexer {
+  public:
+  explicit RelocationIndexer(const Binary::symbols_t& symbols) :
+    symbols_(symbols) {}
+
+  void cache_symbols() {
+    if (!by_symbol_.empty()) {
+      return;
+    }
+    by_symbol_.reserve(symbols_.size());
+    for (size_t i = 0; i < symbols_.size(); ++i) {
+      by_symbol_.emplace(symbols_[i].get(), uint32_t(i));
+    }
+  }
+
+  void cache_names() {
+    if (!by_name_.empty()) {
+      return;
+    }
+    by_name_.reserve(symbols_.size());
+    for (size_t i = 0; i < symbols_.size(); ++i) {
+      by_name_.try_emplace(symbols_[i]->name(), uint32_t(i));
+    }
+  }
+
+
+  void update(Relocation& relocation) {
+    const Symbol* symbol = relocation.symbol();
+    if (symbol == nullptr) {
+      return;
+    }
+
+    const uint32_t info = relocation.info();
+
+    // Likely the case for most of the relocations whose symbol is the same
+    if (info < symbols_.size() && symbols_[info].get() == symbol) {
+      return;
+    }
+
+    cache_symbols();
+
+    uint32_t index = 0;
+    if (auto it = by_symbol_.find(symbol); it != by_symbol_.end()) {
+      index = it->second;
+    } else {
+      cache_names();
+
+      auto first = by_name_.find(symbol->name());
+      if (first == by_name_.end()) {
+        LIEF_ERR("Can't find the symbol idx associated with the relocation ({})",
+                 symbol->name());
+        return;
+      }
+      index = first->second;
+    }
+
+    if (index > 0 && index != info) {
+      LIEF_DEBUG("Fixing symbol idx for {}", to_string(relocation));
+      relocation.info(index);
+    }
+  }
+
+  private:
+  const Binary::symbols_t& symbols_;
+  std::unordered_map<const Symbol*, uint32_t> by_symbol_;
+  std::unordered_map<std::string_view, uint32_t> by_name_;
+};
 
 template<class ELF_T>
 ok_error_t Builder::build() {
@@ -555,12 +624,13 @@ ok_error_t Builder::build_exe_lib() {
     }
   }
 
+  RelocationIndexer indexer(binary_->dynamic_symbols_);
   if (config_.rela) {
-    build_dynamic_relocations<ELF_T>();
+    build_dynamic_relocations<ELF_T>(indexer);
   }
 
   if (config_.jmprel) {
-    build_pltgot_relocations<ELF_T>();
+    build_pltgot_relocations<ELF_T>(indexer);
   }
 
   if (config_.static_symtab && binary_->has(Section::TYPE::SYMTAB)) {
@@ -1463,6 +1533,7 @@ ok_error_t Builder::build_section_relocations() {
   }
 
   const bool is_rela = object_relocations[0].is_rela();
+  RelocationIndexer indexer(binary_->symtab_symbols_);
   std::unordered_map<Section*, vector_iostream> section_content;
 
   const ObjectFileLayout::sections_reloc_map_t& sec_relo_map =
@@ -1481,26 +1552,7 @@ ok_error_t Builder::build_section_relocations() {
       auto content_it =
           section_content.try_emplace(reloc_section, should_swap()).first;
       vector_iostream& content = content_it->second;
-      uint32_t symidx = 0;
-
-      if (const Symbol* symbol = reloc->symbol()) {
-        int64_t symtab_idx = binary_->symtab_idx(*symbol);
-        if (0 <= symtab_idx) {
-          symidx = uint32_t(symtab_idx);
-        } else {
-          LIEF_ERR("Can't find the symbol idx associated with the relocation ({})",
-                   symbol->name());
-        }
-      }
-      Elf_Xword info = reloc->info();
-
-      if (symidx > 0) {
-        if (symidx != info) {
-          LIEF_DEBUG("Fixing symbol idx for {}", to_string(*reloc));
-        }
-        reloc->info(symidx);
-      }
-
+      indexer.update(*reloc);
       uint64_t r_info = reloc->r_info(binary_->header());
 
       if (is_rela) {
@@ -1605,7 +1657,7 @@ ok_error_t Builder::build_relative_relocations() {
 }
 
 template<typename ELF_T>
-ok_error_t Builder::build_dynamic_relocations() {
+ok_error_t Builder::build_dynamic_relocations(RelocationIndexer& indexer) {
   using Elf_Addr = typename ELF_T::Elf_Addr;
   using Elf_Xword = typename ELF_T::Elf_Xword;
   using Elf_Sxword = typename ELF_T::Elf_Sxword;
@@ -1667,26 +1719,7 @@ ok_error_t Builder::build_dynamic_relocations() {
       continue;
     }
 
-    // look for symbol index
-    uint32_t idx = 0;
-    if (const Symbol* symbol = relocation.symbol()) {
-      int64_t dynsym_idx = binary_->dynsym_idx(*symbol);
-      if (0 <= dynsym_idx) {
-        idx = uint32_t(dynsym_idx);
-      } else {
-        LIEF_ERR("Can't find the symbol idx associated with the relocation ({})",
-                 symbol->name());
-      }
-    }
-
-    uint32_t info = relocation.info();
-    if (idx > 0) {
-      if (idx != info) {
-        LIEF_DEBUG("Fixing symbol idx for {}", to_string(relocation));
-      }
-      relocation.info(idx);
-    }
-
+    indexer.update(relocation);
     uint64_t r_info = relocation.r_info(binary_->header());
     if (is_rela) {
       Elf_Rela relahdr;
@@ -1708,7 +1741,7 @@ ok_error_t Builder::build_dynamic_relocations() {
 }
 
 template<typename ELF_T>
-ok_error_t Builder::build_pltgot_relocations() {
+ok_error_t Builder::build_pltgot_relocations(RelocationIndexer& indexer) {
   using Elf_Addr = typename ELF_T::Elf_Addr;
   using Elf_Xword = typename ELF_T::Elf_Xword;
   using Elf_Sxword = typename ELF_T::Elf_Sxword;
@@ -1747,25 +1780,7 @@ ok_error_t Builder::build_pltgot_relocations() {
 
   vector_iostream content(should_swap()); // Section's content
   for (Relocation& relocation : binary_->pltgot_relocations()) {
-    uint32_t idx = 0;
-    if (const Symbol* symbol = relocation.symbol()) {
-      int64_t dynsym_idx = binary_->dynsym_idx(*symbol);
-      if (0 <= dynsym_idx) {
-        idx = uint32_t(dynsym_idx);
-      } else {
-        LIEF_ERR("Can't find the symbol idx associated with the relocation ({})",
-                 symbol->name());
-      }
-    }
-
-    uint32_t info = relocation.info();
-    if (idx > 0) {
-      if (idx != info) {
-        LIEF_DEBUG("Fixing symbol idx for {}", to_string(relocation));
-      }
-      relocation.info(idx);
-    }
-
+    indexer.update(relocation);
     uint64_t r_info = relocation.r_info(binary_->header());
 
     if (is_rela) {

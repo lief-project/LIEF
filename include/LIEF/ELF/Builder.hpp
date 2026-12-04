@@ -146,6 +146,8 @@ class LIEF_API Builder {
   void write(std::ostream& os) const;
 
   protected:
+  class LIEF_LOCAL RelocationIndexer;
+
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build();
 
@@ -180,7 +182,7 @@ class LIEF_API Builder {
   LIEF_LOCAL ok_error_t build_obj_symbols();
 
   template<typename ELF_T>
-  LIEF_LOCAL ok_error_t build_dynamic_relocations();
+  LIEF_LOCAL ok_error_t build_dynamic_relocations(RelocationIndexer& symbols);
 
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_relative_relocations();
@@ -189,7 +191,7 @@ class LIEF_API Builder {
   LIEF_LOCAL ok_error_t build_android_relocations();
 
   template<typename ELF_T>
-  LIEF_LOCAL ok_error_t build_pltgot_relocations();
+  LIEF_LOCAL ok_error_t build_pltgot_relocations(RelocationIndexer& symbols);
 
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_section_relocations();

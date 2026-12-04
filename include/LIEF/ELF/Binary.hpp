@@ -1324,6 +1324,8 @@ class LIEF_API Binary : public LIEF::Binary {
   LIEF_LOCAL Section* add_section(std::unique_ptr<Section> sec) LIEF_LIFETIMEBOUND;
 
   LIEF_LOCAL LIEF::Binary::functions_t tor_functions(DynamicEntry::TAG tag) const;
+  LIEF_LOCAL Symbol&
+      set_export_attributes(Symbol& symbol LIEF_LIFETIMEBOUND) const;
 
   Header::CLASS type_ = Header::CLASS::NONE;
   Header header_;
