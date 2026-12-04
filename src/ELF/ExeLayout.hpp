@@ -671,6 +671,29 @@ class LIEF_LOCAL ExeLayout : public Layout {
     }
 
     ios.move(raw_android_rela_);
+
+    if (!force) {
+      // The size computed here is used to lay out the binary, which may shift
+      // the relocated addresses afterwards. Only the offset deltas between
+      // non-adjacent relocations can grow from that: the first delta of each
+      // run, plus one for each segment boundary the run crosses. Reserve space
+      // for each of them to reach its maximum encoded size. The Android
+      // dynamic linker stops after the number of relocations given in the
+      // header, so the unused space is ignored, as with the padding of lld.
+      const size_t runs = relative_groups.size() + non_relative_group.size() +
+                          (ungrouped_relative.empty() ? 0 : 1) +
+                          (ungrouped_non_relative.empty() ? 0 : 1);
+      size_t loads = 0;
+      for (const Segment& segment : binary_->segments()) {
+        if (segment.is_load()) {
+          ++loads;
+        }
+      }
+      const size_t max_sleb128_size = wordsize == 4 ? 5 : 10;
+      raw_android_rela_.resize(raw_android_rela_.size() +
+                               runs * (1 + loads) * max_sleb128_size);
+    }
+
     return raw_android_rela_.size();
   }
 
