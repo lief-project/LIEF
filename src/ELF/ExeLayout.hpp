@@ -59,6 +59,11 @@ inline Relocation::TYPE relative_from_arch(ARCH arch) {
     case ARCH::PPC: return TYPE::PPC_RELATIVE;
     case ARCH::PPC64: return TYPE::PPC64_RELATIVE;
     case ARCH::HEXAGON: return TYPE::HEX_RELATIVE;
+    case ARCH::LOONGARCH: return TYPE::LARCH_RELATIVE;
+    case ARCH::RISCV: return TYPE::RISCV_RELATIVE;
+    case ARCH::S390: return TYPE::SYSZ_RELATIVE;
+    case ARCH::SH: return TYPE::SH_RELATIVE;
+    case ARCH::SPARC: return TYPE::SPARC_RELATIVE;
     default: return TYPE::UNKNOWN;
   }
   return TYPE::UNKNOWN;
