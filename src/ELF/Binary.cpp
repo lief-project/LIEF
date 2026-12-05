@@ -3640,21 +3640,19 @@ uint64_t Binary::relocate_phdr_table_v2() {
                                  sizeof(details::ELF64::Elf_Phdr);
 
 
-  std::vector<Segment*> load_seg;
   Segment* bss_segment = nullptr;
-  size_t bss_cnt = 0;
   for (std::unique_ptr<Segment>& segment : segments_) {
-    if (segment->is_load()) {
-      load_seg.push_back(segment.get());
-      if (segment->physical_size() < segment->virtual_size()) {
-        bss_segment = segment.get();
-        ++bss_cnt;
-      }
+    const bool is_bss_like =
+        segment->is_load() && segment->physical_size() < segment->virtual_size();
+    if (is_bss_like && (bss_segment == nullptr ||
+                        segment->file_offset() > bss_segment->file_offset()))
+    {
+      bss_segment = segment.get();
     }
   }
 
-  if (bss_cnt != 1 || bss_segment == nullptr) {
-    LIEF_ERR("Expected exactly 1 BSS-like segment");
+  if (bss_segment == nullptr) {
+    LIEF_ERR("Can't find a bss-like segment");
     return 0;
   }
 

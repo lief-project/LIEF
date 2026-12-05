@@ -55,7 +55,7 @@ enum_from_int! {
         AUTO = 0,
         /// Shift content after the PHDR table (PIE binaries only)
         PIE_SHIFT = 1,
-        /// Relocate the PHDR after the first BSS-like segment
+        /// Relocate the PHDR after the last BSS-like segment of the file
         BSS_END = 2,
         /// Relocate at the end of the binary
         BINARY_END = 3,

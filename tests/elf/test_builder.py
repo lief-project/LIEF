@@ -934,6 +934,39 @@ def test_bss_end_trailing_segments(tmp_path: Path):
         _run(output, "Hello")
 
 
+def test_bss_end_relro_bss(tmp_path: Path):
+    """
+    lld can end the RELRO segment with NOBITS sections (`.bss.rel.ro`,
+    `.relro_padding`): BSS_END must only expand the last bss-like segment
+    """
+    elf = parse_elf("ELF/batch-x86-64/test.gcc.lld.bin")
+    relro, data = [
+        segment
+        for segment in elf.segments
+        if segment.type == lief.ELF.Segment.TYPE.LOAD
+        and segment.virtual_size > segment.physical_size
+    ]
+    relro_size = relro.physical_size
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.BSS_END) > 0
+    assert relro.physical_size == relro_size
+    assert data.physical_size == data.virtual_size
+
+    for _ in range(10):
+        assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "test.gcc.lld.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert _count_added_segments(new) == 10
+
+    if is_x86_64():
+        output.chmod(0o755)
+        _run(output)
+
+
 def test_segment_gap_memory(tmp_path: Path):
     """
     SEGMENT_GAP extends a LOAD segment up to the next one: the gap between

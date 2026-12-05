@@ -77,6 +77,8 @@
     that follows the first ``LOAD`` segment so that the code and the data keep
     their virtual addresses. LIEF now tries this strategy first for these
     binaries (e.g. ``ld-linux-x86-64.so.2`` crashed once a segment was added).
+  * ``BSS_END`` now supports the binaries whose ``RELRO`` segment is also
+    bss-like (e.g. linked by lld)
 
 :COFF:
 

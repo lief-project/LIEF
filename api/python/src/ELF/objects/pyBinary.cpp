@@ -94,8 +94,8 @@ void create<Binary>(nb::module_& m) {
              )delim"_doc)
       .value("BSS_END", Binary::PHDR_RELOC::BSS_END,
              R"delim(
-             The new segments table is relocated right after the first bss-like
-             segments.
+             The new segments table is relocated right after the last bss-like
+             segment of the file. Its bss area is expanded in the file.
              )delim"_doc)
       .value("FILE_END", Binary::PHDR_RELOC::BINARY_END,
              "The new segments table is relocated at the end of the binary."_doc)

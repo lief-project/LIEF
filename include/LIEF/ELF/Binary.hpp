@@ -231,8 +231,8 @@ class LIEF_API Binary : public LIEF::Binary {
     PIE_SHIFT,
 
     /**
-     * The new segments table is relocated right after the first bss-like
-     * segment.
+     * The new segments table is relocated right after the last bss-like
+     * segment of the file. Its bss area is expanded in the file.
      */
     BSS_END,
     /**
