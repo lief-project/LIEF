@@ -43,6 +43,11 @@ dex     = true
 [lief.features]
 json    = true
 frozen  = true
+runtime = true
+
+[lief.runtime]
+platform     = "linux"
+architecture = "x86_64"
 
 [lief.logging]
 enabled = true
