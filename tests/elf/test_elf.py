@@ -485,13 +485,22 @@ def test_symbol_version_str():
     assert len(output) > 0
     assert hash(svr_list[0]) != 0
 
-    # Test SymbolVersion
-    for sym in elf.dynamic_symbols:
-        sv = sym.symbol_version
-        if sv is not None:
-            output = str(sv)
-            assert len(output) > 0
-            break
+    symbol = elf.get_dynamic_symbol("getenv")
+    assert symbol is not None
+    version = symbol.symbol_version
+    assert version is not None
+    assert str(version) == "GLIBC_2.2.5(3)"
+    aux = version.symbol_version_auxiliary
+    assert isinstance(aux, lief.ELF.SymbolVersionAuxRequirement)
+
+    assert str(lief.ELF.SymbolVersion.local) == "* Local *"
+    assert str(lief.ELF.SymbolVersion.global_) == "* Global *"
+
+    unresolved = lief.ELF.SymbolVersion(7)
+    assert str(unresolved) == "* ERROR (7) *"
+    unresolved.symbol_version_auxiliary = aux
+    assert unresolved.value == aux.other
+    assert str(unresolved) == str(version)
 
 
 def test_header_str():
