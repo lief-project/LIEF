@@ -400,3 +400,38 @@ def test_core_rewrite_thread_status(
     assert thread.status.pid == 42
     assert thread.return_value == value
     assert thread.register_values == expected_registers
+
+
+@pytest.mark.parametrize(
+    "sample", ["ELF32_ARM_core_hello.core", "ELF64_AArch64_core_hello.core"]
+)
+def test_core_remap_executable_path(sample: str):
+    core = parse_elf(f"ELF/{sample}")
+
+    note = core[lief.ELF.Note.TYPE.CORE_FILE]
+    assert isinstance(note, lief.ELF.CoreFile)
+
+    device_path = "/data/local/tmp/hello-exe"
+    symbol_path = "/symbols/device/hello-exe"
+
+    original = bytes(note.description)
+    mappings = list(note.files)
+
+    for mapping in mappings:
+        if mapping.path == device_path:
+            mapping.path = symbol_path
+
+    note.files = lief.ELF.CoreFile.files_t(mappings)
+
+    rebuilt = lief.ELF.parse(core.write_to_bytes())
+    assert rebuilt is not None
+
+    mapped_files = rebuilt[lief.ELF.Note.TYPE.CORE_FILE]
+    assert isinstance(mapped_files, lief.ELF.CoreFile)
+
+    assert any(mapping.path == symbol_path for mapping in mapped_files)
+
+    # The page size, address ranges, file offsets and other paths must survive.
+    assert bytes(mapped_files.description) == original.replace(
+        device_path.encode() + b"\0", symbol_path.encode() + b"\0"
+    )
