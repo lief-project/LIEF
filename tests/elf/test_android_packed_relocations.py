@@ -8,6 +8,16 @@ import pytest
 from utils import check_layout, get_sample, needs_linux, parse_elf
 
 
+def _packed_relocations(
+    elf: lief.ELF.Binary,
+) -> list[tuple[int, int, lief.ELF.Relocation.TYPE]]:
+    return [
+        (r.address, r.addend, r.type)
+        for r in elf.dynamic_relocations
+        if r.is_android_packed
+    ]
+
+
 @pytest.mark.slow
 def test_chrome_arm64(tmp_path: Path):
     chrome_sample = Path(get_sample("ELF/libmonochrome-arm64.so"))
@@ -263,3 +273,135 @@ def test_packed_relative64(tmp_path: Path):
         (r.type, r.addend) for r in new.dynamic_relocations if r.is_android_packed
     ]
     assert packed == [(lief.ELF.Relocation.TYPE.X86_64_RELATIVE64, 0x1234)]
+
+
+def test_layout_shift_grows_addend(tmp_path: Path):
+    RELATIVE = lief.ELF.Relocation.TYPE.AARCH64_RELATIVE
+    ANDROID_RELASZ = lief.ELF.DynamicEntry.TAG.ANDROID_RELASZ
+
+    elf = parse_elf("ELF/hello-android-packed.aarch64.elf")
+
+    relasz = elf.get(ANDROID_RELASZ)
+    assert relasz is not None
+
+    assert relasz.value == 24
+    assert _packed_relocations(elf) == [
+        (0x2950, 0x1638, RELATIVE),
+        (0x2958, 0x1638, RELATIVE),
+        (0x2960, 0x1738, RELATIVE),
+        (0x39A8, 0x16E4, RELATIVE),
+    ]
+
+    elf.add_library("libfoo.so")
+
+    output = tmp_path / "hello-android-packed.aarch64.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    new_relasz = new.get(ANDROID_RELASZ)
+    assert new_relasz is not None
+
+    assert new_relasz.value > 24
+    assert _packed_relocations(new) == [
+        (0x3950, 0x2638, RELATIVE),
+        (0x3958, 0x2638, RELATIVE),
+        (0x3960, 0x2738, RELATIVE),
+        (0x49A8, 0x26E4, RELATIVE),
+    ]
+
+
+def test_layout_shift_grows_offset(tmp_path: Path):
+    RELATIVE = lief.ELF.Relocation.TYPE.X86_RELATIVE
+
+    elf = parse_elf("ELF/ELF32_x86_binary_all.bin")
+
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_REL, 0))
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_RELSZ, 0))
+
+    tdata = elf.get_section(".tdata")
+    assert tdata is not None
+    assert tdata.virtual_address == 0x1ED8
+
+    elf.add_dynamic_relocation(
+        lief.ELF.Relocation(
+            tdata.virtual_address,
+            RELATIVE,
+            lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+        )
+    )
+
+    output = tmp_path / "ELF32_x86_binary_all.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    new_tdata = new.get_section(".tdata")
+    assert new_tdata is not None
+
+    assert new_tdata.virtual_address == 0x2ED8
+    assert _packed_relocations(new) == [(0x2ED8, 0, RELATIVE)]
+
+
+def test_unmodified_table_stays_in_place(tmp_path: Path):
+    ANDROID_RELA = lief.ELF.DynamicEntry.TAG.ANDROID_RELA
+
+    sample = Path(get_sample("ELF/hello-android-packed.aarch64.elf"))
+    elf = parse_elf(sample)
+
+    table = elf.get(ANDROID_RELA)
+    assert table is not None
+
+    assert table.value == 0x4A0
+
+    relocations = _packed_relocations(elf)
+    nb_segments = len(elf.segments)
+
+    output = tmp_path / sample.name
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    new_table = new.get(ANDROID_RELA)
+    assert new_table is not None
+
+    assert new_table.value == 0x4A0
+
+    assert output.stat().st_size == sample.stat().st_size
+    assert len(new.segments) == nb_segments
+    assert _packed_relocations(new) == relocations
+
+
+def test_packed_table_grows_alone(tmp_path: Path):
+    elf = parse_elf("ELF/hello-android-packed.aarch64.elf")
+    nb_segments = len(elf.segments)
+    relocation = lief.ELF.Relocation(
+        0x39B0,
+        lief.ELF.Relocation.TYPE.AARCH64_RELATIVE,
+        lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+    )
+    relocation.addend = 0x1638
+    elf.add_dynamic_relocation(relocation)
+    expected = _packed_relocations(elf)
+
+    output = tmp_path / "hello.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    assert len(new.segments) == nb_segments + 1
+
+    section = new.get_section(".rela.dyn")
+    assert section is not None
+
+    relasz = new.get(lief.ELF.DynamicEntry.TAG.ANDROID_RELASZ)
+    assert relasz is not None
+
+    assert section.size == relasz.value == 28
+    assert _packed_relocations(new) == [
+        (address + 0x1000, addend + 0x1000, kind) for address, addend, kind in expected
+    ]

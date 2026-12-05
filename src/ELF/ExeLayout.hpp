@@ -906,10 +906,6 @@ class LIEF_LOCAL ExeLayout : public Layout {
   }
 
   result<bool> relocate() {
-    if (!reserve_segments()) {
-      return make_error_code(lief_errors::build_error);
-    }
-
     const bool needs_interp = needs_interp_segment();
     const uint64_t read_segment = read_segment_size();
     const uint64_t read_write_segment = read_write_segment_size();

@@ -332,38 +332,6 @@ ok_error_t Builder::build_exe_lib() {
     }
   }
 
-  if ((binary_->has(DynamicEntry::TAG::RELR) ||
-       binary_->has(DynamicEntry::TAG::ANDROID_RELR)) &&
-      config_.relr)
-  {
-    const size_t relr_reloc_size = layout->relative_relocations_size<ELF_T>();
-    const uint64_t osize = binary_->sizing_info_->relr;
-    const bool should_relocate = relr_reloc_size > osize || config_.force_relocate;
-    if (should_relocate) {
-      LIEF_DEBUG("[-] Need to relocate DT_RELR ({:#x} new bytes)",
-                 relr_reloc_size - osize);
-      layout->relocate_relr(true);
-    } else {
-      LIEF_DEBUG("DT_RELR: -{:#x} bytes", osize - relr_reloc_size);
-    }
-  }
-
-  if ((binary_->has(DynamicEntry::TAG::ANDROID_RELA) ||
-       binary_->has(DynamicEntry::TAG::ANDROID_REL)) &&
-      config_.android_rela)
-  {
-    const size_t android_rela_sz = layout->android_relocations_size<ELF_T>();
-    const uint64_t osize = binary_->sizing_info_->android_rela;
-    const bool should_relocate = android_rela_sz > osize || config_.force_relocate;
-    if (should_relocate) {
-      LIEF_DEBUG("[-] Need to relocate DT_ANDROID_REL[A] ({:#x} new bytes)",
-                 android_rela_sz - osize);
-      layout->relocate_android_rela(true);
-    } else {
-      LIEF_DEBUG("DT_ANDROID_REL[A]: -{:#x} bytes", osize - android_rela_sz);
-    }
-  }
-
   if (config_.jmprel && binary_->has(DynamicEntry::TAG::JMPREL)) {
     const size_t plt_reloc_needed_size = layout->pltgot_relocations_size<ELF_T>();
     const uint64_t osize = binary_->sizing_info_->jmprel;
@@ -568,6 +536,68 @@ ok_error_t Builder::build_exe_lib() {
     LIEF_DEBUG("Need to create a new .symtab section");
     const size_t needed_size = layout->static_sym_size<ELF_T>();
     layout->relocate_symtab(needed_size);
+  }
+
+  const bool has_relr = (binary_->has(DynamicEntry::TAG::RELR) ||
+                         binary_->has(DynamicEntry::TAG::ANDROID_RELR)) &&
+                        config_.relr;
+
+  const bool has_android_rela = (binary_->has(DynamicEntry::TAG::ANDROID_RELA) ||
+                                 binary_->has(DynamicEntry::TAG::ANDROID_REL)) &&
+                                config_.android_rela;
+
+  // Size the RELR and Android packed relocation once the number of segments to
+  // add is stable: if we compute the RELR size once and then, shift the
+  // addresses to allocate new segments, in-cache RELR size is no longer correct
+  // since some relocation addresses haves shifted (e.g. + 0x1000).
+  size_t reserved_segments = 0;
+  static constexpr auto MAX_RESERVED_SEGMENTS = 10;
+  do {
+    reserved_segments = layout->required_segments();
+    if (!layout->reserve_segments()) {
+      return make_error_code(lief_errors::build_error);
+    }
+
+    if (has_relr) {
+      const size_t relr_reloc_size =
+          layout->relative_relocations_size<ELF_T>(/*force=*/true);
+
+      const uint64_t osize = binary_->sizing_info_->relr;
+      const bool should_relocate =
+          relr_reloc_size > osize || config_.force_relocate;
+
+      if (should_relocate) {
+        LIEF_DEBUG("[-] Need to relocate DT_RELR ({:#x} new bytes)",
+                   relr_reloc_size - osize);
+        layout->relocate_relr(true);
+      } else {
+        LIEF_DEBUG("DT_RELR: -{:#x} bytes", osize - relr_reloc_size);
+      }
+    }
+
+    if (has_android_rela) {
+      const size_t android_rela_sz =
+          layout->android_relocations_size<ELF_T>(/*force=*/true);
+
+      const uint64_t osize = binary_->sizing_info_->android_rela;
+      const bool should_relocate =
+          android_rela_sz > osize || config_.force_relocate;
+
+      if (should_relocate) {
+        LIEF_DEBUG("[-] Need to relocate DT_ANDROID_REL[A] ({:#x} new bytes)",
+                   android_rela_sz - osize);
+        layout->relocate_android_rela(true);
+      } else {
+        LIEF_DEBUG("DT_ANDROID_REL[A]: -{:#x} bytes", osize - android_rela_sz);
+      }
+    }
+    // Loop until the number of segments is fixed
+  } while (layout->required_segments() > reserved_segments &&
+           reserved_segments < MAX_RESERVED_SEGMENTS);
+
+  if (reserved_segments >= MAX_RESERVED_SEGMENTS) {
+    LIEF_ERR("Failing to create a new layout for this binary");
+    return make_error_code(lief_errors::build_error);
   }
 
   auto res = layout->relocate();
