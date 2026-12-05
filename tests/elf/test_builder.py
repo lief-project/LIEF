@@ -1084,6 +1084,33 @@ def test_file_end_sections_content(tmp_path: Path):
         _run(output, "Hello")
 
 
+def test_file_end_pt_phdr(tmp_path: Path):
+    """
+    The builder writes the segments table at the location of PT_PHDR too:
+    BINARY_END must move PT_PHDR with the table, otherwise the larger table
+    overwrites `.interp`
+    """
+    elf = parse_elf("ELF/batch-x86-64/test.gcc.lld.bin")
+    interpreter = elf.interpreter
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.FILE_END) > 0
+    assert elf.add(_added_segment()) is not None
+
+    output = tmp_path / "test.gcc.lld.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+    assert new.interpreter == interpreter
+
+    phdr = new.get(lief.ELF.Segment.TYPE.PHDR)
+    assert phdr is not None
+    assert phdr.file_offset == new.header.program_header_offset
+
+    if is_x86_64():
+        output.chmod(0o755)
+        _run(output)
+
+
 def test_file_end_section_headers(tmp_path: Path):
     """
     BINARY_END must only shift the section headers table when it is located

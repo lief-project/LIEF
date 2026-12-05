@@ -3525,7 +3525,6 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
 
 /*
  * This function relocates the segments table AT THE END of the binary.
- * It only works if the binary is not PIE and does not contain a PHDR segment.
  * In addition, it requires to expand the bss-like segments so it might
  * strongly increase the final size of the binary.
  */
@@ -3594,6 +3593,14 @@ uint64_t Binary::relocate_phdr_table_v3() {
   DataHandler::Node new_node{phdr_reloc_info_.new_offset, new_segtbl_sz,
                              DataHandler::Node::SEGMENT};
   datahandler_->add(new_node);
+
+  if (Segment* pt_phdr = get(Segment::TYPE::PHDR)) {
+    pt_phdr->file_offset(phdr_load_segment->file_offset());
+    pt_phdr->virtual_address(phdr_load_segment->virtual_address());
+    pt_phdr->physical_address(phdr_load_segment->physical_address());
+    pt_phdr->physical_size(phdr_load_segment->physical_size());
+    pt_phdr->virtual_size(phdr_load_segment->virtual_size());
+  }
 
   const auto it_new_place =
       std::find_if(segments_.rbegin(), segments_.rend(),

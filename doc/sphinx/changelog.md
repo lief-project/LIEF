@@ -79,6 +79,8 @@
     binaries (e.g. ``ld-linux-x86-64.so.2`` crashed once a segment was added).
   * ``BSS_END`` now supports the binaries whose ``RELRO`` segment is also
     bss-like (e.g. linked by lld)
+  * Fix ``BINARY_END``, which overwrite ``.interp`` in the binaries that have a
+    ``PT_PHDR`` segment
 
 :COFF:
 
