@@ -851,47 +851,68 @@ class LIEF_LOCAL ExeLayout : public Layout {
     return raw_android_rela_;
   }
 
-  result<bool> relocate() {
-    const bool needs_interp =
-        interp_size_ > 0 && !binary_->has(Segment::TYPE::INTERP);
+  bool needs_interp_segment() const {
+    return interp_size_ > 0 && !binary_->has(Segment::TYPE::INTERP);
+  }
 
-    uint64_t read_segment = interp_size_ + sysv_size_ + dynsym_size_ + sver_size_ +
-                            sverd_size_ + sverr_size_ + dynamic_reloc_size_ +
-                            pltgot_reloc_size_;
+  /// Size of the (new) segment that holds read-only data
+  uint64_t read_segment_size() const {
+    uint64_t size = interp_size_ + sysv_size_ + dynsym_size_ + sver_size_ +
+                    sverd_size_ + sverr_size_ + dynamic_reloc_size_ +
+                    pltgot_reloc_size_;
     if (relocate_relr_) {
-      read_segment += raw_relr_.size();
+      size += raw_relr_.size();
     }
 
     if (relocate_android_rela_) {
-      read_segment += raw_android_rela_.size();
+      size += raw_android_rela_.size();
     }
 
     if (relocate_notes_) {
-      read_segment += raw_notes_.size();
+      size += raw_notes_.size();
     }
 
     if (relocate_dynstr_) {
-      read_segment += raw_dynstr_.size();
+      size += raw_dynstr_.size();
     }
 
     if (relocate_gnu_hash_) {
-      read_segment += raw_gnu_hash_.size();
+      size += raw_gnu_hash_.size();
     }
+    return size;
+  }
 
-    const uint64_t read_write_segment =
-        init_size_ + preinit_size_ + fini_size_ + dynamic_size_;
+  /// Size of the (new) segment that holds read-write data
+  uint64_t read_write_segment_size() const {
+    return init_size_ + preinit_size_ + fini_size_ + dynamic_size_;
+  }
 
-    const size_t required_segments = size_t{needs_interp} +
-                                     size_t{read_segment > 0} +
-                                     size_t{read_write_segment > 0};
-    if (required_segments > 0 &&
-        binary_->relocate_phdr_table_auto(required_segments) == 0)
-    {
+  /// Number of segments that relocate() needs for the relocated elements
+  size_t required_segments() const {
+    return size_t{needs_interp_segment()} + size_t{read_segment_size() > 0} +
+           size_t{read_write_segment_size() > 0};
+  }
+
+  /// Make room in the segments table for the number of required segments
+  ok_error_t reserve_segments() {
+    const size_t required = required_segments();
+    if (required > 0 && binary_->relocate_phdr_table_auto(required) == 0) {
       LIEF_ERR("Unable to reserve {} program headers before relocating the "
                "executable layout",
-               required_segments);
+               required);
       return make_error_code(lief_errors::build_error);
     }
+    return ok();
+  }
+
+  result<bool> relocate() {
+    if (!reserve_segments()) {
+      return make_error_code(lief_errors::build_error);
+    }
+
+    const bool needs_interp = needs_interp_segment();
+    const uint64_t read_segment = read_segment_size();
+    const uint64_t read_write_segment = read_write_segment_size();
 
     /* PT_INTERP segment (optional)
      *
