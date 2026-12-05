@@ -81,18 +81,60 @@ Segment* PhdrTableSections::second_load(Segment& first) {
       continue;
     }
 
-    if (second_load == nullptr && S->virtual_address() > first.virtual_address()) {
-      second_load = S.get();
-      continue;
+    if (S->virtual_address() == first.virtual_address()) {
+      return nullptr;
     }
-
-    if (second_load != nullptr && S->virtual_address() > first.virtual_address() &&
+    if (second_load == nullptr ||
         S->virtual_address() < second_load->virtual_address())
     {
       second_load = S.get();
     }
   }
   return second_load;
+}
+
+bool PhdrTableSections::can_shift_segments(const Segment& first,
+                                           uint64_t used_padding) const {
+  const uint64_t end = first.physical_size();
+  for (const Segment& S : elf_.segments()) {
+    if (&S == &first) {
+      continue;
+    }
+
+    const uint64_t offset = S.file_offset();
+    const uint64_t size = S.physical_size();
+
+    if (S.is_phdr()) {
+      if (offset != phdr_offset() || S.virtual_address() != offset ||
+          size != phdr_end() - offset || S.virtual_size() != size)
+      {
+        return false;
+      }
+      continue;
+    }
+
+    if (size == 0 || offset >= end + used_padding) {
+      continue;
+    }
+
+    if (offset < phdr_end() && size <= phdr_end() - offset) {
+      continue;
+    }
+
+    // If the segment points in the movable slice [phdr_end(), end) or in the
+    // padding area we can't safely use the strategy.
+    //
+    // This is fine only for a non-LOAD segment as long as it is inside the slice
+    // and mapped at its file offset (like the first LOAD)
+    bool cannot_follow_shift = S.is_load() || offset < phdr_end() ||
+                               offset >= end || size > end - offset ||
+                               S.virtual_address() != offset ||
+                               S.virtual_size() != size;
+    if (cannot_follow_shift) {
+      return false;
+    }
+  }
+  return true;
 }
 
 
@@ -464,7 +506,8 @@ ok_error_t PhdrTableSections::patch_dynamic_table(span<DynamicEntry*> entries) {
   return ok();
 }
 
-ok_error_t PhdrTableSections::padding_can_be_used(uint64_t end,
+ok_error_t PhdrTableSections::padding_can_be_used(Segment& first_load,
+                                                  uint64_t end,
                                                   uint64_t used_padding) const {
   const std::vector<uint8_t>& content = elf_.datahandler_->content();
 
@@ -477,6 +520,10 @@ ok_error_t PhdrTableSections::padding_can_be_used(uint64_t end,
   }
 
   if (elf_.contains_sections(end, end + used_padding)) {
+    return make_error_code(lief_errors::not_supported);
+  }
+
+  if (!can_shift_segments(first_load, used_padding)) {
     return make_error_code(lief_errors::not_supported);
   }
 

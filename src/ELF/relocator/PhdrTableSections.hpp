@@ -33,6 +33,7 @@ class PhdrTableSections {
 
   Segment* first_load(uint64_t* alignment);
   Segment* second_load(Segment& first);
+  bool can_shift_segments(const Segment& first, uint64_t used_padding) const;
 
   uint64_t phdr_offset() const {
     return phdr_offset_;
@@ -58,7 +59,8 @@ class PhdrTableSections {
     return true;
   }
 
-  ok_error_t padding_can_be_used(uint64_t end, uint64_t used_padding) const;
+  ok_error_t padding_can_be_used(Segment& first_load, uint64_t end,
+                                 uint64_t used_padding) const;
 
   // check if the section associated with the first LOAD segment has a correct
   // layout for this relocation

@@ -1288,6 +1288,26 @@ def test_sections_shift_incomplete_sections(section_name: str):
     assert bytes(first.content) == original
 
 
+@pytest.mark.parametrize("overlap", ["file_source", "file_destination", "virtual"])
+def test_sections_shift_overlapping_load(overlap: str):
+    elf = parse_elf("ELF/main.relr.elf")
+    first, _, alias, _ = [
+        s for s in elf.segments if s.type == lief.ELF.Segment.TYPE.LOAD
+    ]
+
+    match overlap:
+        case "virtual":
+            alias.virtual_address = first.virtual_address
+        case "file_source":
+            alias.file_offset = first.physical_size - 8
+        case "file_destination":
+            alias.file_offset = first.physical_size + 8
+
+    original = bytes(first.content)
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+    assert bytes(first.content) == original
+
+
 @pytest.mark.parametrize("occupant", ["section", "section_headers"])
 def test_sections_shift_used_gap(tmp_path: Path, occupant: str):
     elf = parse_elf("ELF/main.relr.elf")

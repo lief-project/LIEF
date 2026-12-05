@@ -3417,6 +3417,9 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
   uint64_t sections_alignment = 1;
 
   Segment* first_load = relocator.first_load(&alignment);
+  if (!first_load->has(Segment::FLAGS::R)) {
+    return 0;
+  }
 
   if (first_load == nullptr || first_load->file_offset() != 0 ||
       first_load->virtual_address() != 0)
@@ -3425,8 +3428,15 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
     return 0;
   }
 
-  if (relocator.phdr_end() > first_load->physical_size() ||
-      first_load->physical_size() != first_load->virtual_size() ||
+  if (relocator.phdr_offset() < header_.header_size() ||
+      relocator.phdr_size() != header_.program_header_size() ||
+      relocator.phdr_end() < relocator.phdr_offset() ||
+      relocator.phdr_end() > first_load->physical_size())
+  {
+    return 0;
+  }
+
+  if (first_load->physical_size() != first_load->virtual_size() ||
       sections_.empty())
   {
     // Not supported
@@ -3503,7 +3513,7 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
 
   const uint64_t used_padding = delta > insert_size ? delta - insert_size : 0;
 
-  if (!relocator.padding_can_be_used(end, used_padding)) {
+  if (!relocator.padding_can_be_used(*first_load, end, used_padding)) {
     return 0;
   }
 
