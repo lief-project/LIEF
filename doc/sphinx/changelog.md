@@ -186,6 +186,8 @@
 
 :Rust:
 
+  * Fix a use-after-free in the |lief-pe-resource-manager| returned by
+    ``resources_manager()``
   * Fix the quadratic complexity of the iterators that own their container
     (e.g. ``exported_symbols()``). This results in performance improvement.
 ```

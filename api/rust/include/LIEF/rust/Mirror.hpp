@@ -95,7 +95,7 @@ inline std::unique_ptr<T> try_unique(std::optional<V> value) {
 }
 
 template<class T, class V>
-inline std::unique_ptr<T> from_result(const LIEF::result<V> value) {
+inline std::unique_ptr<T> from_result(LIEF::result<V> value) {
   return value ? std::make_unique<T>(std::move(*value)) : nullptr;
 }
 

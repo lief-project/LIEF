@@ -285,7 +285,9 @@ fn explore_pe(bin_name: &str, pe: &lief::pe::Binary) {
         }
     }
 
-    let _ = pe.resources_manager();
+    if let Some(manager) = pe.resources_manager() {
+        format!("{:?}\n{}", manager.types(), manager.print_tree());
+    }
 
     for imp in pe.imports() {
         format!("{imp:?}");
@@ -517,4 +519,22 @@ fn test_offset_to_va() {
     let expected_va_slide = slide + section_text.virtual_address() + 0x100;
 
     assert_eq!(va_slide, expected_va_slide);
+}
+
+#[test]
+fn test_resources_manager() {
+    let path = utils::get_pe_sample("PE64_x86-64_binary_mfc-application.exe").unwrap();
+    let pe = lief::pe::Binary::parse(path).expect("Can't parse the PE binary");
+    let manager = pe.resources_manager().expect("Missing resources");
+
+    assert!(
+        manager
+            .types()
+            .contains(&lief::pe::resources::Types::ACCELERATOR)
+    );
+    assert!(manager.manifest().contains("requestedExecutionLevel"));
+    assert_eq!(manager.icons().len(), 34);
+    assert_eq!(manager.accelerator().len(), 14);
+    assert_eq!(manager.version().len(), 1);
+    assert_eq!(manager.string_table().len(), 82);
 }
