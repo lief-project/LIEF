@@ -43,3 +43,14 @@ def test_section_without_raw_data():
     data.sizeof_raw_data = 0
     ok, err = lief.PE.check_layout(pe)
     assert ok, err
+
+
+def test_section_overflow():
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    data = pe.get_section(".data")
+    assert data is not None
+
+    data.pointerto_raw_data = 0xFFFFFE00
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Section overflow"

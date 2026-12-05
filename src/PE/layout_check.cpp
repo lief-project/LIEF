@@ -313,10 +313,6 @@ bool LayoutChecker::check_sections() {
   uint64_t next_va = 0;
 
   if (section_alignment >= DEFAULT_PAGE_SIZE) {
-    if ((sizeof_headers + (section_alignment - 1)) < sizeof_headers) {
-      return error("Size of header is wrong");
-    }
-
     if (nb_sec_pages > nb_pages) {
       return error("Invalid number of pages");
     }
@@ -333,11 +329,10 @@ bool LayoutChecker::check_sections() {
 
     uint32_t offset =
         section.sizeof_raw_data() != 0 ? section.pointerto_raw_data() : 0;
-    [[maybe_unused]] uint32_t end_offset = offset + section.sizeof_raw_data();
     uint32_t vsize = section.virtual_size() != 0 ? section.virtual_size() :
                                                    section.sizeof_raw_data();
 
-    if (offset + section.size() < offset) {
+    if (offset + section.sizeof_raw_data() < offset) {
       return error("Section overflow");
     }
 
@@ -356,7 +351,7 @@ bool LayoutChecker::check_sections() {
         return error("Invalid section vsize");
       }
 
-      if ((vsize + (DEFAULT_PAGE_SIZE - 1)) <= vsize) {
+      if ((vsize + (section_alignment - 1)) <= vsize) {
         return error("Invalid section vsize");
       }
 
