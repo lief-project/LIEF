@@ -368,7 +368,7 @@ bool LayoutChecker::check_sections() {
       nb_pages -= nb_sec_pages;
 
       if (((offset + section.sizeof_raw_data() + file_alignment_mask) &
-           ~file_alignment_mask) < section.pointerto_raw_data())
+           ~file_alignment_mask) < offset)
       {
         return error("Invalid section raw size");
       }

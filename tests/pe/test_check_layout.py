@@ -32,3 +32,14 @@ def test_stripped_relocations():
     ok, err = lief.PE.check_layout(arm64)
     assert not ok
     assert err == "Relocations can't be stripped for ARM64"
+
+
+def test_section_without_raw_data():
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    data = pe.get_section(".data")
+    assert data is not None
+    assert data.pointerto_raw_data > 0
+
+    data.sizeof_raw_data = 0
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
