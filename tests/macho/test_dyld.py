@@ -358,3 +358,24 @@ def test_shift_dyldinforeloc_taggedptr(tmp_path: pathlib.Path):
     assert macho is not None
     check_relocation_value(macho, 242, 0x8000000000305D78 + shift_value)
     check_relocation_value(macho, 4619, 0x800000000030D7F9 + shift_value)
+
+
+def test_dyld_parser_config():
+    def counts(config: lief.MachO.ParserConfig) -> tuple[int, int, int]:
+        binary = parse_macho("MachO/MachO64_x86-64_binary_id.bin", config).at(0)
+        assert binary is not None
+        info = binary.dyld_info
+        assert info is not None
+        return len(info.exports), len(info.bindings), len(binary.relocations)
+
+    quick = lief.MachO.ParserConfig.quick
+    deep = lief.MachO.ParserConfig.deep
+    assert counts(quick) == (0, 0, 0)
+    assert counts(deep) == (1, 29, 26)
+
+    quick.full_dyldinfo(True)
+    deep.full_dyldinfo(False)
+    assert counts(quick) == (1, 29, 26)
+    assert counts(deep) == (0, 0, 0)
+    assert not quick.fix_from_memory
+    assert deep.fix_from_memory
