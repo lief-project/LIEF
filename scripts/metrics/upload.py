@@ -1,30 +1,29 @@
 #!python
 import sys
 import os
+import json
+import time
 import argparse
+import urllib.error
+import urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 
 from models import Metrics
-from models.python.unittest import Metrics as PythonUnittestMetrics
-from models.cpp.unittest import Metrics as CppUnittestMetrics
 from typing import Optional, Dict, Any, Tuple
-from functools import lru_cache
+from dataclasses import dataclass
 from pathlib import Path
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from influxdb_client.client.write_api import SYNCHRONOUS
-from influxdb_client import InfluxDBClient, Point
-
-class InfluxSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix='influx_')
+class VictoriaMetricsSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix='victoriametrics_')
     url: str
-    token: str
-    bucket: str = "LIEF"
-    org: str = "server"
+    db: str = "LIEF"
 
-class Config(BaseSettings):
-    influx: InfluxSettings = InfluxSettings()
+@dataclass
+class Sample:
+    labels: Dict[str, str]
+    value: float
 
 class Serialize:
     def __init__(self, metrics: Metrics,
@@ -39,78 +38,78 @@ class Serialize:
         self.machine = machine
         self.tags = tags
 
-    def _attach_tags(self, record: Point) -> 'Serialize':
-        record.tag("arch", self.arch)
-        record.tag("platform", self.platform)
+    def _labels(self) -> Dict[str, str]:
+        labels = {
+            "arch": self.arch,
+            "platform": self.platform,
+        }
         if self.machine is not None:
-            record.tag("machine", self.machine)
+            labels["machine"] = self.machine
 
-        for k, v in self.tags:
-            record.tag(k, v)
-        return self
+        labels.update(self.tags)
+        return labels
 
-    def _attach_generic_fields(self, record: Point) -> 'Serialize':
-        if self.commit is not None:
-            record.field("commit", self.commit)
-        return self
+    def _commit_info(self, name: str, labels: Dict[str, str]) -> list[Sample]:
+        if self.commit is None:
+            return []
+        commit_labels = {"__name__": f"{name}_commit_info", **labels, "commit": self.commit}
+        return [Sample(commit_labels, 1)]
 
-    def _serialize_metrics(self, name: str, metrics: BaseModel) -> Optional[Point]:
+    def _serialize_metrics(self, name: str, metrics: BaseModel) -> list[Sample]:
         fields: Dict[str, Any] = metrics.model_dump(
             exclude_none=True, exclude_unset=True
         )
 
         if len(fields) == 0:
-            return None
+            return []
 
-        record = Point.measurement(name)
-        self._attach_tags(record) \
-            ._attach_generic_fields(record)
+        labels = self._labels()
+        samples = [
+            Sample({"__name__": f"{name}_{field}", **labels}, value)
+            for field, value in fields.items()
+        ]
+        return samples + self._commit_info(name, labels)
 
-        for k, v in fields.items():
-            record.field(k, v)
-        return record
-
-    def serialize(self) -> list[Point]:
-        points: list[Point] = []
+    def serialize(self) -> list[Sample]:
+        samples: list[Sample] = []
         if python := self.metrics.python:
             if unittest := python.unittest:
-                if rec := self._serialize_metrics("python_unittest", unittest):
-                    points.append(rec)
+                samples += self._serialize_metrics("python_unittest", unittest)
             if native_library_info := python.native_library:
-                if rec := self._serialize_metrics("python_native_library", native_library_info):
-                    points.append(rec)
+                samples += self._serialize_metrics("python_native_library", native_library_info)
 
         if cpp := self.metrics.cpp:
             if unittest := cpp.unittest:
-                if rec := self._serialize_metrics("cpp_unittest", unittest):
-                    points.append(rec)
+                samples += self._serialize_metrics("cpp_unittest", unittest)
 
             if memory := cpp.memory:
-                if rec := self._serialize_metrics("memory_consumption", memory):
-                    points.append(rec)
-        return points
+                samples += self._serialize_metrics("memory_consumption", memory)
+        return samples
 
-@lru_cache(maxsize=1)
-def config() -> Config:
-    return Config()
+def to_jsonl(samples: list[Sample], db: str, timestamp_ms: int) -> bytes:
+    lines = [
+        json.dumps({
+            "metric": {**sample.labels, "db": db},
+            "values": [sample.value],
+            "timestamps": [timestamp_ms],
+        })
+        for sample in samples
+    ]
+    return "\n".join(lines).encode()
 
-@lru_cache()
-def client() -> InfluxDBClient:
-    conf = config()
-    return InfluxDBClient(url=conf.influx.url, token=conf.influx.token, org=conf.influx.org)
-
-def push_metrics(metrics: Metrics, platform: str, arch: str,
-                 commit: Optional[str] = None, machine: Optional[str] = None,
-                 tags: list[Tuple[str, str]] = [],
-                 ) -> int:
-    conf = config()
-    api = client().write_api(write_options=SYNCHRONOUS)
-    serializer = Serialize(metrics, platform, arch, commit, machine, tags)
-    count = 0
-    for record in serializer.serialize():
-        count += 1
-        api.write(bucket=conf.influx.bucket, record=record)
-    return count
+def push_samples(settings: VictoriaMetricsSettings, samples: list[Sample]) -> None:
+    timestamp_ms = time.time_ns() // 1_000_000
+    request = urllib.request.Request(
+        url=f"{settings.url.rstrip('/')}/api/v1/import",
+        data=to_jsonl(samples, settings.db, timestamp_ms),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(request, timeout=60).close()
+    except urllib.error.HTTPError as error:
+        reason = error.read().decode(errors="replace").strip()
+        raise RuntimeError(f"{request.full_url}: HTTP {error.code}: {reason}") from error
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -179,13 +178,17 @@ def main() -> int:
         k, v = tag.split('=')
         tags.append((k, v))
 
-    count = 0
+    settings = VictoriaMetricsSettings()
+    samples: list[Sample] = []
     for file in files:
         metrics = Metrics.model_validate_json(file.read_bytes())
-        count += push_metrics(metrics, platform, arch, commit, machine, tags)
+        samples += Serialize(metrics, platform, arch, commit, machine, tags).serialize()
+
+    if len(samples) > 0:
+        push_samples(settings, samples)
 
     files_str = ", ".join([f.as_posix() for f in files])
-    print(f"#{count} metrics pushed for {platform}-{arch} from {files_str} ({commit})")
+    print(f"#{len(samples)} samples pushed for {platform}-{arch} from {files_str} ({commit})")
     return 0
 
 if __name__ == "__main__":
