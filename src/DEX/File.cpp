@@ -47,10 +47,7 @@ dex_version_t File::version() const {
 
 std::string File::save(const std::string& path, bool deoptimize) const {
   if (path.empty()) {
-    if (!name().empty()) {
-      return save(std::string(name()));
-    }
-    return save("classes.dex");
+    return save(name().empty() ? "classes.dex" : std::string(name()), deoptimize);
   }
 
   if (std::ofstream ifs{path, std::ios::binary | std::ios::trunc}) {

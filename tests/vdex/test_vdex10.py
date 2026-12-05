@@ -2,8 +2,9 @@ import json
 from pathlib import Path
 
 import lief
+import pytest
 
-from utils import get_sample
+from utils import get_path_sample, get_sample
 
 CWD = Path(__file__).parent
 
@@ -40,13 +41,25 @@ def test_header():
     assert header.verifier_deps_size == 18988
 
 
-def test_dex_files():
-    telecom = lief.VDEX.parse(get_sample("VDEX/VDEX_10_AArch64_Telecom.vdex"))
+@pytest.mark.thread_unsafe(
+    reason="the default DEX output is relative to the working directory"
+)
+def test_extract_dex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    vdex_path = get_path_sample("VDEX/VDEX_10_AArch64_Telecom.vdex")
+    apk_dex = get_path_sample(
+        "VDEX/VDEX_10_AArch64_Telecom.apk_classes.dex"
+    ).read_bytes()
+    telecom = lief.VDEX.parse(vdex_path)
     assert telecom is not None
-    _h = hash(telecom.dex_files[0])
-    _h_file = lief.hash(telecom.dex_files[0].raw(False))
-    _h_file_dopt = lief.hash(telecom.dex_files[0].raw(True))
+    dex = telecom.dex_files[0]
 
-    # assert h == 4434625889427456908
-    # assert h_file == 18446744071715884987
-    # assert h_file_dopt == 18446744072171126186
+    # VDEX 010 stores its DEX files after a 24-byte header and one checksum per DEX.
+    start = 24 + 4 * telecom.header.nb_dex_files
+    embedded_dex = vdex_path.read_bytes()[start : start + len(apk_dex)]
+    assert embedded_dex != apk_dex
+
+    monkeypatch.chdir(tmp_path)
+    assert dex.save("restored.dex") == "restored.dex"
+    assert (tmp_path / "restored.dex").read_bytes() == apk_dex
+    assert dex.save(deoptimize=False) == "classes.dex"
+    assert (tmp_path / "classes.dex").read_bytes() == embedded_dex
