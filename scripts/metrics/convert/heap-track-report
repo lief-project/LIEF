@@ -8,10 +8,12 @@ from models import Metrics
 from models.cpp import Metrics as CppMetrics
 from models.cpp.memory import Metrics as MemoryMetrics
 
+ALLOCATIONS_RE = re.compile(r"calls to allocation functions:\s*(\d+)(?:\s|$)")
+TEMPORARY_ALLOCATIONS_RE = re.compile(r"temporary memory allocations:\s*(\d+)(?:\s|$)")
 PEAK_MEM_RE = re.compile(r"peak heap memory consumption:\s*(.*)")
 PEAK_RSS_RE = re.compile(r"peak RSS.*:\s*(.*)")
 LEAK_MEM_RE = re.compile(r"total memory leaked:\s*(.*)")
-MIN_HEAP_LINES = 10
+SUMMARY_LINES = 10
 
 def convert_str_bytes(size: str) -> int:
     unit = size[-1]
@@ -31,17 +33,18 @@ def convert_str_bytes(size: str) -> int:
 
 
 def convert(content: str) -> str:
-    lines = content.splitlines()
     memory_metrics = MemoryMetrics()
-    if len(lines) >= MIN_HEAP_LINES:
-        result_lines = lines[-MIN_HEAP_LINES:]
-        for line in result_lines:
-            if match := re.match(PEAK_MEM_RE, line):
-                memory_metrics.peak_heap = convert_str_bytes(match.group(1))
-            if match := re.match(PEAK_RSS_RE, line):
-                memory_metrics.peak_rss = convert_str_bytes(match.group(1))
-            if match := re.match(LEAK_MEM_RE, line):
-                memory_metrics.leak = convert_str_bytes(match.group(1))
+    for line in content.splitlines()[-SUMMARY_LINES:]:
+        if match := ALLOCATIONS_RE.match(line):
+            memory_metrics.allocations = int(match.group(1))
+        elif match := TEMPORARY_ALLOCATIONS_RE.match(line):
+            memory_metrics.temporary_allocations = int(match.group(1))
+        elif match := PEAK_MEM_RE.match(line):
+            memory_metrics.peak_heap = convert_str_bytes(match.group(1))
+        elif match := PEAK_RSS_RE.match(line):
+            memory_metrics.peak_rss = convert_str_bytes(match.group(1))
+        elif match := LEAK_MEM_RE.match(line):
+            memory_metrics.leak = convert_str_bytes(match.group(1))
     print(memory_metrics.model_dump())
     metrics = Metrics(
         cpp=CppMetrics(
