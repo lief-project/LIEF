@@ -47,6 +47,29 @@ def quick_hash(content: memoryview) -> str:
     return md5(content).hexdigest()
 
 
+def test_export_icon(tmp_path: Path):
+    pe = parse_pe("PE/PE64_x86-64_binary_cmd.exe")
+
+    manager = pe.resources_manager
+    assert isinstance(manager, lief.PE.ResourcesManager)
+
+    icon = next(i for i in manager.icons if i.width == 16 and i.bit_count == 4)
+
+    output = tmp_path / "cmd.ico"
+    icon.save(str(output))
+
+    data = output.read_bytes()
+
+    # Read the standalone ICO directory and use its entry to locate the image.
+    assert struct.unpack_from("<HHH", data) == (0, 1, 1)
+    width, height, colors, reserved, planes, bpp, size, offset = struct.unpack_from(
+        "<BBBBHHII", data, 6
+    )
+    assert (width, height, colors, reserved, planes, bpp) == (16, 16, 16, 0, 1, 4)
+    assert size == len(icon.pixels)
+    assert data[offset : offset + size] == icon.pixels
+
+
 def test_change_icons():
     mfc_path = Path(get_sample("PE/PE64_x86-64_binary_mfc-application.exe"))
     mfc = lief.PE.parse(mfc_path)
