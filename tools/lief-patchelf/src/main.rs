@@ -10,7 +10,7 @@ use lief::{
 };
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -36,6 +36,7 @@ struct PatchContext {
     pub elf: lief::elf::Binary,
     pub options: ArgMatches,
     pub modified: bool,
+    pub input: PathBuf,
     pub output: PathBuf,
 }
 
@@ -55,6 +56,7 @@ impl PatchContext {
             elf,
             options: options.clone(),
             modified: false,
+            input: input.to_path_buf(),
             output: output.to_path_buf(),
         })
     }
@@ -80,14 +82,15 @@ impl PatchContext {
         self.update_defaultlibs()?;
 
         if self.modified {
-            let exist = self.output.exists();
-            self.elf.write(&self.output);
-
-            #[cfg(unix)]
-            if !exist {
-                use std::os::unix::fs::PermissionsExt;
-                fs::set_permissions(&self.output, fs::Permissions::from_mode(0o755))?;
+            let content = self.elf.write_to_bytes();
+            if content.is_empty() {
+                return Err(PatchElfError::Other(format!(
+                    "can't rebuild {:?} (see the LIEF errors above)",
+                    self.input
+                ))
+                .into());
             }
+            write_file(&self.output, &content)?;
         }
         Ok(())
     }
@@ -630,6 +633,23 @@ impl PatchContext {
         }
         Ok(())
     }
+}
+
+/// Follow the patchelf behavior: an existing file is truncated while a new one is created with `0o777`
+fn write_file(path: &Path, content: &[u8]) -> Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o777);
+    }
+    let mut file = options
+        .open(path)
+        .with_context(|| format!("can't open {path:?} for writing"))?;
+    file.write_all(content)
+        .with_context(|| format!("can't write {path:?}"))?;
+    Ok(())
 }
 
 fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
