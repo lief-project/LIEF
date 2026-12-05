@@ -91,6 +91,10 @@ impl PatchContext {
                 .into());
             }
             write_file(&self.output, &content)?;
+        } else if self.options.contains_id("output") {
+            let content =
+                fs::read(&self.input).with_context(|| format!("can't read {:?}", self.input))?;
+            write_file(&self.output, &content)?;
         }
         Ok(())
     }
