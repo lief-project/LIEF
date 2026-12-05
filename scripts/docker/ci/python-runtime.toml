@@ -1,0 +1,23 @@
+[lief.build]
+type          = "Release"
+ninja         = true
+stable-abi    = true
+free-threaded = false
+extra-cmake-opt = [
+  "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON",
+  "-DCMAKE_MODULE_PATH=/cmake/{runtime_platform}",
+  "-DCMAKE_SYSTEM_PROCESSOR={architecture}",
+  "-DPython_VERSION={python_version}",
+]
+
+[lief.features]
+runtime = "{runtime}"
+
+[lief.runtime]
+platform     = "{runtime_platform}"
+architecture = "{architecture}"
+
+[lief.cross-compilation]
+platform  = "{wheel_platform}"
+pyversion = "cp{python_version_alt}"
+abi       = "abi3"

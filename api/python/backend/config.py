@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import tomli
-from pydantic import BaseModel, Field, GetCoreSchemaHandler, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    GetCoreSchemaHandler,
+    TypeAdapter,
+    ValidationError,
+)
 from pydantic_core import CoreSchema, ErrorDetails, core_schema
 from scikit_build_core._logging import rich_print
 
@@ -30,10 +37,12 @@ class EnvStringValidator:
             ),
             architecture=os.getenv("LIEF_TARGET_ARCHITECTURE", ""),
             winpy_architecture=winpy_architecture,
+            wheel_platform=os.getenv("LIEF_WHEEL_PLATFORM", ""),
             ci_project_dir=os.getenv("CI_PROJECT_DIR", ""),
             stable_abi=os.getenv("LIEF_STABLE_ABI", ""),
             free_threaded=os.getenv("LIEF_FREE_THREADED", ""),
             runtime=os.getenv("LIEF_RUNTIME", "false"),
+            runtime_platform=os.getenv("LIEF_RUNTIME_PLATFORM", ""),
         )
         return formatted
 
@@ -215,7 +224,13 @@ class Features(BaseModel):
 
 
 class Runtime(BaseModel):
-    platform: Literal["linux", "windows", "android", "osx", "ios"] | None = None
+    platform: (
+        Annotated[
+            Literal["linux", "windows", "android", "osx", "ios"],
+            BeforeValidator(TypeAdapter(EnvString).validate_python),
+        ]
+        | None
+    ) = None
     architecture: EnvString | Literal["arm64", "x86_64"] | None = None
 
     def cmake_dump(self) -> list[str]:
