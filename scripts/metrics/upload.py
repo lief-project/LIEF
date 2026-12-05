@@ -55,7 +55,7 @@ class Serialize:
         commit_labels = {"__name__": f"{name}_commit_info", **labels, "commit": self.commit}
         return [Sample(commit_labels, 1)]
 
-    def _serialize_metrics(self, name: str, metrics: BaseModel) -> list[Sample]:
+    def _serialize_metrics(self, name: str, metrics: BaseModel, **extra_labels: str) -> list[Sample]:
         fields: Dict[str, Any] = metrics.model_dump(
             exclude_none=True, exclude_unset=True
         )
@@ -63,7 +63,7 @@ class Serialize:
         if len(fields) == 0:
             return []
 
-        labels = self._labels()
+        labels = {**self._labels(), **extra_labels}
         samples = [
             Sample({"__name__": f"{name}_{field}", **labels}, value)
             for field, value in fields.items()
@@ -84,6 +84,9 @@ class Serialize:
 
             if memory := cpp.memory:
                 samples += self._serialize_metrics("memory_consumption", memory)
+
+            for component, counts in cpp.coverage.items():
+                samples += self._serialize_metrics("native_coverage", counts, component=component)
         return samples
 
 def to_jsonl(samples: list[Sample], db: str, timestamp_ms: int) -> bytes:
