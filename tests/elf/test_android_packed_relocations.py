@@ -234,3 +234,32 @@ def test_large_packed_relocations():
     parsed = parse_elf(sample)
     packed = [r for r in parsed.dynamic_relocations if r.is_android_packed]
     assert len(packed) == 0
+
+
+def test_packed_relative64(tmp_path: Path):
+    elf = parse_elf("ELF/main.relr.elf")
+
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_RELA, 0))
+    elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.ANDROID_RELASZ, 0))
+
+    data = elf.get_section(".data")
+    assert data is not None
+
+    reloc = lief.ELF.Relocation(
+        data.virtual_address,
+        lief.ELF.Relocation.TYPE.X86_64_RELATIVE64,
+        lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+    )
+    reloc.addend = 0x1234
+    elf.add_dynamic_relocation(reloc)
+
+    output = tmp_path / "main.relr.elf"
+    elf.write(output)
+
+    new = lief.ELF.parse(output)
+    assert new is not None
+
+    packed = [
+        (r.type, r.addend) for r in new.dynamic_relocations if r.is_android_packed
+    ]
+    assert packed == [(lief.ELF.Relocation.TYPE.X86_64_RELATIVE64, 0x1234)]

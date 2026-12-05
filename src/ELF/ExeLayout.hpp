@@ -529,8 +529,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
         continue;
       }
       android_relocs.push_back(&R);
-      R.is_relative() ? relative_rels.push_back(&R) :
-                        non_relative_rels.push_back(&R);
+      R.type() == relative_reloc ? relative_rels.push_back(&R) :
+                                   non_relative_rels.push_back(&R);
     }
 
     std::sort(relative_rels.begin(), relative_rels.end(),
