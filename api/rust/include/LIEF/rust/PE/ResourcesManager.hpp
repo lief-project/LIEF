@@ -44,19 +44,24 @@ class PE_ResourcesManager : private Mirror<LIEF::PE::ResourcesManager> {
   using lief_t = LIEF::PE::ResourcesManager;
   using Mirror::Mirror;
 
-  class it_icons : public Iterator<PE_ResourceIcon,
-                                   LIEF::PE::ResourcesManager::it_const_icons> {
+  class it_icons : public ContainerIterator<PE_ResourceIcon,
+                                            LIEF::PE::ResourcesManager::icons_t> {
     public:
     it_icons(const PE_ResourcesManager::lief_t& src) :
-      Iterator(src.icons()) {}
+      it_icons(src.icons()) {}
 
     auto next() {
-      return Iterator::next();
+      return ContainerIterator::next();
     }
 
     auto size() const {
-      return Iterator::size();
+      return ContainerIterator::size();
     }
+
+    private:
+    it_icons(const LIEF::PE::ResourcesManager::it_const_icons& icons) :
+      ContainerIterator(LIEF::PE::ResourcesManager::icons_t(icons.begin(),
+                                                            icons.end())) {}
   };
 
   class it_version
@@ -76,19 +81,27 @@ class PE_ResourcesManager : private Mirror<LIEF::PE::ResourcesManager> {
   };
 
   class it_accelerator
-    : public Iterator<PE_ResourceAccelerator,
-                      LIEF::PE::ResourcesManager::it_const_accelerators> {
+    : public ContainerIterator<PE_ResourceAccelerator,
+                               LIEF::PE::ResourcesManager::accelerators_t> {
     public:
     it_accelerator(const PE_ResourcesManager::lief_t& src) :
-      Iterator(src.accelerator()) {}
+      it_accelerator(src.accelerator()) {}
 
     auto next() {
-      return Iterator::next();
+      return ContainerIterator::next();
     }
 
     auto size() const {
-      return Iterator::size();
+      return ContainerIterator::size();
     }
+
+    private:
+    it_accelerator(
+        const LIEF::PE::ResourcesManager::it_const_accelerators& accelerators
+    ) :
+      ContainerIterator(LIEF::PE::ResourcesManager::accelerators_t(
+          accelerators.begin(), accelerators.end()
+      )) {}
   };
 
   class it_string_table_entry

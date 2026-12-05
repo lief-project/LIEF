@@ -287,6 +287,12 @@ fn explore_pe(bin_name: &str, pe: &lief::pe::Binary) {
 
     if let Some(manager) = pe.resources_manager() {
         format!("{:?}\n{}", manager.types(), manager.print_tree());
+        for icon in manager.icons() {
+            format!("{icon:?}");
+        }
+        for accelerator in manager.accelerator() {
+            format!("{accelerator:?}");
+        }
     }
 
     for imp in pe.imports() {
@@ -537,4 +543,32 @@ fn test_resources_manager() {
     assert_eq!(manager.accelerator().len(), 14);
     assert_eq!(manager.version().len(), 1);
     assert_eq!(manager.string_table().len(), 82);
+}
+
+#[test]
+fn test_resources_manager_collected_items() {
+    let path = utils::get_pe_sample("PE64_x86-64_binary_mfc-application.exe").unwrap();
+    let pe = lief::pe::Binary::parse(path).expect("Can't parse the PE binary");
+    let manager = pe.resources_manager().expect("Missing resources");
+
+    let accelerators: Vec<_> = manager.accelerator().collect();
+    assert_eq!(accelerators.len(), 14);
+    assert_eq!(
+        (
+            accelerators[0].id(),
+            accelerators[0].flags(),
+            accelerators[0].ansi()
+        ),
+        (57600, 9, 78)
+    );
+    assert_eq!(accelerators[13].id(), 57681);
+
+    let icons: Vec<_> = manager.icons().collect();
+    assert_eq!(icons.len(), 34);
+    assert_eq!(
+        (icons[0].id(), icons[0].width(), icons[0].height()),
+        (1, 48, 48)
+    );
+    assert_eq!(icons[0].pixels().len(), 1640);
+    assert!(icons[0].pixels().starts_with(&[40, 0, 0, 0]));
 }
