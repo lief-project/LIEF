@@ -23,19 +23,28 @@
 #include "logging.hpp"
 
 namespace LIEF::ELF::details {
-inline uint64_t get_relative_target(const Binary& bin, const Relocation& R) {
-  if (!R.is_rel() && !R.is_relatively_encoded()) {
+inline std::optional<uint64_t> get_relative_target(const Binary& bin,
+                                                   const Relocation& R) {
+  const bool use_addend =
+      R.is_rela() ||
+      (R.is_android_packed() && bin.has(DynamicEntry::TAG::ANDROID_RELA));
+  if (use_addend) {
     return R.addend();
   }
 
-  const bool is64 = bin.type() == Header::CLASS::ELF64;
-  SpanStream stream =
-      bin.get_content_from_virtual_address(R.address(), is64 ? sizeof(uint64_t) :
-                                                               sizeof(uint32_t));
+  const bool is64 = bin.type() == Header::CLASS::ELF64 ||
+                    R.type() == Relocation::TYPE::X86_64_RELATIVE64 ||
+                    R.type() == Relocation::TYPE::SH_RELATIVE64;
+
+  const size_t size = is64 ? sizeof(uint64_t) : sizeof(uint32_t);
+  SpanStream stream = bin.get_content_from_virtual_address(R.address(), size);
+
+  if (stream.size() != size) {
+    return std::nullopt;
+  }
   stream.set_endian_swap(bin.should_swap());
 
-  return is64 ? stream.read<uint64_t>().value_or(0) :
-                stream.read<uint32_t>().value_or(0);
+  return is64 ? *stream.read<uint64_t>() : *stream.read<uint32_t>();
 }
 
 Segment* PhdrTableSections::first_load(uint64_t* alignment) {
@@ -202,13 +211,18 @@ bool PhdrTableSections::check_relocation(const Relocation& R, uint64_t va_start,
   }
 
   if (!R.is_relative() && !R.is_relatively_encoded()) {
-    return true;
+    return R.type() != Relocation::TYPE::UNKNOWN &&
+           elf_.header().machine_type() != ARCH::MIPS;
   }
 
-  const uint64_t target = get_relative_target(elf_, R);
-  if (va_start <= target && target < va_end) {
+  const std::optional<uint64_t> target = get_relative_target(elf_, R);
+  if (!target) {
+    return false;
+  }
+
+  if (va_start <= *target && *target < va_end) {
     LIEF_DEBUG("Relocation at {:#x} references a movable section ({:#x})", address,
-               target);
+               *target);
     return false;
   }
 

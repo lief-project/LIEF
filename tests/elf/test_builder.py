@@ -1336,6 +1336,43 @@ def test_sections_shift_relocation(reference: str):
 
 
 @pytest.mark.parametrize(
+    "arch,kind",
+    [
+        (lief.ELF.ARCH.RISCV, lief.ELF.Relocation.TYPE.RISCV_RELATIVE),
+        (lief.ELF.ARCH.S390, lief.ELF.Relocation.TYPE.SYSZ_RELATIVE),
+        (lief.ELF.ARCH.SH, lief.ELF.Relocation.TYPE.SH_RELATIVE),
+        (lief.ELF.ARCH.SPARC, lief.ELF.Relocation.TYPE.SPARC_RELATIVE),
+        (lief.ELF.ARCH.LOONGARCH, lief.ELF.Relocation.TYPE.LARCH_RELATIVE),
+        (lief.ELF.ARCH.X86_64, lief.ELF.Relocation.TYPE.X86_64_RELATIVE64),
+        (lief.ELF.ARCH.SH, lief.ELF.Relocation.TYPE.SH_RELATIVE64),
+    ],
+)
+def test_sections_shift_relative_types(
+    arch: lief.ELF.ARCH, kind: lief.ELF.Relocation.TYPE
+):
+    elf = parse_elf("ELF/libm-ubuntu24.so")
+    elf.header.machine_type = arch
+
+    dynstr = elf.get_section(".dynstr")
+    assert dynstr is not None
+
+    data = elf.get_section(".data")
+    assert data is not None
+
+    rel = elf.add_dynamic_relocation(
+        lief.ELF.Relocation(
+            data.virtual_address, kind, lief.ELF.Relocation.ENCODING.RELA
+        )
+    )
+
+    rel.addend = dynstr.virtual_address
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+
+    rel.addend = data.virtual_address
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) > 0
+
+
+@pytest.mark.parametrize(
     "sample", ["ELF/ld-linux-x86-64.so.2", "ELF/ld-linux-x32.so.2"]
 )
 def test_sections_shift_dynamic_table(tmp_path: Path, sample: str):
