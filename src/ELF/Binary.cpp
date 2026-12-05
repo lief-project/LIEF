@@ -3417,14 +3417,15 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
   uint64_t sections_alignment = 1;
 
   Segment* first_load = relocator.first_load(&alignment);
-  if (!first_load->has(Segment::FLAGS::R)) {
-    return 0;
-  }
 
   if (first_load == nullptr || first_load->file_offset() != 0 ||
       first_load->virtual_address() != 0)
   {
     // Not supported
+    return 0;
+  }
+
+  if (!first_load->has(Segment::FLAGS::R)) {
     return 0;
   }
 
