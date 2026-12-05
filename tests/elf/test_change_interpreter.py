@@ -27,7 +27,7 @@ from utils import check_layout, needs_linux
 def test_change_interpreter(tmp_path: Path, target):
     target = Path(target)
     if not target.is_file():
-        return
+        pytest.skip(f"{target} is not installed")  # pragma: no cover
 
     name = target.name
     target = lief.ELF.parse(target)
