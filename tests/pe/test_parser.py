@@ -1264,4 +1264,4 @@ def test_import_name_locale():
             text=True,
             timeout=30.0,
         )
-        assert int(stdout) == 14, locale
+        assert int(stdout.splitlines()[-1]) == 14, locale
