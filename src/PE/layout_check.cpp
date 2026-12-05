@@ -225,23 +225,26 @@ bool LayoutChecker::check_header() {
 
 bool LayoutChecker::check_opt_header() {
   const OptionalHeader& opt_hdr = pe.optional_header();
+  const bool has_stripped_relocs =
+      pe.header().has_characteristic(Header::CHARACTERISTICS::RELOCS_STRIPPED);
+
   if (is_legacy_arch()) {
-    if (!pe.header().has_characteristic(Header::CHARACTERISTICS::RELOCS_STRIPPED))
+    if (has_stripped_relocs &&
+        opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER))
     {
-      if (opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER)) {
-        return error("AppContainer with stripped relocations");
-      }
+      return error("AppContainer with stripped relocations");
     }
   } else {
-    if (!pe.header().has_characteristic(Header::CHARACTERISTICS::RELOCS_STRIPPED))
-    {
-      if (!opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::DYNAMIC_BASE)) {
-        return error("Missing DYNAMIC_BASE characteristic");
-      }
+    if (has_stripped_relocs) {
+      return error("Relocations can't be stripped for {}", to_string(arch));
+    }
 
-      if (!opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::NX_COMPAT)) {
-        return error("Missing NX_COMPAT characteristic");
-      }
+    if (!opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::DYNAMIC_BASE)) {
+      return error("Missing DYNAMIC_BASE characteristic");
+    }
+
+    if (!opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::NX_COMPAT)) {
+      return error("Missing NX_COMPAT characteristic");
     }
   }
 
