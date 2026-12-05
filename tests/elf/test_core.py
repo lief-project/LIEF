@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import cast
 
 import lief
+import pytest
 
 from utils import get_sample, parse_elf
 
@@ -354,3 +355,48 @@ def test_core_write(tmp_path: Path):
     assert len(note.description) == orig_siginfo_len
 
     assert note.sigerrno == 0xCC
+
+
+@pytest.mark.parametrize(
+    ("sample", "register", "value"),
+    [
+        (
+            "ELF32_x86_core_hello.core",
+            lief.ELF.CorePrStatus.Registers.X86.EAX,
+            0x89ABCDEF,
+        ),
+        (
+            "ELF64_x86-64_core_hello.core",
+            lief.ELF.CorePrStatus.Registers.X86_64.RAX,
+            0x0123456789ABCDEF,
+        ),
+    ],
+)
+def test_core_rewrite_thread_status(
+    sample: str,
+    register: lief.ELF.CorePrStatus.Registers.X86
+    | lief.ELF.CorePrStatus.Registers.X86_64,
+    value: int,
+):
+    core = parse_elf(f"ELF/{sample}")
+
+    note = core[lief.ELF.Note.TYPE.CORE_PRSTATUS]
+    assert isinstance(note, lief.ELF.CorePrStatus)
+
+    expected_registers = note.register_values
+    expected_registers[register.value] = value
+
+    note[register] = value
+    status = note.status
+    status.pid = 42
+    note.status = status
+
+    rebuilt = lief.ELF.parse(core.write_to_bytes())
+    assert rebuilt is not None
+
+    thread = rebuilt[lief.ELF.Note.TYPE.CORE_PRSTATUS]
+    assert isinstance(thread, lief.ELF.CorePrStatus)
+
+    assert thread.status.pid == 42
+    assert thread.return_value == value
+    assert thread.register_values == expected_registers

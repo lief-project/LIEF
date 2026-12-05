@@ -208,6 +208,7 @@ inline ok_error_t set_reg_impl(REG_T reg, uint64_t value,
     offset += sizeof(details::ELF32::Elf_Prstatus) + pos * sizeof(uint32_t);
     os.seekp(offset);
     os.write<uint32_t>(value);
+    os.move(description);
     return ok();
   }
 
