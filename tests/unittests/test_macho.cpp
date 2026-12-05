@@ -41,10 +41,13 @@
 #include "LIEF/MachO/Relocation.hpp"
 #include "LIEF/MachO/RelocationFixup.hpp"
 #include "LIEF/MachO/Section.hpp"
+#include "LIEF/MachO/SegmentCommand.hpp"
 #include "LIEF/MachO/Symbol.hpp"
+#include "LIEF/MachO/utils.hpp"
 #include "LIEF/logging.hpp"
 
 #include "LIEF/Abstract/Parser.hpp"
+#include "LIEF/BinaryStream/FileStream.hpp"
 #include "LIEF/BinaryStream/SpanStream.hpp"
 
 #include "utils.hpp"
@@ -64,6 +67,41 @@ std::unique_ptr<MachO::Binary> reload(MachO::Binary& bin) {
 }
 
 TEST_CASE("lief.test.macho", "[lief][test][macho]") {
+  SECTION("raw segment iteration from file") {
+    const std::string path =
+        test::get_macho_sample("FAT_MachO_x86-x86-64-binary_fatall.bin");
+
+    const std::unique_ptr<LIEF::MachO::FatBinary> fat = MachO::Parser::parse(path);
+    REQUIRE(fat != nullptr);
+    REQUIRE(fat->size() == 2);
+
+    auto stream = FileStream::from_file(path);
+    REQUIRE(stream);
+
+    for (const MachO::Binary& slice : *fat) {
+      CAPTURE(slice.fat_offset());
+      stream->setpos(slice.fat_offset());
+
+      const auto segments = slice.segments();
+      REQUIRE(!segments.empty());
+
+      size_t index = 0;
+      MachO::foreach_segment(*stream, [&](const std::string& name, uint64_t offset,
+                                          uint64_t size, uint64_t addr,
+                                          uint64_t vsize) {
+        REQUIRE(index < segments.size());
+        const MachO::SegmentCommand& segment = segments[index++];
+        CHECK(segment.name() == name.c_str());
+        CHECK(segment.file_offset() == offset);
+        CHECK(segment.file_size() == size);
+        CHECK(segment.virtual_address() == addr);
+        CHECK(segment.virtual_size() == vsize);
+      });
+      CHECK(index == segments.size());
+      CHECK(stream->pos() == slice.fat_offset());
+    }
+  }
+
   SECTION("classof") {
     std::string path = test::get_macho_sample("alivcffmpeg_armv7.dylib");
     std::unique_ptr<LIEF::Binary> bin = LIEF::Parser::parse(path);
