@@ -1252,6 +1252,25 @@ def test_sections_shift_no_room():
     assert _sections_content(elf) == contents
 
 
+def test_sections_shift_unhandled_dynamic_tag():
+    elf = parse_elf("ELF/main.relr.elf")
+
+    interp = elf.get_section(".interp")
+    assert interp is not None
+
+    address = interp.virtual_address
+    entry = elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.UNKNOWN, address))
+
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) == 0
+    assert interp.virtual_address == address
+
+    elf.remove(entry)
+
+    count = elf.add(lief.ELF.DynamicEntry(lief.ELF.DynamicEntry.TAG.RELCOUNT, address))
+    assert elf.relocate_phdr_table(lief.ELF.Binary.PHDR_RELOC.SECTIONS_SHIFT) > 0
+    assert count.value == address
+
+
 @pytest.mark.parametrize("section_name", [".interp", ".dynsym", ".relr.dyn"])
 def test_sections_shift_incomplete_sections(section_name: str):
     elf = parse_elf("ELF/main.relr.elf")

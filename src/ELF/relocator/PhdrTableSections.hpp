@@ -66,7 +66,8 @@ class PhdrTableSections {
       sections_to_move(Segment& first_load, uint64_t va_start, uint64_t va_end,
                        uint64_t base, uint64_t end, uint64_t* alignment);
 
-  std::vector<DynamicEntry*> dt_entries(uint64_t va_start, uint64_t va_end);
+  std::optional<std::vector<DynamicEntry*>> dt_entries(uint64_t va_start,
+                                                       uint64_t va_end);
 
   bool can_move(const Section& S) const;
 

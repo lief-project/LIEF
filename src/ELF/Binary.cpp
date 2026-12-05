@@ -3449,7 +3449,10 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
     return 0;
   }
 
-  std::vector<DynamicEntry*> dyn_entries = relocator.dt_entries(va_start, va_end);
+  auto dyn_entries = relocator.dt_entries(va_start, va_end);
+  if (!dyn_entries) {
+    return 0;
+  }
 
   Segment* second_load = relocator.second_load(*first_load);
   if (second_load == nullptr) {
@@ -3508,7 +3511,8 @@ uint64_t Binary::relocate_phdr_table_sections(size_t required_segments) {
     return 0;
   }
 
-  if (!relocator.shift(delta, end, va_start, va_end, *moved_sections, dyn_entries))
+  if (!relocator.shift(delta, end, va_start, va_end, *moved_sections,
+                       *dyn_entries))
   {
     return 0;
   }

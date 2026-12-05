@@ -272,8 +272,8 @@ bool PhdrTableSections::can_move(const Section& S) const {
   }
 }
 
-std::vector<DynamicEntry*> PhdrTableSections::dt_entries(uint64_t va_start,
-                                                         uint64_t va_end) {
+std::optional<std::vector<DynamicEntry*>>
+    PhdrTableSections::dt_entries(uint64_t va_start, uint64_t va_end) {
 
   std::vector<DynamicEntry*> entries;
   for (DynamicEntry& dt : elf_.dynamic_entries()) {
@@ -299,8 +299,42 @@ std::vector<DynamicEntry*> PhdrTableSections::dt_entries(uint64_t va_start,
       case DynamicEntry::TAG::ANDROID_REL:
       case DynamicEntry::TAG::ANDROID_RELA:
       case DynamicEntry::TAG::ANDROID_RELR:
-      case DynamicEntry::TAG::MIPS_XHASH: entries.push_back(&dt); break;
-      default: break;
+      case DynamicEntry::TAG::MIPS_XHASH:
+        entries.push_back(&dt);
+        break;
+        // Known entries which don't hold addresses
+      case DynamicEntry::TAG::NEEDED:
+      case DynamicEntry::TAG::PLTRELSZ:
+      case DynamicEntry::TAG::RELASZ:
+      case DynamicEntry::TAG::RELAENT:
+      case DynamicEntry::TAG::STRSZ:
+      case DynamicEntry::TAG::SYMENT:
+      case DynamicEntry::TAG::SONAME:
+      case DynamicEntry::TAG::RPATH:
+      case DynamicEntry::TAG::RELSZ:
+      case DynamicEntry::TAG::RELENT:
+      case DynamicEntry::TAG::PLTREL:
+      case DynamicEntry::TAG::INIT_ARRAYSZ:
+      case DynamicEntry::TAG::FINI_ARRAYSZ:
+      case DynamicEntry::TAG::RUNPATH:
+      case DynamicEntry::TAG::FLAGS:
+      case DynamicEntry::TAG::PREINIT_ARRAYSZ:
+      case DynamicEntry::TAG::RELRSZ:
+      case DynamicEntry::TAG::RELRENT:
+      case DynamicEntry::TAG::RELACOUNT:
+      case DynamicEntry::TAG::RELCOUNT:
+      case DynamicEntry::TAG::FLAGS_1:
+      case DynamicEntry::TAG::VERDEFNUM:
+      case DynamicEntry::TAG::VERNEEDNUM:
+      case DynamicEntry::TAG::AUXILIARY:
+      case DynamicEntry::TAG::FILTER:
+      case DynamicEntry::TAG::ANDROID_RELSZ:
+      case DynamicEntry::TAG::ANDROID_RELASZ:
+      case DynamicEntry::TAG::ANDROID_RELRSZ:
+      case DynamicEntry::TAG::ANDROID_RELRENT:
+      case DynamicEntry::TAG::ANDROID_RELRCOUNT: break;
+
+      default: return std::nullopt;
     }
   }
   return entries;
