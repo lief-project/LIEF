@@ -1,0 +1,134 @@
+#!/python
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from textwrap import dedent
+
+import lief
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from models import Metrics
+from models.python import Metrics as PythonMetrics
+from models.python.import_cost import Metrics as ImportCostMetrics
+
+PYTHON = [sys.executable, "-I"]
+IMPORT_TIME = re.compile(r"^import time:\s*\d+\s*\|\s*(\d+)\s*\| lief$", re.MULTILINE)
+
+
+def run_python(*args: str) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run([*PYTHON, *args], capture_output=True, text=True)
+    if result.returncode:
+        sys.stderr.write(result.stderr)
+        result.check_returncode()
+    return result
+
+
+def import_time() -> float:
+    trace = run_python("-X", "importtime", "-c", "import lief").stderr
+    match = IMPORT_TIME.search(trace)
+    if match is None:
+        raise RuntimeError("Missing importtime entry for lief")
+    return int(match[1]) / 1_000_000
+
+
+def peak_rss(statement: str) -> int:
+    script = dedent(
+        """\
+        import os
+        import sys
+        {statement}
+        print(f"\\npid={{os.getpid()}}", flush=True)
+        sys.stdin.buffer.read(1)
+        """
+    ).format(statement=statement)
+
+    with subprocess.Popen(
+        [*PYTHON, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as child:
+        assert child.stdout is not None
+        for line in child.stdout:
+            if line.startswith("pid="):
+                pid = int(line.removeprefix("pid="))
+                break
+        else:
+            raise RuntimeError(
+                f"Interpreter exited before reporting its PID for {statement!r}"
+            )
+        peak = lief.runtime.Process.peak_rss(pid)
+
+    if child.returncode:
+        raise subprocess.CalledProcessError(child.returncode, child.args)
+
+    if isinstance(peak, lief.lief_errors):
+        raise RuntimeError(f"Could not read peak RSS for PID {pid}: {peak}")
+
+    return peak
+
+
+def import_instructions() -> int | None:
+    if sys.platform != "linux" or (perf := shutil.which("perf")) is None:
+        return None
+
+    result = subprocess.run(
+        [
+            perf, "stat", "--no-scale", "-x", ";", "-e",
+            "instructions:u", "--", *PYTHON, "-c", "import lief",
+        ],
+        capture_output=True,
+        text=True,
+    )  # fmt: off
+
+    count = 0
+    for line in result.stderr.splitlines():
+        fields = line.split(";")
+        if len(fields) < 3:
+            continue
+        value, _, event = fields[:3]
+        if "instructions" in event and value.isdecimal():
+            count += int(value)
+    if result.returncode or count == 0:
+        print(
+            f"Instruction counter unavailable: {result.stderr.strip()}", file=sys.stderr
+        )
+        return None
+    return count
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--runs", type=int, default=5)
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be positive")
+
+    if not lief.runtime.enabled:
+        parser.error(
+            "put a runtime-enabled LIEF build on PYTHONPATH to measure peak RSS"
+        )
+
+    elapsed = min(import_time() for _ in range(args.runs))
+    baseline = min(peak_rss("pass") for _ in range(args.runs))
+    imported = min(peak_rss("import lief") for _ in range(args.runs))
+    metrics = Metrics(
+        python=PythonMetrics(
+            import_cost=ImportCostMetrics(
+                time=elapsed,
+                rss=max(0, imported - baseline),
+                instructions=import_instructions(),
+            )
+        )
+    )
+    args.output.write_text(metrics.model_dump_json(exclude_none=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

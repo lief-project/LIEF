@@ -77,6 +77,8 @@ class Serialize:
                 samples += self._serialize_metrics("python_unittest", unittest)
             if native_library_info := python.native_library:
                 samples += self._serialize_metrics("python_native_library", native_library_info)
+            if import_cost := python.import_cost:
+                samples += self._serialize_metrics("python_import", import_cost)
 
         if cpp := self.metrics.cpp:
             if unittest := cpp.unittest:
@@ -167,7 +169,18 @@ def main() -> int:
         default=[]
     )
 
+    parser.add_argument(
+        "--only-on-branch",
+        nargs="+",
+        metavar="BRANCH",
+        help="Upload only when CI_COMMIT_BRANCH is one of these branches.",
+    )
+
     args = parser.parse_args()
+
+    if args.only_on_branch and os.getenv("CI_COMMIT_BRANCH") not in args.only_on_branch:
+        print("Skipping metrics upload outside the reference branches")
+        return 0
 
     files: list[Path] = args.metrics_file
     platform: str = args.metrics_platform
