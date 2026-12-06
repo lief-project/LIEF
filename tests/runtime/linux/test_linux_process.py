@@ -15,3 +15,9 @@ def test_process():
     cmdline = lief.runtime.linux.Process.cmdline
     assert isinstance(cmdline, str)
     assert cmdline != ""
+
+
+@pytest.mark.runtime
+def test_peak_rss():
+    peek = lief.runtime.Process.peak_rss()
+    assert isinstance(peek, int)

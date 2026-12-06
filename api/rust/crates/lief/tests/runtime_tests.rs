@@ -12,6 +12,9 @@ fn test_process() {
         Process::arch(),
         Process::platform()
     );
+
+    let peek = Process::peak_rss().expect("peak RSS of the current process");
+    assert!(peek >= Process::page_size() as u64);
 }
 
 fn test_modules() {

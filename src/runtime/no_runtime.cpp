@@ -81,6 +81,16 @@ Process::EnvVars Process::get_envs() {
   return {};
 }
 
+result<uint64_t> Process::peak_rss() {
+  LIEF_ERR(LIEF_NEEDS_RUNTIME_MSG);
+  return make_error_code(lief_errors::not_implemented);
+}
+
+result<uint64_t> Process::peak_rss(int32_t /*pid*/) {
+  LIEF_ERR(LIEF_NEEDS_RUNTIME_MSG);
+  return make_error_code(lief_errors::not_implemented);
+}
+
 // ----------------------------------------------------------------------------
 // Module
 // ----------------------------------------------------------------------------

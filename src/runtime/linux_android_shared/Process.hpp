@@ -13,9 +13,16 @@
  * limitations under the License.
  */
 #pragma once
+#include <cstdint>
 #include <optional>
 #include <string>
 
+#include "LIEF/errors.hpp"
+
 namespace LIEF::runtime::linux_android {
 std::optional<std::string> cmdline();
+
+result<uint64_t> peak_rss();
+
+result<uint64_t> peak_rss(int32_t pid);
 }

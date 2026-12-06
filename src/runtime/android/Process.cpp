@@ -64,6 +64,14 @@ Process::EnvVars Process::get_envs() {
   return out;
 }
 
+result<uint64_t> Process::peak_rss() {
+  return linux_android::peak_rss();
+}
+
+result<uint64_t> Process::peak_rss(int32_t pid) {
+  return linux_android::peak_rss(pid);
+}
+
 namespace android {
 std::optional<Property> Process::get_system_property(const std::string& name) {
   const prop_info* pi = __system_property_find(name.c_str());

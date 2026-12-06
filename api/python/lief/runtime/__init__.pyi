@@ -1,6 +1,6 @@
 from collections.abc import Iterator, Mapping
 import enum
-from typing import Any, Final, Optional, overload
+from typing import Any, Final, Optional, Union, overload
 
 import lief
 import lief.assembly
@@ -73,6 +73,14 @@ class Process:
     def get_env(key: str) -> str | None: ...
 
     envs: Final[Process.EnvVars] = ...
+
+    @overload
+    @staticmethod
+    def peak_rss() -> Union[int, lief.lief_errors]: ...
+
+    @overload
+    @staticmethod
+    def peak_rss(pid: int) -> Union[int, lief.lief_errors]: ...
 
 class Module:
     @property

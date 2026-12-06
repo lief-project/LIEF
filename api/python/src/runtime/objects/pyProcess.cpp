@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "LIEF/runtime/Process.hpp"
+#include "pyErr.hpp"
 #include "runtime/pyRuntime.hpp"
 
 #include "nanobind/stl/string.h"
@@ -73,6 +74,28 @@ void create<Process>(nb::module_& m) {
       .def_prop_ro_static(
           "envs", [](nb::handle) { return Process::get_envs(); },
           "Return the environment variables present in the current process"_doc
+      )
+
+      .def_static(
+          "peak_rss",
+          [] {
+            return LIEF::py::error_or(nb::overload_cast<>(&Process::peak_rss));
+          },
+          R"doc(
+          Return the largest amount of physical memory the process has had
+          resident (in bytes).
+          )doc"_doc
+      )
+
+      .def_static(
+          "peak_rss",
+          [](int32_t pid) {
+            return LIEF::py::error_or(
+                nb::overload_cast<int32_t>(&Process::peak_rss), pid
+            );
+          },
+          "Same as :meth:`~.peak_rss` but for the process given from the pid parameter"_doc,
+          "pid"_a
       );
 }
 

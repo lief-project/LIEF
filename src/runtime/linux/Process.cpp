@@ -68,6 +68,14 @@ Process::EnvVars Process::get_envs() {
   return out;
 }
 
+result<uint64_t> Process::peak_rss() {
+  return linux_android::peak_rss();
+}
+
+result<uint64_t> Process::peak_rss(int32_t pid) {
+  return linux_android::peak_rss(pid);
+}
+
 namespace Linux {
 std::string Process::glibc_version() {
 #if defined(LIEF_PLATFORM_GLIBC)

@@ -18,11 +18,14 @@
 #include <optional>
 
 #include <sys/types.h>
+#include <cerrno>
+#include <csignal>
 #include <cstdlib>
 #include <unistd.h>
 
 #include <mach-o/dyld_images.h>
 #include <mach/mach.h>
+#include <mach/mach_traps.h>
 #include <mach/task_info.h>
 
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
@@ -63,6 +66,41 @@ Process::EnvVars Process::get_envs() {
     out.vars.insert({key, value});
   }
   return out;
+}
+
+static result<uint64_t> resident_size_max(mach_port_name_t task) {
+  mach_task_basic_info_data_t info{};
+  mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+  kern_return_t kr = task_info(task, MACH_TASK_BASIC_INFO,
+                               reinterpret_cast<task_info_t>(&info), &count);
+  if (kr != KERN_SUCCESS) {
+    return make_error_code(lief_errors::read_error);
+  }
+  return info.resident_size_max;
+}
+
+static bool is_running(pid_t pid) {
+  return ::kill(pid, 0) == 0 || errno != ESRCH;
+}
+
+result<uint64_t> Process::peak_rss() {
+  return resident_size_max(mach_task_self());
+}
+
+result<uint64_t> Process::peak_rss(int32_t pid) {
+  if (pid <= 0) {
+    return make_error_code(lief_errors::not_found);
+  }
+
+  mach_port_name_t task_name = MACH_PORT_NULL;
+  if (task_name_for_pid(mach_task_self(), pid, &task_name) != KERN_SUCCESS) {
+    return make_error_code(is_running(pid) ? lief_errors::read_error :
+                                             lief_errors::not_found);
+  }
+
+  result<uint64_t> peak = resident_size_max(task_name);
+  mach_port_deallocate(mach_task_self(), task_name);
+  return peak;
 }
 
 namespace osx {

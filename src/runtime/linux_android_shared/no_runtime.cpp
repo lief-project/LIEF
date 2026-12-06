@@ -18,4 +18,12 @@ namespace LIEF::runtime::linux_android {
 std::optional<std::string> cmdline() {
   return std::nullopt;
 }
+
+result<uint64_t> peak_rss() {
+  return make_error_code(lief_errors::not_implemented);
+}
+
+result<uint64_t> peak_rss(int32_t /*pid*/) {
+  return make_error_code(lief_errors::not_implemented);
+}
 }

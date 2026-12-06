@@ -17,10 +17,64 @@
 #include "fmt_formatter/filesystem.hpp" // IWYU pragma: keep
 #include "logging.hpp"
 
+#include <string_view>
+#include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 
 namespace LIEF::runtime::linux_android {
+
+static constexpr uint64_t KIB = 1024;
+
+static std::optional<uint64_t> parse_vm_hwm_kib(std::string_view line) {
+  static constexpr std::string_view KEY = "VmHWM:";
+  static constexpr std::string_view UNIT = " kB";
+  if (!line.starts_with(KEY) || !line.ends_with(UNIT)) {
+    return std::nullopt;
+  }
+  line.remove_prefix(KEY.size());
+  line.remove_suffix(UNIT.size());
+  line.remove_prefix(std::min(line.find_first_not_of(" \t"), line.size()));
+
+  uint64_t kib = 0;
+  const char* begin = line.data();
+  const char* end = begin + line.size();
+  auto [ptr, ec] = std::from_chars(begin, end, kib);
+  if (ec != std::errc() || ptr != end) {
+    return std::nullopt;
+  }
+  return kib;
+}
+
+static result<uint64_t> peak_rss_from(const std::filesystem::path& proc_dir) {
+  std::ifstream status(proc_dir / "status");
+  if (!status) {
+    std::error_code ec;
+    const bool is_running = std::filesystem::exists(proc_dir, ec);
+    return make_error_code(is_running ? lief_errors::read_error :
+                                        lief_errors::not_found);
+  }
+
+  std::string line;
+  while (std::getline(status, line)) {
+    if (std::optional<uint64_t> kib = parse_vm_hwm_kib(line)) {
+      return *kib * KIB;
+    }
+  }
+  return make_error_code(lief_errors::read_error);
+}
+
+result<uint64_t> peak_rss() {
+  return peak_rss_from("/proc/self");
+}
+
+result<uint64_t> peak_rss(int32_t pid) {
+  if (pid <= 0) {
+    return make_error_code(lief_errors::not_found);
+  }
+  return peak_rss_from(std::filesystem::path("/proc") / std::to_string(pid));
+}
 
 std::optional<std::string> cmdline() {
   static std::filesystem::path CMDLINE_FS("/proc/cmdline");

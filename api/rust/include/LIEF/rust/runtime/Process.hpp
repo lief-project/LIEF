@@ -16,6 +16,7 @@
 
 #include "LIEF/runtime/Process.hpp"
 #include "LIEF/rust/Mirror.hpp"
+#include "LIEF/rust/error.hpp"
 #include "LIEF/rust/helpers.hpp"
 
 class runtime_Process : private Mirror<LIEF::runtime::Process> {
@@ -41,5 +42,13 @@ class runtime_Process : private Mirror<LIEF::runtime::Process> {
 
   static auto page_size() {
     return lief_t::page_size();
+  }
+
+  static uint64_t peak_rss(uint32_t& err) {
+    return details::make_error(lief_t::peak_rss(), err);
+  }
+
+  static uint64_t peak_rss_of(int32_t pid, uint32_t& err) {
+    return details::make_error(lief_t::peak_rss(pid), err);
   }
 };

@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <string>
 
+#include "LIEF/errors.hpp"
 #include "LIEF/runtime/utils.hpp"
 #include "LIEF/visibility.h"
 #include <optional>
@@ -71,6 +72,14 @@ class LIEF_API Process {
 
   /// Return the environment variables present in the current process
   static EnvVars get_envs();
+
+  /// Return the largest amount of physical memory the process has had
+  /// resident (in bytes).
+  static result<uint64_t> peak_rss();
+
+  /// Same as Process::peak_rss() but for the process given from the \p pid
+  /// parameter
+  static result<uint64_t> peak_rss(int32_t pid);
 
   /// Return the assembler/disassembler for the current process.
   static assembly::Engine* default_engine();

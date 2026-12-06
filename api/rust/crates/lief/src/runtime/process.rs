@@ -1,5 +1,7 @@
 use super::{Arch, Platform};
+use crate::Error;
 use lief_ffi as ffi;
+use std::pin::Pin;
 
 /// This structure represents the current process and provides functions to query process-level
 /// information.
@@ -47,5 +49,28 @@ impl Process {
         std::env::vars_os()
             .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
             .collect()
+    }
+
+    /// Return the largest amount of physical memory the process has had
+    /// resident (in bytes).
+    pub fn peak_rss() -> Result<u64, Error> {
+        let mut err: u32 = 0;
+        let peak = ffi::runtime_Process::peak_rss(Pin::new(&mut err));
+        peak_or_error(peak, err)
+    }
+
+    /// Same as [`Process::peak_rss`] but for the process given from the pid
+    /// parameter
+    pub fn peak_rss_of(pid: i32) -> Result<u64, Error> {
+        let mut err: u32 = 0;
+        let peak = ffi::runtime_Process::peak_rss_of(pid, Pin::new(&mut err));
+        peak_or_error(peak, err)
+    }
+}
+
+fn peak_or_error(peak: u64, err: u32) -> Result<u64, Error> {
+    match err {
+        0 => Ok(peak),
+        _ => Err(Error::from(err)),
     }
 }

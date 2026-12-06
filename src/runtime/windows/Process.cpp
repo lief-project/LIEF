@@ -21,6 +21,7 @@
 
 #include <Windows.h>
 #include <processenv.h>
+#include <psapi.h>
 #include <sysinfoapi.h>
 
 namespace LIEF::runtime {
@@ -119,6 +120,40 @@ Process::EnvVars Process::get_envs() {
     out.vars.insert({key, value});
   }
   return out;
+}
+
+static result<uint64_t> peak_working_set(HANDLE process) {
+  PROCESS_MEMORY_COUNTERS counters = {};
+  if (!GetProcessMemoryInfo(process, &counters, sizeof(counters))) {
+    return make_error_code(lief_errors::read_error);
+  }
+  return counters.PeakWorkingSetSize;
+}
+
+result<uint64_t> Process::peak_rss() {
+  return peak_working_set(GetCurrentProcess());
+}
+
+result<uint64_t> Process::peak_rss(int32_t pid) {
+  if (pid <= 0) {
+    return make_error_code(lief_errors::not_found);
+  }
+
+  std::unique_ptr<void, decltype(&CloseHandle)> process(
+      OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, /*bInheritHandle=*/FALSE,
+                  static_cast<DWORD>(pid)),
+      &CloseHandle
+  );
+
+  if (process == nullptr) {
+    const bool is_running = GetLastError() != ERROR_INVALID_PARAMETER;
+    if (is_running) {
+      return make_error_code(lief_errors::read_error);
+    }
+    return make_error_code(lief_errors::not_found);
+  }
+
+  return peak_working_set(process.get());
 }
 
 namespace windows {

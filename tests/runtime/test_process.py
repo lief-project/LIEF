@@ -21,3 +21,16 @@ def test_simple():
 
     env_vars = dict(lief.runtime.Process.envs.vars)
     assert "HELLO" in env_vars
+
+
+@pytest.mark.runtime
+def test_peak_rss():
+    peak = lief.runtime.Process.peak_rss()
+    assert isinstance(peak, int)
+    assert peak >= lief.runtime.Process.page_size
+
+
+@pytest.mark.runtime
+@pytest.mark.parametrize("pid", [0, -1])
+def test_peak_rss_invalid_pid(pid: int):
+    assert lief.runtime.Process.peak_rss(pid) == lief.lief_errors.not_found
