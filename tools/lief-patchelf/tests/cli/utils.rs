@@ -1,0 +1,116 @@
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use lief::elf::dynamic;
+
+pub const EMPTY_MAIN: &str = "int main(void) { return 0; }\n";
+pub const LIBFOO: &str = "int foo(void) { return 42; }\n";
+pub const MAIN_USING_FOO: &str = "int foo(void);\nint main(void) { return foo() == 42 ? 0 : 1; }\n";
+
+pub struct Workspace {
+    root: PathBuf,
+}
+
+impl Workspace {
+    pub fn new(name: &str) -> Self {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        if root.exists() {
+            fs::remove_dir_all(&root).unwrap();
+        }
+        fs::create_dir_all(&root).unwrap();
+        Self { root }
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.root.join(name)
+    }
+
+    pub fn compile(&self, output: &str, source: &str) -> Compilation {
+        let output = self.path(output);
+        let source_path = output.with_extension("c");
+        fs::create_dir_all(output.parent().unwrap()).unwrap();
+        fs::write(&source_path, source).unwrap();
+        let mut command = Command::new(std::env::var_os("CC").unwrap_or("cc".into()));
+        command.arg("-o").arg(&output).arg(&source_path);
+        Compilation { command, output }
+    }
+
+    pub fn libfoo_dir(&self, name: &str) -> PathBuf {
+        self.compile(&format!("{name}/libfoo.so"), LIBFOO)
+            .shared_library("libfoo.so")
+            .build();
+        self.path(name)
+    }
+}
+
+pub struct Compilation {
+    command: Command,
+    output: PathBuf,
+}
+
+impl Compilation {
+    pub fn arg(mut self, arg: impl AsRef<OsStr>) -> Self {
+        self.command.arg(arg);
+        self
+    }
+
+    pub fn shared_library(self, soname: &str) -> Self {
+        self.arg("-shared")
+            .arg("-fPIC")
+            .arg(format!("-Wl,-soname,{soname}"))
+    }
+
+    pub fn link(self, dir: &Path, library: &str) -> Self {
+        self.arg(format!("-L{}", dir.display()))
+            .arg(format!("-l{library}"))
+    }
+
+    pub fn build(mut self) -> PathBuf {
+        let status = self.command.status().expect("can't run the C compiler");
+        assert!(status.success(), "can't build {:?}", self.output);
+        self.output
+    }
+}
+
+pub struct Outcome {
+    pub stdout: String,
+    pub stderr: String,
+}
+
+pub trait Expect {
+    fn succeeds(&mut self) -> Outcome;
+}
+
+impl Expect for Command {
+    fn succeeds(&mut self) -> Outcome {
+        let (success, outcome) = run(self);
+        assert!(success, "{self:?} failed: {}", outcome.stderr);
+        outcome
+    }
+}
+
+fn run(command: &mut Command) -> (bool, Outcome) {
+    let output = command.output().expect("can't run the command");
+    let outcome = Outcome {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    };
+    (output.status.success(), outcome)
+}
+
+pub fn patchelf() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_lief-patchelf"))
+}
+
+pub fn parse(path: &Path) -> lief::elf::Binary {
+    lief::elf::Binary::parse(path).unwrap_or_else(|| panic!("can't parse {path:?}"))
+}
+
+pub fn runpath_of(path: &Path) -> Option<String> {
+    parse(path).dynamic_entries().find_map(|entry| match entry {
+        dynamic::Entries::RunPath(runpath) => Some(runpath.runpath()),
+        _ => None,
+    })
+}
