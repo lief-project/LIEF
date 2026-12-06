@@ -905,7 +905,7 @@ def test_node_name_unpaired_surrogate():
     assert json.loads(lief.to_json(node))["name"] == "�DI_APPICON"
 
 
-def test_add_node(tmp_path: Path):
+def test_add_localized_html_resource(tmp_path: Path):
     target_input = Path(get_sample("PE/pe_reader.exe"))
     pe = lief.PE.parse(target_input)
     assert pe is not None
@@ -914,19 +914,25 @@ def test_add_node(tmp_path: Path):
     assert root is not None
     assert len(root.childs) == 1
 
-    dir_node = lief.PE.ResourceDirectory()
-    dir_node.id = lief.PE.ResourcesManager.TYPE.HTML.value
+    html = root.add_child(
+        lief.PE.ResourceDirectory(lief.PE.ResourcesManager.TYPE.HTML.value)
+    )
+    help_page = html.add_child(lief.PE.ResourceDirectory(1))
 
-    data_node = lief.PE.ResourceData()
-    data_node.content = b"Hello World"
-    dir_node.add_child(data_node)
-    root.add_child(dir_node)
+    pages = {0x0409: "<h1>Help</h1>", 0x040C: "<h1>Aide intégrée</h1>"}
+
+    for language_id, page in pages.items():
+        translation = lief.PE.ResourceData()
+        translation.id = language_id
+        translation.content = page.encode("utf-8")
+        help_page.add_child(translation)
 
     output = tmp_path / "pe_reader.exe"
     pe.write(output)
 
     new = lief.PE.parse(output)
     assert new is not None
+
     checked, err = lief.PE.check_layout(new)
     assert checked, err
 
@@ -936,9 +942,15 @@ def test_add_node(tmp_path: Path):
     assert len(children) == 2
 
     assert children[0].id == lief.PE.ResourcesManager.TYPE.HTML.value
-    html_data = children[0].childs[0]
-    assert isinstance(html_data, lief.PE.ResourceData)
-    assert bytes(html_data.content) == b"Hello World"
+
+    for translation in children[0].childs[0].childs:
+        assert isinstance(translation, lief.PE.ResourceData)
+        assert bytes(translation.content).decode("utf-8") == pages[translation.id]
+
+    manager = new.resources_manager
+    assert isinstance(manager, lief.PE.ResourcesManager)
+
+    assert sorted(manager.html) == sorted(pages.values())
 
     if is_windows() and is_x86_64():
         ret = win_exec(
