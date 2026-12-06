@@ -1,16 +1,12 @@
 #!python
 import sys
 import os
-import json
-import time
 import argparse
-import urllib.error
-import urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 
 from models import Metrics
 from typing import Optional, Dict, Any, Tuple
-from dataclasses import dataclass
+from victoriametrics import Sample, to_jsonl as to_jsonl, write_samples
 from pathlib import Path
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,11 +15,6 @@ class VictoriaMetricsSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix='victoriametrics_')
     url: str
     db: str = "LIEF"
-
-@dataclass
-class Sample:
-    labels: Dict[str, str]
-    value: float
 
 class Serialize:
     def __init__(self, metrics: Metrics,
@@ -91,30 +82,8 @@ class Serialize:
                 samples += self._serialize_metrics("native_coverage", counts, component=component)
         return samples
 
-def to_jsonl(samples: list[Sample], db: str, timestamp_ms: int) -> bytes:
-    lines = [
-        json.dumps({
-            "metric": {**sample.labels, "db": db},
-            "values": [sample.value],
-            "timestamps": [timestamp_ms],
-        })
-        for sample in samples
-    ]
-    return "\n".join(lines).encode()
-
 def push_samples(settings: VictoriaMetricsSettings, samples: list[Sample]) -> None:
-    timestamp_ms = time.time_ns() // 1_000_000
-    request = urllib.request.Request(
-        url=f"{settings.url.rstrip('/')}/api/v1/import",
-        data=to_jsonl(samples, settings.db, timestamp_ms),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        urllib.request.urlopen(request, timeout=60).close()
-    except urllib.error.HTTPError as error:
-        reason = error.read().decode(errors="replace").strip()
-        raise RuntimeError(f"{request.full_url}: HTTP {error.code}: {reason}") from error
+    write_samples(settings.url, settings.db, samples)
 
 def main() -> int:
     parser = argparse.ArgumentParser()
