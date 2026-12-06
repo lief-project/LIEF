@@ -1624,14 +1624,11 @@ ok_error_t Builder::build_android_relocations() {
   auto& layout = static_cast<ExeLayout&>(*layout_);
   const size_t computed_size = layout.android_relocations_size<ELF_T>();
   const size_t new_size = layout.android_relocations_size<ELF_T>(/*force=*/true);
-  if (computed_size != new_size) {
-    if (computed_size < new_size) {
-      LIEF_ERR("New ANDROID_REL[A] is larger than the in-cache size");
-      return make_error_code(lief_errors::build_error);
-    }
-    LIEF_WARN("New ANDROID_REL[A] is smaller than the in-cache size. It might "
-              "require padding");
+  if (computed_size < new_size) {
+    LIEF_ERR("New ANDROID_REL[A] is larger than the in-cache size");
+    return make_error_code(lief_errors::build_error);
   }
+  layout.pad_android_relocations(computed_size);
 
   if (const DynamicEntry* entry = binary_->get(DynamicEntry::TAG::ANDROID_RELA)) {
     binary_->patch_address(entry->value(), layout.raw_android_rela());
@@ -1663,15 +1660,12 @@ ok_error_t Builder::build_relative_relocations() {
   auto& layout = static_cast<ExeLayout&>(*layout_);
   const size_t computed_size = layout.relative_relocations_size<ELF_T>();
   const size_t new_size = layout.relative_relocations_size<ELF_T>(/*force=*/true);
-  if (computed_size != new_size) {
-    if (computed_size < new_size) {
-      LIEF_ERR("New RELR is larger than the in-cache size");
-      return make_error_code(lief_errors::build_error);
-    }
-    LIEF_WARN(
-        "New RELR is smaller than the in-cache size. It might require padding"
-    );
+  if (computed_size < new_size) {
+    LIEF_ERR("New RELR is larger than the in-cache size");
+    return make_error_code(lief_errors::build_error);
   }
+  layout.pad_relative_relocations<ELF_T>(computed_size);
+
   if (const DynamicEntry* entry = binary_->get(DynamicEntry::TAG::RELR)) {
     binary_->patch_address(entry->value(), layout.raw_relr());
     if (DynamicEntry* dt_size = binary_->get(DynamicEntry::TAG::RELRSZ)) {

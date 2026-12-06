@@ -35,11 +35,15 @@
 #include "LIEF/ELF/SymbolVersionRequirement.hpp"
 #include "LIEF/ELF/SysvHash.hpp"
 #include "LIEF/ELF/utils.hpp"
+#include "LIEF/compiler_attributes.hpp"
 #include "LIEF/errors.hpp"
 #include "LIEF/iostream.hpp"
 #include "LIEF/visibility.h"
+
 #include <algorithm>
+#include <array>
 #include <iterator>
+#include <optional>
 
 #include "ELF/Structures.hpp"
 #include "Layout.hpp"
@@ -81,6 +85,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
     std::unordered_map<const list_names_t*, size_t> names_offset;
   };
   using Layout::Layout;
+  using moved_relocation_map_t = std::unordered_map<Relocation*, uint64_t>;
 
   ExeLayout(const ExeLayout&) = delete;
   ExeLayout& operator=(const ExeLayout&) = delete;
@@ -539,8 +544,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
     }
 
     std::sort(relative_rels.begin(), relative_rels.end(),
-              [](const Relocation* lhs, const Relocation* rhs) {
-                return lhs->address() < rhs->address();
+              [this](const Relocation* lhs, const Relocation* rhs) {
+                return relocated_address(*lhs) < relocated_address(*rhs);
               });
 
     std::vector<const Relocation*> ungrouped_relative;
@@ -549,7 +554,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
       std::vector<const Relocation*> group;
       do {
         group.push_back(*i++);
-      } while (i != e && (*(i - 1))->address() + wordsize == (*i)->address());
+      } while (i != e &&
+               relocated_address(**(i - 1)) + wordsize == relocated_address(**i));
 
       if (group.size() < 8) {
         ungrouped_relative.insert(ungrouped_relative.end(), group.begin(),
@@ -561,15 +567,15 @@ class LIEF_LOCAL ExeLayout : public Layout {
 
 
     std::sort(non_relative_rels.begin(), non_relative_rels.end(),
-              [&hdr = binary_->header()](const Relocation* lhs,
-                                         const Relocation* rhs) {
+              [&hdr = binary_->header(), this](const Relocation* lhs,
+                                               const Relocation* rhs) {
                 if (lhs->r_info(hdr) != rhs->r_info(hdr)) {
                   return lhs->r_info(hdr) < rhs->r_info(hdr);
                 }
                 if (lhs->addend() != rhs->addend()) {
                   return lhs->addend() < rhs->addend();
                 }
-                return lhs->address() < rhs->address();
+                return relocated_address(*lhs) < relocated_address(*rhs);
               });
 
     std::vector<const Relocation*> ungrouped_non_relative;
@@ -594,8 +600,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
     }
 
     std::sort(ungrouped_non_relative.begin(), ungrouped_non_relative.end(),
-              [](const Relocation* lhs, const Relocation* rhs) {
-                return lhs->address() < rhs->address();
+              [this](const Relocation* lhs, const Relocation* rhs) {
+                return relocated_address(*lhs) < relocated_address(*rhs);
               });
 
     const unsigned has_addend_with_rela = is_rela ? GROUP_HAS_ADDEND_FLAG : 0;
@@ -612,7 +618,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
       ios.write_sleb128(1);
       ios.write_sleb128(GROUPED_BY_OFFSET_DELTA_FLAG | GROUPED_BY_INFO_FLAG |
                         has_addend_with_rela);
-      ios.write_sleb128(g[0]->address() - offset);
+      ios.write_sleb128(relocated_address(*g[0]) - offset);
       ios.write_sleb128(raw_relative_reloc);
       if (is_rela) {
         ios.write_sleb128(g[0]->addend() - addend);
@@ -632,7 +638,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
           addend = (*it)->addend();
         }
       }
-      offset = g.back()->address();
+      offset = relocated_address(*g.back());
     }
 
     if (!ungrouped_relative.empty()) {
@@ -640,8 +646,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
       ios.write_sleb128(GROUPED_BY_INFO_FLAG | has_addend_with_rela);
       ios.write_sleb128(raw_relative_reloc);
       for (const Relocation* R : ungrouped_relative) {
-        ios.write_sleb128(R->address() - offset);
-        offset = R->address();
+        ios.write_sleb128(relocated_address(*R) - offset);
+        offset = relocated_address(*R);
         if (is_rela) {
           ios.write_sleb128(R->addend() - addend);
           addend = R->addend();
@@ -655,8 +661,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
       ios.write_sleb128(static_cast<Elf_Xword>(g[0]->r_info(binary_->header())));
 
       for (const Relocation* R : g) {
-        ios.write_sleb128(R->address() - offset);
-        offset = R->address();
+        ios.write_sleb128(relocated_address(*R) - offset);
+        offset = relocated_address(*R);
       }
       addend = 0;
     }
@@ -665,8 +671,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
       ios.write_sleb128(ungrouped_non_relative.size());
       ios.write_sleb128(has_addend_with_rela);
       for (const Relocation* R : ungrouped_non_relative) {
-        ios.write_sleb128(R->address() - offset);
-        offset = R->address();
+        ios.write_sleb128(relocated_address(*R) - offset);
+        offset = relocated_address(*R);
         ios.write_sleb128(static_cast<Elf_Xword>(R->r_info(binary_->header())));
         if (is_rela) {
           ios.write_sleb128(R->addend() - addend);
@@ -705,7 +711,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
 
     std::unique_ptr<uint64_t[]> offsets(new uint64_t[relr_relocs.size()]);
     for (size_t i = 0; i < relr_relocs.size(); ++i) {
-      offsets[i] = relr_relocs[i]->address();
+      offsets[i] = relocated_address(*relr_relocs[i]);
     }
     std::sort(offsets.get(), offsets.get() + relr_relocs.size());
 
@@ -851,8 +857,32 @@ class LIEF_LOCAL ExeLayout : public Layout {
     return raw_android_rela_;
   }
 
+  /// Like lld: keep the size of a table whose encoding got shorter:
+  /// trailing bitmaps without any bit set do not decode to more relocations.
+  template<class ELF_T>
+  void pad_relative_relocations(size_t size) {
+    using Elf_Addr = typename ELF_T::Elf_Addr;
+    vector_iostream padding(should_swap());
+    for (size_t i = raw_relr_.size(); i < size; i += sizeof(Elf_Addr)) {
+      padding.write<Elf_Addr>(1);
+    }
+    raw_relr_.insert(raw_relr_.end(), padding.raw().begin(), padding.raw().end());
+  }
+
+  /// Like pad_relative_relocations() but for Android packed relocations
+  void pad_android_relocations(size_t size) {
+    if (raw_android_rela_.size() < size) {
+      raw_android_rela_.resize(size, 0);
+    }
+  }
+
   bool needs_interp_segment() const {
     return interp_size_ > 0 && !binary_->has(Segment::TYPE::INTERP);
+  }
+
+  /// Whether some `.init_array, .preinit_array, .fini_array` are relocated
+  bool relocates_arrays() const {
+    return init_size_ + preinit_size_ + fini_size_ > 0;
   }
 
   /// Size of the (new) segment that holds read-only data
@@ -1009,14 +1039,12 @@ class LIEF_LOCAL ExeLayout : public Layout {
       }
     }
 
-    for (std::unique_ptr<Relocation>& reloc : binary_->relocations_) {
-      relocations_addresses_[reloc->address()] = reloc.get();
-    }
-
     [[maybe_unused]] uint64_t va_r_base =
         new_rsegment != nullptr ? new_rsegment->virtual_address() : 0;
     [[maybe_unused]] uint64_t va_rw_base =
         new_rwsegment != nullptr ? new_rwsegment->virtual_address() : 0;
+
+    move_array_relocations(va_rw_base);
 
     if (interp_size_ > 0) {
       Segment* pt_interp = binary_->get(Segment::TYPE::INTERP);
@@ -1425,29 +1453,8 @@ class LIEF_LOCAL ExeLayout : public Layout {
         return make_error_code(lief_errors::file_format_error);
       }
 
-
-      // Update relocation range
       if (binary_->header().file_type() == Header::FILE_TYPE::DYN) {
         LIEF_WARN("Relocating .init_array may not work on Linux");
-        const std::vector<uint64_t>& array = dt_init_array->array();
-        const size_t sizeof_p = binary_->type() == Header::CLASS::ELF32 ?
-                                    sizeof(uint32_t) :
-                                    sizeof(uint64_t);
-
-        // Since the values of the .init_array have moved elsewhere,
-        // we need to change the relocation associated with the former .init_array
-        const uint64_t array_base_address = dt_init_array->value();
-        for (size_t i = 0; i < array.size(); ++i) {
-          auto it_reloc =
-              relocations_addresses_.find(array_base_address + i * sizeof_p);
-          if (it_reloc == relocations_addresses_.end()) {
-            LIEF_ERR("Missing relocation for .init_array[{:d}]: {:#x}", i,
-                     array[i]);
-            continue;
-          }
-          Relocation* reloc = it_reloc->second;
-          reloc->address(va_rw_base + i * sizeof_p);
-        }
       }
 
       uint64_t offset_rw_base = 0;
@@ -1488,24 +1495,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
       }
 
       if (binary_->header().file_type() == Header::FILE_TYPE::DYN) {
-        const std::vector<uint64_t>& array = dt_preinit_array->array();
-        const size_t sizeof_p = binary_->type() == Header::CLASS::ELF32 ?
-                                    sizeof(uint32_t) :
-                                    sizeof(uint64_t);
         LIEF_WARN("Relocating .preinit_array may not work on Linux");
-
-        const uint64_t array_base_address = dt_preinit_array->value();
-        for (size_t i = 0; i < array.size(); ++i) {
-          auto it_reloc =
-              relocations_addresses_.find(array_base_address + i * sizeof_p);
-          if (it_reloc == relocations_addresses_.end()) {
-            LIEF_ERR("Missing relocation for .preinit_array[{:d}]: {:#x}", i,
-                     array[i]);
-            continue;
-          }
-          Relocation* reloc = it_reloc->second;
-          reloc->address(va_rw_base + i * sizeof_p);
-        }
       }
 
       uint64_t offset_rw_base = 0;
@@ -1545,25 +1535,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
       }
 
       if (binary_->header().file_type() == Header::FILE_TYPE::DYN) {
-        const std::vector<uint64_t>& array = dt_fini_array->array();
-        const size_t sizeof_p = binary_->type() == Header::CLASS::ELF32 ?
-                                    sizeof(uint32_t) :
-                                    sizeof(uint64_t);
-
         LIEF_WARN("Relocating .fini_array may not work on Linux");
-
-        const uint64_t array_base_address = dt_fini_array->value();
-        for (size_t i = 0; i < array.size(); ++i) {
-          auto it_reloc =
-              relocations_addresses_.find(array_base_address + i * sizeof_p);
-          if (it_reloc == relocations_addresses_.end()) {
-            LIEF_ERR("Missing relocation for .fini_array[{:d}]: {:#x}", i,
-                     array[i]);
-            continue;
-          }
-          Relocation* reloc = it_reloc->second;
-          reloc->address(va_rw_base + i * sizeof_p);
-        }
       }
 
       uint64_t offset_rw_base = 0;
@@ -1790,6 +1762,136 @@ class LIEF_LOCAL ExeLayout : public Layout {
     return move_table(*dt_rel, address, raw_android_rela_.size());
   }
 
+  moved_relocation_map_t find_array_relocations() const {
+    struct array_t {
+      DynamicEntry::TAG tag = DynamicEntry::TAG::UNKNOWN;
+      uint64_t address = 0;
+      uint64_t relocated_size = 0;
+      uint64_t segment_offset = 0;
+    };
+
+    if (!relocates_arrays()) {
+      return {};
+    }
+
+    if (binary_->header().file_type() != Header::FILE_TYPE::DYN) {
+      return {};
+    }
+
+    // This follows the same order as the content of "RW-Segment"
+    // which starts write these array after the (relocated) PT_DYNAMIC
+    std::array entries{
+        array_t{DynamicEntry::TAG::INIT_ARRAY, 0, init_size_, 0},
+        array_t{DynamicEntry::TAG::PREINIT_ARRAY, 0, preinit_size_, 0},
+        array_t{DynamicEntry::TAG::FINI_ARRAY, 0, fini_size_, 0},
+    };
+
+    uint64_t segment_offset = dynamic_size_;
+
+    for (array_t& entry : entries) {
+      DynamicEntry* dt = binary_->get(entry.tag);
+      if (dt == nullptr) {
+        continue;
+      }
+      entry.address = dt->value();
+      entry.segment_offset = segment_offset;
+
+      segment_offset += entry.relocated_size;
+    }
+
+    moved_relocation_map_t moved;
+
+    std::unordered_map<uint64_t, Relocation*> relocations_by_address;
+    for (const std::unique_ptr<Relocation>& R : binary_->relocations_) {
+      relocations_by_address[R->address()] = R.get();
+    }
+
+    const uint64_t entry_size = binary_->ptr_size();
+
+    for (array_t& entry : entries) {
+      for (uint64_t offset = 0; offset < entry.relocated_size;
+           offset += entry_size)
+      {
+        auto it = relocations_by_address.find(entry.address + offset);
+        if (it == relocations_by_address.end()) {
+          LIEF_ERR("Missing relocation for {}[{:d}]", to_string(entry.tag),
+                   offset / entry_size);
+          continue;
+        }
+        moved[it->second] = entry.segment_offset + offset;
+      }
+    }
+
+    return moved;
+  }
+
+
+  /// Resolve (only on demand) the new relocations that change because of the
+  /// `.init_array, .fini_array, ...` move
+  moved_relocation_map_t& array_relocations() LIEF_LIFETIMEBOUND {
+    if (!array_relocations_) {
+      array_relocations_ = find_array_relocations();
+    }
+    return *array_relocations_;
+  }
+
+  /// worst-case scenario for the segment's virtual address in relocate().
+  ///
+  /// This provides an upper limit of the virtual base address used for the new
+  /// segments
+  uint64_t segment_upper_limit() const {
+    const bool is_32bit = binary_->type() == Header::CLASS::ELF32;
+    return uint64_t{1} << (is_32bit ? 32 : 62);
+  }
+
+  std::optional<uint64_t> relocated_array_address(const Relocation& R) {
+    moved_relocation_map_t& array_relocs = array_relocations();
+
+    // The builder does not relocate none of `.init_array, .fini_array, ...`.
+    if (array_relocs.empty()) {
+      // This is not own by us
+      return std::nullopt;
+    }
+
+    auto it = array_relocs.find(const_cast<Relocation*>(&R));
+    if (it == array_relocs.end()) {
+      // Not moved
+      return R.address();
+    }
+
+    // Upper bound of the relocation address
+    return segment_upper_limit() + it->second;
+  }
+
+  /// Return the address of the given \p relocation in the final layout.
+  ///
+  /// If the \p relocation targets a location that is moved by `relocate()`,
+  /// it returns its new address ahead of `relocate()` or an **upper bound**
+  /// if it can't be computed.
+  ///
+  /// \warning The returned address is not always the effective address. It can
+  ///          be an upper bound
+  uint64_t relocated_address(const Relocation& relocation) {
+    if (auto array = relocated_array_address(relocation)) {
+      return *array;
+    }
+
+    return relocation.address();
+  }
+
+  void move_array_relocations(uint64_t segment_address) {
+    moved_relocation_map_t& relocations = array_relocations();
+    if (relocations.empty()) {
+      return;
+    }
+
+    for (auto [R, offset] : relocations) {
+      R->address(segment_address + offset);
+    }
+
+    relocations.clear();
+  }
+
   std::unordered_map<std::string_view, size_t> offset_name_map_;
   std::unordered_map<const Note*, size_t> notes_off_map_;
 
@@ -1835,7 +1937,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
   uint64_t symtab_size_ = 0;
 
   // uint64_t pltgot_reloc_size_ = 0;
-  std::unordered_map<uint64_t, Relocation*> relocations_addresses_;
+  std::optional<moved_relocation_map_t> array_relocations_;
 };
 }
 

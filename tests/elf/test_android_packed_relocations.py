@@ -375,6 +375,60 @@ def test_unmodified_table_stays_in_place(tmp_path: Path):
     assert _packed_relocations(new) == relocations
 
 
+def test_relocated_array(tmp_path: Path):
+    INIT_ARRAY = lief.ELF.DynamicEntry.TAG.INIT_ARRAY
+    RELATIVE = lief.ELF.Relocation.TYPE.AARCH64_RELATIVE
+    PAGE_SHIFT = 0x4000
+
+    elf = parse_elf("ELF/libnl.so")
+
+    init_array = elf.get(INIT_ARRAY)
+    assert isinstance(init_array, lief.ELF.DynamicEntryArray)
+    constructors = init_array.array
+    assert len(constructors) == 14
+    new_entry = init_array.value + len(constructors) * 8
+
+    relocations = _packed_relocations(elf)
+    assert len(relocations) == 11
+    assert all(type != RELATIVE for _, _, type in relocations)
+
+    init_array.append(constructors[0])
+    relocation = lief.ELF.Relocation(
+        new_entry, RELATIVE, lief.ELF.Relocation.ENCODING.ANDROID_SLEB
+    )
+    relocation.addend = constructors[0]
+    elf.add_dynamic_relocation(relocation)
+
+    output = tmp_path / "libnl.so"
+    elf.write(output)
+
+    new = lief.ELF.parse(output)
+    assert new is not None
+    check_layout(new)
+
+    new_init_array = new.get(INIT_ARRAY)
+    assert isinstance(new_init_array, lief.ELF.DynamicEntryArray)
+    assert new_init_array.array == [
+        constructor + PAGE_SHIFT for constructor in [*constructors, constructors[0]]
+    ]
+
+    assert sorted(_packed_relocations(new)) == sorted(
+        [(address + PAGE_SHIFT, addend, type) for address, addend, type in relocations]
+        + [
+            (
+                new_init_array.value + len(constructors) * 8,
+                constructors[0] + PAGE_SHIFT,
+                RELATIVE,
+            )
+        ]
+    )
+
+    relative = {r.address for r in new.relocations if r.is_relatively_encoded}
+    assert relative.issuperset(
+        new_init_array.value + i * 8 for i in range(len(constructors))
+    )
+
+
 def test_packed_table_grows_alone(tmp_path: Path):
     elf = parse_elf("ELF/hello-android-packed.aarch64.elf")
     nb_segments = len(elf.segments)

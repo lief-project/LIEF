@@ -1,10 +1,18 @@
 import ctypes
+import subprocess
 from pathlib import Path
 
 import lief
 import pytest
 
-from utils import check_layout, get_sample, glibc_version, parse_elf
+from utils import (
+    check_layout,
+    get_sample,
+    glibc_version,
+    is_linux,
+    is_x86_64,
+    parse_elf,
+)
 
 
 def test_relr_relocations(tmp_path: Path):
@@ -61,6 +69,61 @@ def test_relr_addend(tmp_path: Path):
     assert new_elf is not None
     check_layout(new_elf)
     assert new_elf.get_int_from_virtual_address(0x21F40, 8) == 0xA680
+
+
+def test_relr_relocated_array(tmp_path: Path):
+    """
+    A new constructor relocates `.init_array` and the relocations of its
+    entries: `DT_RELR` then needs more entries than the original table has.
+    """
+    INIT_ARRAY = lief.ELF.DynamicEntry.TAG.INIT_ARRAY
+    RELRSZ = lief.ELF.DynamicEntry.TAG.RELRSZ
+    RELR = lief.ELF.Relocation.ENCODING.RELR
+
+    elf = parse_elf("ELF/ls-glibc2.40-relr.elf")
+
+    init_array = elf.get(INIT_ARRAY)
+    assert isinstance(init_array, lief.ELF.DynamicEntryArray)
+    assert init_array.array == [0x5220]
+    address = init_array.value
+
+    relrsz = elf.get(RELRSZ)
+    assert relrsz is not None
+    assert relrsz.value == 80
+
+    relr = [r.address for r in elf.relocations if r.encoding == RELR]
+    assert address in relr
+
+    init_array.append(0x5220)
+    elf.add_dynamic_relocation(
+        lief.ELF.Relocation(address + 8, lief.ELF.Relocation.TYPE.X86_64_RELATIVE, RELR)
+    )
+
+    out = tmp_path / "ls.elf"
+    elf.write(out)
+
+    new = parse_elf(out)
+    check_layout(new)
+
+    new_init_array = new.get(INIT_ARRAY)
+    assert isinstance(new_init_array, lief.ELF.DynamicEntryArray)
+    assert new_init_array.array == [0x5220, 0x5220]
+    new_address = new_init_array.value
+    assert new_address != address
+
+    new_relrsz = new.get(RELRSZ)
+    assert new_relrsz is not None
+    assert new_relrsz.value == 96
+
+    new_relr = [r.address for r in new.relocations if r.encoding == RELR]
+    assert sorted(new_relr) == sorted(
+        [r for r in relr if r != address] + [new_address, new_address + 8]
+    )
+
+    if is_linux() and is_x86_64() and glibc_version() >= (2, 40):
+        out.chmod(0o755)
+        version = subprocess.check_output([out, "--version"], text=True)
+        assert version.startswith("ls (GNU coreutils) 9.5")
 
 
 @pytest.mark.private
