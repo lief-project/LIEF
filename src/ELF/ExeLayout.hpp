@@ -1317,63 +1317,16 @@ class LIEF_LOCAL ExeLayout : public Layout {
     }
 
     if (relocate_relr_) {
-      DynamicEntry* dt_relr = binary_->get(DynamicEntry::TAG::RELR);
-      if (dt_relr == nullptr) {
-        dt_relr = binary_->get(DynamicEntry::TAG::ANDROID_RELR);
+      if (ok_error_t moved = move_relr(va_r_base); is_err(moved)) {
+        return make_error_code(get_error(moved));
       }
-      if (dt_relr == nullptr) {
-        LIEF_ERR("DT_RELR/DT_ANDROID_RELR not found");
-        return make_error_code(lief_errors::file_format_error);
-      }
-
-      uint64_t offset_r_base = 0;
-      if (auto res = binary_->virtual_address_to_offset(va_r_base)) {
-        offset_r_base = *res;
-      } else {
-        return make_error_code(lief_errors::build_error);
-      }
-
-      if (Section* section =
-              binary_->section_from_virtual_address(dt_relr->value()))
-      {
-        section->virtual_address(va_r_base);
-        section->size(raw_relr_.size());
-        section->offset(offset_r_base);
-        section->original_size_ = raw_relr_.size();
-      }
-
-      dt_relr->value(va_r_base);
       va_r_base += raw_relr_.size();
     }
 
     if (relocate_android_rela_) {
-      DynamicEntry* dt_rel = binary_->get(DynamicEntry::TAG::ANDROID_RELA);
-      if (dt_rel == nullptr) {
-        dt_rel = binary_->get(DynamicEntry::TAG::ANDROID_REL);
+      if (ok_error_t moved = move_android_rela(va_r_base); is_err(moved)) {
+        return make_error_code(get_error(moved));
       }
-
-      if (dt_rel == nullptr) {
-        LIEF_ERR("DT_ANDROID_REL[A] not found");
-        return make_error_code(lief_errors::file_format_error);
-      }
-
-      uint64_t offset_r_base = 0;
-      if (auto res = binary_->virtual_address_to_offset(va_r_base)) {
-        offset_r_base = *res;
-      } else {
-        return make_error_code(lief_errors::build_error);
-      }
-
-      if (Section* section =
-              binary_->section_from_virtual_address(dt_rel->value()))
-      {
-        section->virtual_address(va_r_base);
-        section->size(raw_android_rela_.size());
-        section->offset(offset_r_base);
-        section->original_size_ = raw_android_rela_.size();
-      }
-
-      dt_rel->value(va_r_base);
       va_r_base += raw_android_rela_.size();
     }
 
@@ -1774,6 +1727,52 @@ class LIEF_LOCAL ExeLayout : public Layout {
   ExeLayout() = delete;
 
   private:
+  ok_error_t move_table(DynamicEntry& dt, uint64_t address, uint64_t size) {
+    const result<uint64_t> offset = binary_->virtual_address_to_offset(address);
+    if (!offset) {
+      return make_error_code(lief_errors::build_error);
+    }
+
+    if (Section* section = binary_->section_from_virtual_address(dt.value())) {
+      section->virtual_address(address);
+      section->size(size);
+      section->offset(*offset);
+      section->original_size_ = size;
+    }
+
+    dt.value(address);
+    return ok();
+  }
+
+  ok_error_t move_relr(uint64_t address) {
+    DynamicEntry* dt_relr = binary_->get(DynamicEntry::TAG::RELR);
+    if (dt_relr == nullptr) {
+      dt_relr = binary_->get(DynamicEntry::TAG::ANDROID_RELR);
+    }
+
+    if (dt_relr == nullptr) {
+      LIEF_ERR("DT_RELR/DT_ANDROID_RELR not found");
+      return make_error_code(lief_errors::file_format_error);
+    }
+
+    return move_table(*dt_relr, address, raw_relr_.size());
+  }
+
+  ok_error_t move_android_rela(uint64_t address) {
+    DynamicEntry* dt_rel = binary_->get(DynamicEntry::TAG::ANDROID_RELA);
+
+    if (dt_rel == nullptr) {
+      dt_rel = binary_->get(DynamicEntry::TAG::ANDROID_REL);
+    }
+
+    if (dt_rel == nullptr) {
+      LIEF_ERR("DT_ANDROID_REL[A] not found");
+      return make_error_code(lief_errors::file_format_error);
+    }
+
+    return move_table(*dt_rel, address, raw_android_rela_.size());
+  }
+
   std::unordered_map<std::string_view, size_t> offset_name_map_;
   std::unordered_map<const Note*, size_t> notes_off_map_;
 
