@@ -13,6 +13,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
 
 use common::version::get_lief_version;
@@ -29,6 +30,14 @@ impl NeededLibrary {
             name: name.to_string(),
             found: false,
         }
+    }
+}
+
+static DEBUG: AtomicBool = AtomicBool::new(false);
+
+fn debug(msg: &str) {
+    if DEBUG.load(Ordering::Relaxed) {
+        eprintln!("{msg}");
     }
 }
 
@@ -62,6 +71,7 @@ impl PatchContext {
     }
 
     pub fn process(&mut self) -> Result<()> {
+        debug(&format!("patching ELF file {:?}", self.input));
         if self.options.get_flag("no-sort") {
             lief::logging::log(
                 lief::logging::Level::Warn,
@@ -277,12 +287,9 @@ impl PatchContext {
                         .iter()
                         .any(|e| path == e || path.starts_with(e.as_str()))
                 {
-                    lief::logging::log(
-                        lief::logging::Level::Debug,
-                        &format!(
-                            "removing directory '{path}' from RPATH because of non-allowed prefix"
-                        ),
-                    );
+                    debug(&format!(
+                        "removing directory '{path}' from RPATH because of non-allowed prefix"
+                    ));
                     continue;
                 }
 
@@ -298,6 +305,8 @@ impl PatchContext {
 
                 if keep_path {
                     new_rpath.push(path.to_string());
+                } else {
+                    debug(&format!("removing directory '{path}' from RPATH"));
                 }
             }
         }
@@ -1018,7 +1027,8 @@ fn main() -> Result<()> {
 
     lief::logging::set_level(lief::logging::Level::Warn);
 
-    if matches.get_flag("debug") {
+    if matches.get_flag("debug") || std::env::var_os("PATCHELF_DEBUG").is_some() {
+        DEBUG.store(true, Ordering::Relaxed);
         lief::logging::set_level(lief::logging::Level::Debug);
     }
 
