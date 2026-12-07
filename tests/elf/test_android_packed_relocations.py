@@ -459,3 +459,82 @@ def test_packed_table_grows_alone(tmp_path: Path):
     assert _packed_relocations(new) == [
         (address + 0x1000, addend + 0x1000, kind) for address, addend, kind in expected
     ]
+
+
+def test_relocated_adjacent_arrays(tmp_path: Path):
+    """The appended `.fini_array` slot overlaps the original `.init_array`."""
+    TAG = lief.ELF.DynamicEntry.TAG
+    RELATIVE = lief.ELF.Relocation.TYPE.AARCH64_RELATIVE
+    elf = parse_elf("ELF/libnl.so")
+    init = elf.get(TAG.INIT_ARRAY)
+    fini = elf.get(TAG.FINI_ARRAY)
+    assert isinstance(init, lief.ELF.DynamicEntryArray)
+    assert isinstance(fini, lief.ELF.DynamicEntryArray)
+    assert fini.value + len(fini.array) * 8 == init.value
+
+    elf.add_library("libfoo.so")
+    for array in (init, fini):
+        relocation = lief.ELF.Relocation(
+            array.value + len(array.array) * 8,
+            RELATIVE,
+            lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+        )
+        relocation.addend = array.array[0]
+        elf.add_dynamic_relocation(relocation)
+        array.append(array.array[0])
+
+    output = tmp_path / "libnl.so"
+    elf.write(output)
+    new = parse_elf(output)
+    check_layout(new)
+
+    relr = {r.address for r in new.relocations if r.is_relatively_encoded}
+    packed = _packed_relocations(new)
+    for tag in (TAG.INIT_ARRAY, TAG.FINI_ARRAY):
+        entry = new.get(tag)
+        assert isinstance(entry, lief.ELF.DynamicEntryArray)
+        last = entry.value + (len(entry.array) - 1) * 8
+        assert relr.issuperset(range(entry.value, last, 8))
+        assert (last, entry.array[0], RELATIVE) in packed
+
+
+def test_relocated_array_without_relocation(tmp_path: Path):
+    """An appended slot does not take the relocation of the array it overlaps."""
+    TAG = lief.ELF.DynamicEntry.TAG
+    elf = parse_elf("ELF/libnl.so")
+    ptr_size = 8
+
+    init = elf.get(TAG.INIT_ARRAY)
+    assert isinstance(init, lief.ELF.DynamicEntryArray)
+
+    fini = elf.get(TAG.FINI_ARRAY)
+    assert isinstance(fini, lief.ELF.DynamicEntryArray)
+
+    assert fini.value + len(fini.array) * ptr_size == init.value
+
+    nb_relocations = len(elf.relocations)
+    fini.append(fini.array[0])
+
+    output = tmp_path / "libnl.so"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    new_init = new.get(TAG.INIT_ARRAY)
+    assert isinstance(new_init, lief.ELF.DynamicEntryArray)
+
+    new_fini = new.get(TAG.FINI_ARRAY)
+    assert isinstance(new_fini, lief.ELF.DynamicEntryArray)
+
+    assert len(new_fini.array) == len(fini.array)
+    assert len(new.relocations) == nb_relocations
+
+    relr = {r.address for r in new.relocations if r.is_relatively_encoded}
+
+    init_end = new_init.value + len(new_init.array) * ptr_size
+    assert relr.issuperset(range(new_init.value, init_end, ptr_size))
+
+    appended = new_fini.value + (len(new_fini.array) - 1) * ptr_size
+    assert relr.issuperset(range(new_fini.value, appended, ptr_size))
+    assert new.get_relocation(appended) is None

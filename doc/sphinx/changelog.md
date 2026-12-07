@@ -84,6 +84,9 @@
     bss-like (e.g. linked by lld)
   * Fix ``BINARY_END``, which overwrite ``.interp`` in the binaries that have a
     ``PT_PHDR`` segment
+  * Fix the relocations of an array that is extended over the array that follows it
+    (e.g. ``.fini_array`` right before ``.init_array``): the slots of both arrays
+    keep their own relocation.
 
 :COFF:
 

@@ -45,6 +45,7 @@
 #include <iterator>
 #include <optional>
 
+#include "ELF/SizingInfo.hpp"
 #include "ELF/Structures.hpp"
 #include "Layout.hpp"
 #include "internal_utils.hpp"
@@ -1766,6 +1767,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
     struct array_t {
       DynamicEntry::TAG tag = DynamicEntry::TAG::UNKNOWN;
       uint64_t address = 0;
+      uint64_t original_size = 0;
       uint64_t relocated_size = 0;
       uint64_t segment_offset = 0;
     };
@@ -1778,12 +1780,17 @@ class LIEF_LOCAL ExeLayout : public Layout {
       return {};
     }
 
+    const sizing_info_t& original = *binary_->sizing_info_;
+
     // This follows the same order as the content of "RW-Segment"
     // which starts write these array after the (relocated) PT_DYNAMIC
     std::array entries{
-        array_t{DynamicEntry::TAG::INIT_ARRAY, 0, init_size_, 0},
-        array_t{DynamicEntry::TAG::PREINIT_ARRAY, 0, preinit_size_, 0},
-        array_t{DynamicEntry::TAG::FINI_ARRAY, 0, fini_size_, 0},
+        array_t{DynamicEntry::TAG::INIT_ARRAY, 0, original.init_array, init_size_,
+                0},
+        array_t{DynamicEntry::TAG::PREINIT_ARRAY, 0, original.preinit_array,
+                preinit_size_, 0},
+        array_t{DynamicEntry::TAG::FINI_ARRAY, 0, original.fini_array, fini_size_,
+                0},
     };
 
     uint64_t segment_offset = dynamic_size_;
@@ -1799,26 +1806,124 @@ class LIEF_LOCAL ExeLayout : public Layout {
       segment_offset += entry.relocated_size;
     }
 
-    moved_relocation_map_t moved;
+    // The address is the only link between a relocation and its slot. If two
+    // arrays are adjacent, an appended slot has the address of the first slot of
+    // the next array in the original layout:
+    //
+    //              .fini_array         .init_array
+    //         +---------+---------+---------+---------+
+    //   slot  | fini[0] | fini[1] | init[0] | init[1] |
+    //         +---------+---------+---------+---------+
+    //   reloc |   F0    |   F1    |   I0    |   I1    |
+    //         +---------+---------+---------+---------+
+    //   addr   0x100     0x108     0x110     0x118     0x120
+    //                              ^                   ^
+    //                              |                   |
+    //                              fini[2]             init[2]
+    //                              (appended)          (appended)
+    const auto is_original_addr = [&entries](uint64_t address) {
+      return std::any_of(entries.begin(), entries.end(),
+                         [address](const array_t& entry) {
+                           return entry.address <= address &&
+                                  address - entry.address < entry.original_size;
+                         });
+    };
 
-    std::unordered_map<uint64_t, Relocation*> relocations_by_address;
+    const auto is_relocated_slot = [&entries](uint64_t address) {
+      return std::any_of(entries.begin(), entries.end(),
+                         [address](const array_t& entry) {
+                           return entry.address <= address &&
+                                  address - entry.address < entry.relocated_size;
+                         });
+    };
+
+    std::vector<Relocation*> relocations;
     for (const std::unique_ptr<Relocation>& R : binary_->relocations_) {
-      relocations_by_address[R->address()] = R.get();
+      if (is_relocated_slot(R->address())) {
+        relocations.push_back(R.get());
+      }
     }
+
+    // Relocations that share the same address must stay in insertion order:
+    //
+    //   0x110: [ first, ..., latest ]
+    //              |           |
+    //              |           +--> appended slot: fini[2]
+    //              +--------------> original slot: init[0]
+    //
+    // That way we can infer if the relocation is the original one or if it's a
+    // new one.
+    // NOTE(romain): this is not ideal and we should seek to be (more) explicit.
+    //               In the meantime, we use this implicit inference
+    std::stable_sort(relocations.begin(), relocations.end(),
+                     [](const Relocation* lhs, const Relocation* rhs) {
+                       return lhs->address() < rhs->address();
+                     });
+
+    moved_relocation_map_t moved;
 
     const uint64_t entry_size = binary_->ptr_size();
 
-    for (array_t& entry : entries) {
+    // If both arrays are extended and the user added a relocation for each
+    // appended slot, then init[0] and fini[2] share [I0, F2] in the original
+    // layout. Each slot takes its own relocation:
+    //
+    //                             new R/W segment
+    //         +---------+---------+---------+---------+---------+---------+
+    //   slot  | init[0] | init[1] | init[2] | fini[0] | fini[1] | fini[2] |
+    //         +---------+---------+---------+---------+---------+---------+
+    //   reloc |   I0    |   I1    |   I2    |   F0    |   F1    |   F2    |
+    //         +---------+---------+---------+---------+---------+---------+
+    //   addr   0x900     0x908     0x910     0x918     0x920     0x928
+    //
+    // If only .fini_array is extended and the user didn't add a relocation, then
+    // init[0] and fini[2] share [I0] in the original layout. init[0] keeps it:
+    //
+    //                new R/W segment               not relocated
+    //         +---------+---------+---------+   +---------+---------+
+    //   slot  | fini[0] | fini[1] | fini[2] |   | init[0] | init[1] |
+    //         +---------+---------+---------+   +---------+---------+
+    //   reloc |   F0    |   F1    | missing |   |   I0    |   I1    |
+    //         +---------+---------+---------+   +---------+---------+
+    //   addr   0x900     0x908     0x910         0x110     0x118
+    for (const array_t& entry : entries) {
       for (uint64_t offset = 0; offset < entry.relocated_size;
            offset += entry_size)
       {
-        auto it = relocations_by_address.find(entry.address + offset);
-        if (it == relocations_by_address.end()) {
+        const uint64_t address = entry.address + offset;
+
+        auto first =
+            std::lower_bound(relocations.begin(), relocations.end(), address,
+                             [](const Relocation* R, uint64_t addr) {
+                               return R->address() < addr;
+                             });
+        auto last =
+            std::find_if(first, relocations.end(), [address](const Relocation* R) {
+              return R->address() != address;
+            });
+
+        const bool is_appended = offset >= entry.original_size;
+
+        if (is_appended) {
+          // The first relocation belongs to the original slot (I0 for init[0])
+          if (first != last && is_original_addr(address)) {
+            ++first;
+          }
+
+          // Already taken by the appended slot of another array
+          while (first != last && moved.count(*std::prev(last)) > 0) {
+            --last;
+          }
+        }
+
+        if (first == last) {
           LIEF_ERR("Missing relocation for {}[{:d}]", to_string(entry.tag),
                    offset / entry_size);
           continue;
         }
-        moved[it->second] = entry.segment_offset + offset;
+
+        Relocation* R = is_appended ? *std::prev(last) : *first;
+        moved[R] = entry.segment_offset + offset;
       }
     }
 
