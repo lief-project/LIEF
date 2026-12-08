@@ -288,13 +288,6 @@ bool LayoutChecker::check_opt_header() {
                  to_string(arch));
   }
 
-  // This check is not accurate (c.f. PE64_x86-64_binary_winhello64-mingw.exe)
-  if (false) {
-    if (opt_hdr.major_linker_version() < 3 && opt_hdr.major_linker_version() < 5) {
-      return error("Bad linker version");
-    }
-  }
-
   if ((file_alignment & 0x1ff) != 0 && file_alignment != section_alignment) {
     return error("Bad consistency between file/section alignment");
   }
