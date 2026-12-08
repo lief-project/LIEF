@@ -52,3 +52,28 @@ def test_resolve_ordinal():
     new_imp = cast(lief.PE.Import, lief.PE.resolve_ordinals(imp))
     assert new_imp.entries[0].name == "SysAllocString"
     assert new_imp.entries[1].name == "VariantClear"
+
+
+def test_partially_resolve_wordpad_imports():
+    pe = parse_pe("PE/PE64_x86-64_binary_wordpad.exe")
+
+    shlwapi = pe.get_import("SHLWAPI.dll")
+    assert shlwapi is not None
+
+    def symbols(imp: lief.PE.Import) -> list[int | str | bytes]:
+        return [
+            entry.ordinal if entry.is_ordinal else entry.name for entry in imp.entries
+        ]
+
+    original = symbols(shlwapi)
+    assert [symbol for symbol in original if isinstance(symbol, int)] == [158, 628, 231]
+
+    # WordPad mixes named imports with ordinals missing from the lookup table.
+    assert isinstance(lief.PE.resolve_ordinals(shlwapi, strict=True), lief.lief_errors)
+
+    resolved = lief.PE.resolve_ordinals(shlwapi)
+    assert isinstance(resolved, lief.PE.Import)
+    assert symbols(resolved) == [
+        "StrCmpICW" if symbol == 158 else symbol for symbol in original
+    ]
+    assert symbols(shlwapi) == original
