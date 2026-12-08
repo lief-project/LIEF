@@ -123,3 +123,16 @@ def test_section_table():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "The section table is beyond the image size"
+
+
+@pytest.mark.private
+def test_low_alignment():
+    pe = parse_pe("private/PE/no_sections_0x200_0x2000.exe")
+
+    pe.header.machine = lief.PE.Header.MACHINE_TYPES.ARMNT
+    pe.optional_header.add(DLL_CHARACTERISTICS.DYNAMIC_BASE)
+    pe.optional_header.add(DLL_CHARACTERISTICS.NX_COMPAT)
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Section alignment must be at least a page for ARMNT"

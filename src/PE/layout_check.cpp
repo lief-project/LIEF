@@ -283,6 +283,11 @@ bool LayoutChecker::check_opt_header() {
     return error("Section alignment must be larger than file alignment");
   }
 
+  if (section_alignment < DEFAULT_PAGE_SIZE && !is_legacy_arch()) {
+    return error("Section alignment must be at least a page for {}",
+                 to_string(arch));
+  }
+
   // This check is not accurate (c.f. PE64_x86-64_binary_winhello64-mingw.exe)
   if (false) {
     if (opt_hdr.major_linker_version() < 3 && opt_hdr.major_linker_version() < 5) {
