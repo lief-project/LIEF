@@ -1,3 +1,4 @@
+import struct
 from pathlib import Path
 from typing import cast
 
@@ -434,4 +435,34 @@ def test_core_remap_executable_path(sample: str):
     # The page size, address ranges, file offsets and other paths must survive.
     assert bytes(mapped_files.description) == original.replace(
         device_path.encode() + b"\0", symbol_path.encode() + b"\0"
+    )
+
+
+@pytest.mark.parametrize(
+    "sample", ["ELF32_x86_core_hello.core", "ELF64_x86-64_core_hello.core"]
+)
+def test_core_redact_process_name_and_args(sample: str):
+    core = parse_elf(f"ELF/{sample}")
+
+    note = core[lief.ELF.Note.TYPE.CORE_PRPSINFO]
+    assert isinstance(note, lief.ELF.CorePrPsInfo)
+
+    info = note.info
+    assert info is not None
+
+    # NT_PRPSINFO ends with pr_fname[16] and pr_psargs[80] on both ELF classes.
+    text_fields = struct.Struct("16s80s")
+    process_metadata = bytes(note.description)[: -text_fields.size]
+
+    info.filename = "background-worker"
+    info.args = "background-worker --batch"
+    note.info = info
+
+    rebuilt = lief.ELF.parse(core.write_to_bytes())
+    assert rebuilt is not None
+
+    updated = rebuilt[lief.ELF.Note.TYPE.CORE_PRPSINFO]
+    assert isinstance(updated, lief.ELF.CorePrPsInfo)
+    assert bytes(updated.description) == process_metadata + text_fields.pack(
+        b"background-worker", b"background-worker --batch"
     )
