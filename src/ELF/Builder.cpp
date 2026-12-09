@@ -179,6 +179,13 @@ ok_error_t Builder::build_empty_symbol_gnuhash() {
   return ok();
 }
 
+Section* Builder::dynamic_table_section() {
+  if (Section* section = binary_->dynamic_section()) {
+    return section;
+  }
+  return binary_->get_section(".dynamic");
+}
+
 ok_error_t Builder::update_note_section(const Note& note,
                                         std::set<const Note*>& notes) {
   Segment* segment_note = binary_->get(Segment::TYPE::NOTE);

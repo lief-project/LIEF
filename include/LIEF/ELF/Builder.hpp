@@ -175,6 +175,8 @@ class LIEF_API Builder {
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_dynamic_section();
 
+  LIEF_LOCAL Section* dynamic_table_section();
+
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_dynamic_symbols();
 

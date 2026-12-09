@@ -1293,7 +1293,7 @@ ok_error_t Builder::build_dynamic_section() {
   std::vector<uint8_t> raw = dynamic_table_raw.raw();
 
   // Update the dynamic section if present
-  if (Section* dynamic_section = binary_->get_section(".dynamic")) {
+  if (Section* dynamic_section = dynamic_table_section()) {
     dynamic_section->content(raw);
   } else {
     LIEF_INFO(

@@ -1489,3 +1489,54 @@ def test_sections_shift_lld(tmp_path: Path):
 
     code = f"import ctypes; assert ctypes.CDLL({output.as_posix()!r}).add(1, 2) == 6"
     subprocess.check_call([sys.executable, "-c", code], timeout=60)
+
+
+def test_dynamic_section_name(tmp_path: Path):
+    DYNAMIC_SEGMENT = lief.ELF.Segment.TYPE.DYNAMIC
+    DYNAMIC_SECTION = lief.ELF.Section.TYPE.DYNAMIC
+
+    def _mapped_offset(elf: lief.ELF.Binary, segment: lief.ELF.Segment) -> int:
+        offset = elf.virtual_address_to_offset(segment.virtual_address)
+        assert isinstance(offset, int)
+        return offset
+
+    def _assert_table_is_mapped(elf: lief.ELF.Binary):
+        """
+        Check that PT_DYNAMIC and the SHT_DYNAMIC section both reference the file
+        location from which the loader maps the dynamic table
+        """
+        segment = elf.get(DYNAMIC_SEGMENT)
+        assert segment is not None
+
+        section = elf.get(DYNAMIC_SECTION)
+        assert section is not None
+
+        assert segment.file_offset == _mapped_offset(elf, segment)
+        assert section.file_offset == segment.file_offset
+        assert section.virtual_address == segment.virtual_address
+        assert section.size == segment.physical_size
+        assert bytes(section.content) == bytes(segment.content)
+
+    elf = parse_elf("ELF/ELF64_x86-64_binary_hello-cpp.bin")
+
+    section = elf.get(DYNAMIC_SECTION)
+    assert section is not None
+    section.name = ".dyn"
+
+    elf.add_library("libfoo.so")
+
+    output = tmp_path / "dynamic_section_name.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    assert new.get_section(".dynamic") is None
+    assert new.libraries == [
+        "libfoo.so",
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+    ]
+    _assert_table_is_mapped(new)
