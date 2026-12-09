@@ -895,7 +895,7 @@ bool LayoutChecker::check_relocations() {
   uint64_t computed_size = 0;
 
   for (const Relocation& R : relocations) {
-    if (R.block_size() % 4) {
+    if (R.block_size() % sizeof(uint16_t) != 0) {
       return error("Relocation block {:#x} is not correctly aligned",
                    R.virtual_address());
     }

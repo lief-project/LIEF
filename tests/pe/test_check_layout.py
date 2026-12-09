@@ -5,6 +5,7 @@ from utils import parse_pe
 
 CHARACTERISTICS = lief.PE.Header.CHARACTERISTICS
 DLL_CHARACTERISTICS = lief.PE.OptionalHeader.DLL_CHARACTERISTICS
+BASE_RELOCATION_TABLE = lief.PE.DataDirectory.TYPES.BASE_RELOCATION_TABLE
 
 
 def test_appcontainer():
@@ -136,3 +137,27 @@ def test_low_alignment():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Section alignment must be at least a page for ARMNT"
+
+
+def test_relocation_block_size():
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+
+    relocation_dir = pe.data_directory(BASE_RELOCATION_TABLE)
+    assert relocation_dir is not None
+
+    block = pe.relocations[0]
+    assert block.block_size % 4 == 0
+
+    block.add_entry(lief.PE.RelocationEntry(0, lief.PE.RelocationEntry.BASE_TYPES.ABS))
+    block.block_size += 2
+    relocation_dir.size += 2
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    block.block_size += 1
+    relocation_dir.size += 1
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Relocation block 0x2000 is not correctly aligned"
