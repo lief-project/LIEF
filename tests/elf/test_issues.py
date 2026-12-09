@@ -291,3 +291,20 @@ def test_zero_bucket_gnu_hash(tmp_path: Path):
     elf.write(output)
 
     assert lief.ELF.parse(output) is not None
+
+
+@pytest.mark.private
+def test_1268(tmp_path: Path):
+    """Test case for lief-project/LIEF#1268"""
+
+    elf = parse_elf("private/ELF/libsqlcipher_issue_1268.so")
+    elf.add_library("libgadget32.so")
+
+    output = tmp_path / "libsqlcipher_patched.so"
+    elf.write(output)
+
+    new = parse_elf(output)
+
+    check_layout(new)
+
+    assert "libgadget32.so" in {lib for lib in new.libraries}

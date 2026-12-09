@@ -40,6 +40,43 @@ LOOKUP_RW[0]: 0
 LOOKUP_RW[1]: 11111111
 """
 
+DYNAMIC_SEGMENT = lief.ELF.Segment.TYPE.DYNAMIC
+DYNAMIC_SECTION = lief.ELF.Section.TYPE.DYNAMIC
+
+
+def _mapped_offset(elf: lief.ELF.Binary, segment: lief.ELF.Segment) -> int:
+    """
+    File offset from which the loader maps the given segment. When PT_LOAD
+    segments overlap, the last one wins.
+    """
+    address = segment.virtual_address
+    wrappers = [
+        load
+        for load in elf.segments
+        if load.type == lief.ELF.Segment.TYPE.LOAD
+        and load.virtual_address <= address < load.virtual_address + load.virtual_size
+    ]
+    assert len(wrappers) > 0
+    return wrappers[-1].file_offset + address - wrappers[-1].virtual_address
+
+
+def _assert_table_is_mapped(elf: lief.ELF.Binary):
+    """
+    Check that PT_DYNAMIC and the SHT_DYNAMIC section both reference the file
+    location from which the loader maps the dynamic table
+    """
+    segment = elf.get(DYNAMIC_SEGMENT)
+    assert segment is not None
+
+    section = elf.get(DYNAMIC_SECTION)
+    assert section is not None
+
+    assert segment.file_offset == _mapped_offset(elf, segment)
+    assert section.file_offset == segment.file_offset
+    assert section.virtual_address == segment.virtual_address
+    assert section.size == segment.physical_size
+    assert bytes(section.content) == bytes(segment.content)
+
 
 def _sections_content(elf: lief.ELF.Binary) -> list[bytes]:
     return [
@@ -1492,30 +1529,6 @@ def test_sections_shift_lld(tmp_path: Path):
 
 
 def test_dynamic_section_name(tmp_path: Path):
-    DYNAMIC_SEGMENT = lief.ELF.Segment.TYPE.DYNAMIC
-    DYNAMIC_SECTION = lief.ELF.Section.TYPE.DYNAMIC
-
-    def _mapped_offset(elf: lief.ELF.Binary, segment: lief.ELF.Segment) -> int:
-        offset = elf.virtual_address_to_offset(segment.virtual_address)
-        assert isinstance(offset, int)
-        return offset
-
-    def _assert_table_is_mapped(elf: lief.ELF.Binary):
-        """
-        Check that PT_DYNAMIC and the SHT_DYNAMIC section both reference the file
-        location from which the loader maps the dynamic table
-        """
-        segment = elf.get(DYNAMIC_SEGMENT)
-        assert segment is not None
-
-        section = elf.get(DYNAMIC_SECTION)
-        assert section is not None
-
-        assert segment.file_offset == _mapped_offset(elf, segment)
-        assert section.file_offset == segment.file_offset
-        assert section.virtual_address == segment.virtual_address
-        assert section.size == segment.physical_size
-        assert bytes(section.content) == bytes(segment.content)
 
     elf = parse_elf("ELF/ELF64_x86-64_binary_hello-cpp.bin")
 
@@ -1539,4 +1552,90 @@ def test_dynamic_section_name(tmp_path: Path):
         "libgcc_s.so.1",
         "libc.so.6",
     ]
+    _assert_table_is_mapped(new)
+
+
+@pytest.mark.private
+def test_dynamic_table_copy(tmp_path: Path):
+    elf = parse_elf("private/ELF/dynamic_table_copy.elf")
+    check_layout(elf)
+
+    pt_dynamic = elf.get(DYNAMIC_SEGMENT)
+    assert pt_dynamic is not None
+
+    assert pt_dynamic.file_offset != _mapped_offset(elf, pt_dynamic)
+
+    nb_entries = len(elf.dynamic_entries)
+    assert nb_entries == 6
+
+    elf.add_library("libfoo.so")
+
+    output = tmp_path / "dynamic_table_copy_patched.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    assert new.libraries == ["libfoo.so"]
+    assert len(new.dynamic_entries) == nb_entries + 1
+
+    _assert_table_is_mapped(new)
+
+
+def test_dynamic_invalid_offset(tmp_path: Path):
+    elf = parse_elf("ELF/issue_dynamic_table.elf")
+
+    pt_dynamic = elf.get(DYNAMIC_SEGMENT)
+    assert pt_dynamic is not None
+
+    assert pt_dynamic.file_offset == 0xFFFFFFFFFFFFFFFF
+
+    nb_entries = len(elf.dynamic_entries)
+    assert nb_entries == 28
+
+    elf.add_library("libfoo.so")
+
+    output = tmp_path / "issue_dynamic_table.elf"
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    assert new.libraries == ["libfoo.so", "libselinux.so.1", "libc.so.6"]
+    assert len(new.dynamic_entries) == nb_entries + 1
+
+    _assert_table_is_mapped(new)
+
+
+def test_dynamic_overlapping_load_segments(tmp_path: Path):
+    elf = parse_elf("ELF/ELF32_x86_library_libshellx.so")
+
+    # Special case: the dynamic table is wrapped by two LOAD segments at
+    # different file offsets
+    pt_dynamic = elf.get(DYNAMIC_SEGMENT)
+    assert pt_dynamic is not None
+
+    assert pt_dynamic.file_offset == _mapped_offset(elf, pt_dynamic)
+    assert pt_dynamic.file_offset != elf.virtual_address_to_offset(
+        pt_dynamic.virtual_address
+    )
+
+    libraries = list(elf.libraries)
+    nb_entries = len(elf.dynamic_entries)
+
+    lib = libraries[-1]
+    assert isinstance(lib, str)
+
+    elf.remove_library(lib)
+    elf.add_library("libfoo.so")
+
+    assert len(elf.dynamic_entries) == nb_entries
+
+    output = tmp_path / "libshellx.so"
+    elf.write(output)
+
+    new = parse_elf(output)
+
+    assert new.libraries == ["libfoo.so", *libraries[:-1]]
+
     _assert_table_is_mapped(new)

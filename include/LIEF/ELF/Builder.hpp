@@ -35,6 +35,7 @@ class Note;
 class DynamicEntryArray;
 class DynamicEntry;
 class Section;
+class Segment;
 class ExeLayout;
 class ObjectFileLayout;
 class Layout;
@@ -176,6 +177,8 @@ class LIEF_API Builder {
   LIEF_LOCAL ok_error_t build_dynamic_section();
 
   LIEF_LOCAL Section* dynamic_table_section();
+
+  LIEF_LOCAL void update_dynamic_location(Segment& pt_dynamic);
 
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_dynamic_symbols();

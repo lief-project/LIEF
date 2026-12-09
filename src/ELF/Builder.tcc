@@ -297,7 +297,10 @@ ok_error_t Builder::build_exe_lib() {
     }
   }
 
-  if (binary_->has(Segment::TYPE::DYNAMIC) && config_.dynamic_section) {
+  if (Segment* pt_dynamic = binary_->get(Segment::TYPE::DYNAMIC);
+      pt_dynamic != nullptr && config_.dynamic_section)
+  {
+    update_dynamic_location(*pt_dynamic);
     const size_t dynamic_needed_size = layout->dynamic_size<ELF_T>();
     const uint64_t osize = binary_->sizing_info_->dynamic;
     const bool should_relocate = dynamic_needed_size > osize ||

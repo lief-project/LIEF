@@ -29,6 +29,7 @@
 #include "Builder.tcc"
 #include "endianness.hpp"
 
+#include "ELF/elf_utils.hpp"
 #include "ExeLayout.hpp"
 #include "ObjectFileLayout.hpp"
 
@@ -184,6 +185,46 @@ Section* Builder::dynamic_table_section() {
     return section;
   }
   return binary_->get_section(".dynamic");
+}
+
+void Builder::update_dynamic_location(Segment& pt_dynamic) {
+  const Segment* load = get_dynamic_load_segment(*binary_, pt_dynamic);
+  if (load == nullptr) {
+    return;
+  }
+
+  const uint64_t rel_offset =
+      pt_dynamic.virtual_address() - load->virtual_address();
+  const uint64_t mapped_offset = load->file_offset() + rel_offset;
+  const uint64_t file_offset = pt_dynamic.file_offset();
+
+  if (mapped_offset == file_offset) {
+    return;
+  }
+
+  const uint64_t table_size = pt_dynamic.physical_size();
+  const uint64_t backed_size = load->content().size();
+  const bool is_file_backed = table_size > 0 && rel_offset <= backed_size &&
+                              table_size <= backed_size - rel_offset;
+
+  if (!is_file_backed) {
+    LIEF_DEBUG("The dynamic table mapped at {:#x} is not backed by the file",
+               pt_dynamic.virtual_address());
+    return;
+  }
+
+  LIEF_DEBUG("The dynamic table is mapped from the offset {:#x}: moving "
+             "PT_DYNAMIC from {:#x}",
+             mapped_offset, file_offset);
+
+  pt_dynamic.file_offset(mapped_offset);
+  const bool has_moved = pt_dynamic.file_offset() == mapped_offset;
+
+  if (Section* section = dynamic_table_section(); section != nullptr && has_moved)
+  {
+    section->virtual_address(pt_dynamic.virtual_address());
+    section->offset(mapped_offset);
+  }
 }
 
 ok_error_t Builder::update_note_section(const Note& note,
