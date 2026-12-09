@@ -867,6 +867,9 @@ pub struct Flags<'a> {
 }
 
 impl Flags<'_> {
+    // Must be sync with `include/LIEF/ELF/DynamicEntryFlags.hpp`
+    const DT_FLAGS_1_DISCRIMINANT: u64 = 0x100000000;
+
     pub fn flags(&self) -> DtFlags {
         DtFlags::from(self.ptr.flags())
     }
@@ -885,6 +888,16 @@ impl Flags<'_> {
 
     pub fn create_dt_flag_1(value: u64) -> Self {
         Self::from_ffi(ffi::ELF_DynamicEntryFlags::create_dt_flag_1(value))
+    }
+
+    /// Create a `DT_FLAGS_1/DT_FLAGS` from [`DtFlags`].
+    pub fn create(flag: DtFlags) -> Self {
+        let value = u64::from(flag);
+        if value & Self::DT_FLAGS_1_DISCRIMINANT == 0 {
+            Self::create_dt_flag(value)
+        } else {
+            Self::create_dt_flag_1(value & !Self::DT_FLAGS_1_DISCRIMINANT)
+        }
     }
 }
 

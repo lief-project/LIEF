@@ -403,6 +403,21 @@ fn test_section_segment_setters() {
 }
 
 #[test]
+fn test_dynamic_flags_create() {
+    use dynamic::DtFlags;
+
+    let flags = dynamic::Flags::create(DtFlags::ORIGIN | DtFlags::BIND_NOW);
+    assert_eq!(flags.tag(), dynamic::Tag::FLAGS);
+    assert_eq!(flags.value(), 0x9);
+    assert_eq!(flags.flags(), DtFlags::ORIGIN | DtFlags::BIND_NOW);
+
+    let flags_1 = dynamic::Flags::create(DtFlags::NOW | DtFlags::NODEFLIB);
+    assert_eq!(flags_1.tag(), dynamic::Tag::FLAGS_1);
+    assert_eq!(flags_1.value(), 0x801);
+    assert_eq!(flags_1.flags(), DtFlags::NOW | DtFlags::NODEFLIB);
+}
+
+#[test]
 fn test_remove_segment_section_if() {
     let path = utils::get_elf_sample("ELF64_x86-64_binary_hello-c.bin").unwrap();
     let mut elf = lief::elf::Binary::parse(path).unwrap();
