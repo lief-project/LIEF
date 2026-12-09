@@ -17,6 +17,7 @@
 #include <cctype>
 #include <charconv>
 #include <iterator>
+#include <limits>
 #include <numeric>
 #include <sstream>
 
@@ -4127,10 +4128,10 @@ uint64_t Binary::page_size() const {
 }
 
 uint64_t Binary::layout_pagesize() const {
-  uint64_t alignment = 0;
+  uint64_t alignment = std::numeric_limits<uint64_t>::max();
   for (const Segment& segment : segments()) {
     if (segment.is_load()) {
-      alignment = std::max(alignment, segment.alignment());
+      alignment = std::min(alignment, segment.alignment());
     }
   }
 

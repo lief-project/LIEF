@@ -6,7 +6,7 @@ from textwrap import dedent
 import lief
 import pytest
 
-from utils import get_sample, parse_elf
+from utils import check_layout, get_sample, parse_elf
 
 
 def test_basic():
@@ -79,6 +79,26 @@ def test_page_sharing():
     res, err = lief.ELF.check_layout(elf)
     assert not res
     assert "share the same page" in err
+
+
+def test_page_sharing_mixed_alignments():
+    elf = parse_elf("ELF/libip4tc.so.2.0.0")
+    check_layout(elf)
+
+    loads = [s for s in elf.segments if s.type == lief.ELF.Segment.TYPE.LOAD]
+
+    assert [s.alignment for s in loads] == [0x10000, 0x10000]
+    assert loads[1].virtual_address == 0x1FB80
+
+    loads[0].virtual_size = 0x10100
+
+    res, err = lief.ELF.check_layout(elf)
+    assert not res
+    assert "share the same page" in err
+
+    loads[1].alignment = 0x1000
+
+    check_layout(elf)
 
 
 def test_pt_phdr_wrap():
