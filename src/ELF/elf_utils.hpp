@@ -24,6 +24,9 @@ class BinaryStream;
 }
 
 namespace LIEF::ELF {
+class Binary;
+class Segment;
+
 struct elf_file_info_t {
   uintptr_t imagebase = -1llu;
   uint64_t end_address = 0;
@@ -42,4 +45,7 @@ struct elf_file_info_t {
 };
 
 std::optional<elf_file_info_t> get_info(BinaryStream& strm);
+
+const Segment* get_dynamic_load_segment(const Binary& elf,
+                                        const Segment& pt_dynamic);
 }

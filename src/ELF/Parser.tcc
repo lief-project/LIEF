@@ -44,6 +44,7 @@
 #include "ELF/DataHandler/Handler.hpp"
 #include "ELF/SizingInfo.hpp"
 #include "ELF/Structures.hpp"
+#include "ELF/elf_utils.hpp"
 
 #include "Object.tcc"
 
@@ -192,43 +193,18 @@ ok_error_t Parser::parse_dyn_table(Segment& pt_dyn) {
   // preferred since it uses a more accurate representation.
   // (c.f. samples `issue_dynamic_table.elf` provided by @lebr0nli)
   using Elf_Off = typename ELF_T::Elf_Off;
-  std::vector<Segment*> segments;
 
-  // Find the PT_LOAD segment that wraps the PT_DYNAMIC table.
-  // As demonstrated in the library: ELF32_x86_library_libshellx.so
-  // we need to consider overlapping segments and take the "latest" one since
-  // this is what the loader would do.
-  for (const std::unique_ptr<Segment>& segment : binary_->segments_) {
-    if (!segment->is_load()) {
-      continue;
-    }
-    const uint64_t dyn_start = pt_dyn.virtual_address();
-    const uint64_t dyn_size = pt_dyn.virtual_size();
-    const uint64_t load_start = segment->virtual_address();
-    const uint64_t load_size = segment->virtual_size();
-    if (dyn_size == 0 || dyn_start < load_start) {
-      continue;
-    }
-
-    const uint64_t rel_offset = dyn_start - load_start;
-    if (rel_offset >= load_size || dyn_size > load_size - rel_offset) {
-      continue;
-    }
-    segments.push_back(segment.get());
-  }
+  const Segment* dyn_load_seg = get_dynamic_load_segment(*binary_, pt_dyn);
 
   binary_->sizing_info_->dynamic = pt_dyn.physical_size();
 
-  // Usually #segments is 1 but we might have > 1 for overlapping segments
-  LIEF_DEBUG("Nb segments: {}", segments.size());
-
-  if (segments.empty()) {
+  if (dyn_load_seg == nullptr) {
     // No PT_LOAD segment wrapping up the PT_DYNAMIC table
     const Elf_Off offset = pt_dyn.file_offset();
     ScopedStream scoped(*stream_, offset);
     return parse_dynamic_entries<ELF_T>(*scoped);
   }
-  const Segment& load_seg = *segments.back();
+  const Segment& load_seg = *dyn_load_seg;
   LIEF_DEBUG("Dynamic content wrapped by segment LOAD: [{:#018x}, {:#018x}] "
              "[{:#018x}, {:#018x}]",
              load_seg.virtual_address(),
