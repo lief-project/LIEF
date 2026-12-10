@@ -1594,13 +1594,9 @@ ok_error_t Builder::build_android_relocations() {
   auto& layout = static_cast<ExeLayout&>(*layout_);
   const size_t computed_size = layout.android_relocations_size<ELF_T>();
   const size_t new_size = layout.android_relocations_size<ELF_T>(/*force=*/true);
-  if (computed_size != new_size) {
-    if (computed_size < new_size) {
-      LIEF_ERR("New ANDROID_REL[A] is larger than the in-cache size");
-      return make_error_code(lief_errors::build_error);
-    }
-    LIEF_WARN("New ANDROID_REL[A] is smaller than the in-cache size. It might "
-              "require padding");
+  if (computed_size < new_size) {
+    LIEF_ERR("New ANDROID_REL[A] is larger than the in-cache size");
+    return make_error_code(lief_errors::build_error);
   }
 
   if (const DynamicEntry* entry = binary_->get(DynamicEntry::TAG::ANDROID_RELA)) {
