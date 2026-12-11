@@ -238,14 +238,18 @@ impl PatchContext {
             .get_many::<String>("allowed-rpath-prefixes")
             .into_iter()
             .flatten()
-            .flat_map(|path| path.split(':'))
+            .flat_map(|prefixes| split_colon(prefixes))
             .collect();
 
+        // Only consider the libraries that could be loaded by this binary
+        let ident = elf_ident(&self.elf);
+
         let mut found = vec![false; needed.len()];
-        let new_rpath: Vec<&str> = rpath
-            .split(':')
+        let new_rpath: Vec<&str> = split_colon(rpath)
+            .into_iter()
             .filter(|path| {
-                if path.starts_with("@") {
+                // Non-absolute entries (e.g. $ORIGIN) are kept as is
+                if !path.is_empty() && !path.starts_with('/') {
                     return true;
                 }
 
@@ -260,9 +264,22 @@ impl PatchContext {
 
                 let mut keep = false;
                 for (lib, lib_found) in needed.iter().zip(found.iter_mut()) {
-                    if !*lib_found && Path::new(path).join(lib).exists() {
+                    if *lib_found {
+                        continue;
+                    }
+                    let lib_path = Path::new(path).join(lib);
+                    if !lib_path.exists() {
+                        continue;
+                    }
+                    let lib_ident = lief::elf::parse(&lib_path).map(|elf| elf_ident(&elf));
+                    if lib_ident == Some(ident) {
                         *lib_found = true;
                         keep = true;
+                    } else {
+                        debug(&format!(
+                            "ignoring library '{}' because its ELF class or machine differs",
+                            lib_path.display()
+                        ));
                     }
                 }
                 if !keep {
@@ -566,6 +583,23 @@ fn write_file(path: &Path, content: &[u8]) -> Result<()> {
     file.write_all(content)
         .with_context(|| format!("can't write {path:?}"))?;
     Ok(())
+}
+
+fn split_colon(value: &str) -> Vec<&str> {
+    let mut parts: Vec<&str> = value.split(':').collect();
+    if parts.last() == Some(&"") {
+        parts.pop();
+    }
+    parts
+}
+
+fn elf_ident(elf: &lief::elf::Binary) -> (header::Class, header::ElfData, header::Arch) {
+    let header = elf.header();
+    (
+        header.identity_class(),
+        header.identity_data(),
+        header.machine_type(),
+    )
 }
 
 fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {

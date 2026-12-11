@@ -77,3 +77,37 @@ fn print_rpath_prints_an_empty_line_without_run_path() {
 
     assert_eq!(printed, "");
 }
+
+#[test]
+fn shrink_rpath_keeps_the_relative_directories() {
+    let ws = Workspace::new("shrink_rpath_keeps_the_relative_directories");
+    let libdir = ws.libfoo_dir("lib");
+    let run_path = format!("$ORIGIN/missing:{}", libdir.display());
+    let program = ws
+        .compile("main", MAIN_USING_FOO)
+        .link(&libdir, "foo")
+        .runpath(&run_path)
+        .build();
+
+    patchelf().arg("--shrink-rpath").arg(&program).succeeds();
+
+    assert_eq!(runpath_of(&program), Some(run_path));
+}
+
+#[test]
+fn shrink_rpath_ignores_the_files_that_the_binary_can_not_load() {
+    let ws = Workspace::new("shrink_rpath_ignores_the_files_that_the_binary_can_not_load");
+    let decoy = ws.path("decoy");
+    std::fs::create_dir_all(&decoy).unwrap();
+    std::fs::write(decoy.join("libfoo.so"), "INPUT(libfoo.so.1)\n").unwrap();
+    let libdir = ws.libfoo_dir("lib");
+    let program = ws
+        .compile("main", MAIN_USING_FOO)
+        .link(&libdir, "foo")
+        .runpath(format!("{}:{}", decoy.display(), libdir.display()))
+        .build();
+
+    patchelf().arg("--shrink-rpath").arg(&program).succeeds();
+
+    assert_eq!(runpath_of(&program), Some(libdir.display().to_string()));
+}

@@ -73,6 +73,11 @@ impl Compilation {
             .arg(format!("-Wl,-rpath,{value}"))
     }
 
+    pub fn runpath(self, value: impl Display) -> Self {
+        self.arg("-Wl,--enable-new-dtags")
+            .arg(format!("-Wl,-rpath,{value}"))
+    }
+
     pub fn build(mut self) -> PathBuf {
         let status = self.command.status().expect("can't run the C compiler");
         assert!(status.success(), "can't build {:?}", self.output);
