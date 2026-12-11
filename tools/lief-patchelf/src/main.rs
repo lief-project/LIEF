@@ -94,8 +94,24 @@ impl PatchContext {
         Ok(())
     }
 
+    /// Return the interpreter or an error if the binary does not use one
+    fn interpreter(&self) -> Result<String> {
+        if !self.elf.has_segment_type(segment::Type::INTERP) {
+            return Err(PatchElfError::Other(format!(
+                "{:?} has no PT_INTERP segment: it is most likely statically linked",
+                self.input
+            ))
+            .into());
+        }
+        Ok(self.elf.interpreter())
+    }
+
     fn update_interpreter(&mut self) -> Result<()> {
         if let Some(interpreter) = self.options.get_one::<String>("interpreter") {
+            if self.interpreter()? == *interpreter {
+                debug("given interpreter is already set");
+                return Ok(());
+            }
             self.elf.set_interpreter(interpreter);
             self.modified = true;
         }
@@ -122,7 +138,7 @@ impl PatchContext {
 
     fn process_print(&mut self) -> Result<()> {
         if self.options.get_flag("print-interpreter") {
-            println!("{}", self.elf.interpreter());
+            println!("{}", self.interpreter()?);
         }
 
         if self.options.get_flag("print-os-abi") {

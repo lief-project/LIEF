@@ -186,3 +186,7 @@ pub fn disable_gnu_stack(path: &Path) {
     content[gnu_stack..gnu_stack + 4].copy_from_slice(&PT_NULL.to_le_bytes());
     fs::write(path, content).unwrap();
 }
+
+pub fn interpreter_of(path: &Path) -> String {
+    parse(path).interpreter()
+}
