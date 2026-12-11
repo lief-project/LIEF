@@ -1,4 +1,5 @@
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -67,6 +68,11 @@ impl Compilation {
             .arg(format!("-l{library}"))
     }
 
+    pub fn rpath(self, value: impl Display) -> Self {
+        self.arg("-Wl,--disable-new-dtags")
+            .arg(format!("-Wl,-rpath,{value}"))
+    }
+
     pub fn build(mut self) -> PathBuf {
         let status = self.command.status().expect("can't run the C compiler");
         assert!(status.success(), "can't build {:?}", self.output);
@@ -81,12 +87,19 @@ pub struct Outcome {
 
 pub trait Expect {
     fn succeeds(&mut self) -> Outcome;
+    fn fails(&mut self) -> Outcome;
 }
 
 impl Expect for Command {
     fn succeeds(&mut self) -> Outcome {
         let (success, outcome) = run(self);
         assert!(success, "{self:?} failed: {}", outcome.stderr);
+        outcome
+    }
+
+    fn fails(&mut self) -> Outcome {
+        let (success, outcome) = run(self);
+        assert!(!success, "{self:?} succeeded: {}", outcome.stdout);
         outcome
     }
 }
@@ -104,6 +117,10 @@ pub fn patchelf() -> Command {
     Command::new(env!("CARGO_BIN_EXE_lief-patchelf"))
 }
 
+pub fn read(path: &Path) -> Vec<u8> {
+    fs::read(path).unwrap()
+}
+
 pub fn parse(path: &Path) -> lief::elf::Binary {
     lief::elf::Binary::parse(path).unwrap_or_else(|| panic!("can't parse {path:?}"))
 }
@@ -113,4 +130,17 @@ pub fn runpath_of(path: &Path) -> Option<String> {
         dynamic::Entries::RunPath(runpath) => Some(runpath.runpath()),
         _ => None,
     })
+}
+
+pub fn rpath_of(path: &Path) -> Option<String> {
+    parse(path).dynamic_entries().find_map(|entry| match entry {
+        dynamic::Entries::Rpath(rpath) => Some(rpath.rpath()),
+        _ => None,
+    })
+}
+
+pub fn add_dt_runpath(path: &Path, value: &str) {
+    let mut elf = parse(path);
+    elf.add_dynamic_entry(&dynamic::RunPath::new(value));
+    elf.write(path);
 }

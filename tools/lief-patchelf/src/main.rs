@@ -18,21 +18,6 @@ use thiserror::Error;
 
 use common::version::get_lief_version;
 
-#[derive(Debug, Clone)]
-struct NeededLibrary {
-    pub name: String,
-    pub found: bool,
-}
-
-impl NeededLibrary {
-    pub fn new(name: &str) -> Self {
-        Self {
-            name: name.to_string(),
-            found: false,
-        }
-    }
-}
-
 static DEBUG: AtomicBool = AtomicBool::new(false);
 
 fn debug(msg: &str) {
@@ -254,206 +239,132 @@ impl PatchContext {
         Ok(())
     }
 
-    fn shrink_rpath(&mut self, allowed_rpath: &[String]) -> Result<()> {
-        let mut rpaths = Vec::new();
-        let mut deps = Vec::new();
+    /// Transform the given rpath to only keep the directories that contain the needed libraries
+    fn shrink_rpath(&self, rpath: &str, needed: &[String]) -> String {
+        let allowed_prefixes: Vec<&str> = self
+            .options
+            .get_many::<String>("allowed-rpath-prefixes")
+            .into_iter()
+            .flatten()
+            .flat_map(|path| path.split(':'))
+            .collect();
 
-        for entry in self.elf.dynamic_entries() {
-            match entry {
-                dynamic::Entries::RunPath(runpath) => {
-                    rpaths.push(runpath.runpath());
-                }
-                dynamic::Entries::Rpath(rpath) => {
-                    rpaths.push(rpath.rpath());
-                }
-                dynamic::Entries::Library(needed) => {
-                    deps.push(NeededLibrary::new(&needed.name()));
-                }
-                _ => {}
-            }
-        }
-
-        let mut new_rpath = Vec::new();
-        for rpath in rpaths.iter() {
-            for path in rpath.split(':') {
-                let mut keep_path = false;
+        let mut found = vec![false; needed.len()];
+        let new_rpath: Vec<&str> = rpath
+            .split(':')
+            .filter(|path| {
                 if path.starts_with("@") {
-                    new_rpath.push(path.to_string());
-                    continue;
+                    return true;
                 }
 
-                if !allowed_rpath.is_empty()
-                    && !allowed_rpath
-                        .iter()
-                        .any(|e| path == e || path.starts_with(e.as_str()))
+                if !allowed_prefixes.is_empty()
+                    && !allowed_prefixes.iter().any(|e| path.starts_with(e))
                 {
                     debug(&format!(
                         "removing directory '{path}' from RPATH because of non-allowed prefix"
                     ));
-                    continue;
+                    return false;
                 }
 
-                for dep in deps.iter_mut().filter(|e| !e.found) {
-                    let mut lib_path = PathBuf::from(path);
-                    lib_path.push(dep.name.clone());
-                    if lib_path.exists() {
-                        // TODO(romain): Check machine / ELF class
-                        dep.found = true;
-                        keep_path = true;
+                let mut keep = false;
+                for (lib, lib_found) in needed.iter().zip(found.iter_mut()) {
+                    if !*lib_found && Path::new(path).join(lib).exists() {
+                        *lib_found = true;
+                        keep = true;
                     }
                 }
-
-                if keep_path {
-                    new_rpath.push(path.to_string());
-                } else {
+                if !keep {
                     debug(&format!("removing directory '{path}' from RPATH"));
                 }
-            }
-        }
+                keep
+            })
+            .collect();
 
-        for entry in self.elf.dynamic_entries() {
-            match entry {
-                dynamic::Entries::RunPath(mut runpath) => {
-                    self.modified = true;
-                    runpath.set_runpath_with_value(
-                        &new_rpath.iter().map(String::as_str).collect::<Vec<&str>>(),
-                    );
-                }
-                dynamic::Entries::Rpath(mut rpath) => {
-                    self.modified = true;
-                    rpath.set_rpath_with_value(
-                        &new_rpath.iter().map(String::as_str).collect::<Vec<&str>>(),
-                    )
-                }
-                _ => {}
-            }
-        }
-
-        Ok(())
+        new_rpath.join(":")
     }
 
     fn update_rpath(&mut self) -> Result<()> {
-        if self.options.get_flag("remove-rpath") {
-            self.modified = true;
+        let mut rpath = None;
+        let mut runpath = None;
+        let mut needed = Vec::new();
+        for entry in self.elf.dynamic_entries() {
+            match entry {
+                dynamic::Entries::Rpath(e) => rpath = Some(e.rpath()),
+                dynamic::Entries::RunPath(e) => runpath = Some(e.runpath()),
+                dynamic::Entries::Library(lib) => needed.push(lib.name()),
+                _ => {}
+            }
+        }
+        let has_rpath = rpath.is_some();
+        let has_runpath = runpath.is_some();
+
+        let current = runpath.or(rpath);
+
+        let new_rpath: String = if self.options.get_flag("shrink-rpath") {
+            let Some(current) = &current else {
+                debug("no RPATH to shrink");
+                return Ok(());
+            };
+            self.shrink_rpath(current, &needed)
+        } else if self.options.get_flag("remove-rpath") {
+            if current.is_none() {
+                debug("no RPATH to delete");
+                return Ok(());
+            }
             self.elf.remove_dynamic_entries_by_tag(dynamic::Tag::RPATH);
             self.elf
                 .remove_dynamic_entries_by_tag(dynamic::Tag::RUNPATH);
-        }
+            self.modified = true;
 
-        // Make sure we have one rpath/runpath
-        let nb_rpath = self
-            .elf
-            .dynamic_entries()
-            .filter(|e| matches!(e, dynamic::Entries::Rpath(_)))
-            .count();
-        let nb_runpath = self
-            .elf
-            .dynamic_entries()
-            .filter(|e| matches!(e, dynamic::Entries::RunPath(_)))
-            .count();
-
-        if nb_rpath > 0 && nb_runpath > 0 {
-            return Err(PatchElfError::MixingRpathRunPath.into());
-        }
-
-        let force_rpath = self.options.get_flag("force-rpath");
-
-        if let Some(dynamic::Entries::RunPath(mut runpath)) =
-            self.elf.dynamic_entry_by_tag(dynamic::Tag::RUNPATH)
-        {
-            if let Some(new_runpaths) = self.options.get_many::<String>("add-rpath") {
-                self.modified = true;
-                for new_runpath in new_runpaths {
-                    runpath.append(new_runpath);
-                }
-            } else if let Some(new_path) = self.options.get_one::<String>("set-rpath") {
-                self.modified = true;
-                runpath.set_runpath(new_path);
-            }
-        } else if let Some(dynamic::Entries::Rpath(mut rpath)) =
-            self.elf.dynamic_entry_by_tag(dynamic::Tag::RPATH)
-        {
-            if let Some(new_rpaths) = self.options.get_many::<String>("add-rpath") {
-                self.modified = true;
-                for new_rpath in new_rpaths {
-                    rpath.append(new_rpath);
-                }
-            } else if let Some(new_path) = self.options.get_one::<String>("set-rpath") {
-                self.modified = true;
-                rpath.set_rpath(new_path);
-            }
-        } else if force_rpath {
-            let mut rpath = dynamic::Rpath::new("");
-            if let Some(new_rpaths) = self.options.get_many::<String>("add-rpath") {
-                self.modified = true;
-                for new_rpath in new_rpaths {
-                    rpath.append(new_rpath);
-                }
-            } else if let Some(new_path) = self.options.get_one::<String>("set-rpath") {
-                self.modified = true;
-                rpath.set_rpath(new_path);
-            }
-
-            if !rpath.rpath().is_empty() {
-                self.modified = true;
-                self.elf.add_dynamic_entry(&rpath);
-            }
+            return Ok(());
+        } else if let Some(value) = self.options.get_one::<String>("set-rpath") {
+            value.clone()
+        } else if let Some(paths) = self.options.get_many::<String>("add-rpath") {
+            current
+                .as_deref()
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .chain(paths.map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(":")
         } else {
-            let mut runpath = dynamic::RunPath::new("");
-            if let Some(new_rpaths) = self.options.get_many::<String>("add-rpath") {
-                self.modified = true;
-                for new_rpath in new_rpaths {
-                    runpath.append(new_rpath);
-                }
-            } else if let Some(new_path) = self.options.get_one::<String>("set-rpath") {
-                self.modified = true;
-                runpath.set_runpath(new_path);
-            }
-            if !runpath.runpath().is_empty() {
-                self.modified = true;
-                self.elf.add_dynamic_entry(&runpath);
-            }
-        }
+            return Ok(());
+        };
 
-        if !force_rpath {
-            let mut opt_rpath = None;
-            if let Some(dynamic::Entries::Rpath(rpath)) =
-                self.elf.dynamic_entry_by_tag(dynamic::Tag::RPATH)
-            {
-                opt_rpath = Some(rpath.rpath());
-            }
-            if let Some(rpath_str) = opt_rpath {
-                self.modified = true;
-                self.elf.remove_dynamic_entries_by_tag(dynamic::Tag::RPATH);
-                let runpath = dynamic::RunPath::new(&rpath_str);
-                self.elf.add_dynamic_entry(&runpath);
-            }
+        let (use_rpath, use_runpath) = if self.options.get_flag("force-rpath") {
+            (true, false)
         } else {
-            let mut opt_runpath = None;
-            if let Some(dynamic::Entries::RunPath(runpath)) =
-                self.elf.dynamic_entry_by_tag(dynamic::Tag::RUNPATH)
-            {
-                opt_runpath = Some(runpath.runpath());
-            }
-            if let Some(runpath_str) = opt_runpath {
-                self.modified = true;
-                self.elf
-                    .remove_dynamic_entries_by_tag(dynamic::Tag::RUNPATH);
-                let rpath = dynamic::Rpath::new(&runpath_str);
-                self.elf.add_dynamic_entry(&rpath);
-            }
+            (has_rpath && has_runpath, true)
+        };
+
+        if current.as_deref() == Some(new_rpath.as_str())
+            && use_rpath == has_rpath
+            && use_runpath == has_runpath
+        {
+            debug("RPATH is unchanged");
+            return Ok(());
         }
 
-        if self.options.get_flag("shrink-rpath") {
-            let mut allowed_rpath = Vec::new();
-            if let Some(allowed) = self.options.get_many::<String>("allowed-rpath-prefixes") {
-                for path in allowed {
-                    for spath in path.split(":") {
-                        allowed_rpath.push(spath.to_string());
-                    }
-                }
-            }
-            self.shrink_rpath(allowed_rpath.as_slice())?;
+        debug(&format!("new rpath is '{new_rpath}'"));
+        self.modified = true;
+        self.elf.dynamic_entries().for_each(|entry| match entry {
+            dynamic::Entries::Rpath(mut e) if use_rpath => e.set_rpath(&new_rpath),
+            dynamic::Entries::RunPath(mut e) if use_runpath => e.set_runpath(&new_rpath),
+            _ => {}
+        });
+
+        if !use_rpath {
+            self.elf.remove_dynamic_entries_by_tag(dynamic::Tag::RPATH);
+        } else if !has_rpath {
+            self.elf.add_dynamic_entry(&dynamic::Rpath::new(&new_rpath));
+        }
+
+        if !use_runpath {
+            self.elf
+                .remove_dynamic_entries_by_tag(dynamic::Tag::RUNPATH);
+        } else if !has_runpath {
+            self.elf
+                .add_dynamic_entry(&dynamic::RunPath::new(&new_rpath));
         }
 
         Ok(())
@@ -763,6 +674,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("set-rpath")
                 .long("set-rpath")
+                .conflicts_with("add-rpath")
                 .value_parser(resolve_args)
                 .help("Change the `DT_RUNPATH` of the executable or library to RUNPATH.")
                 .value_name("RUNPATH")
@@ -990,9 +902,6 @@ fn build_cli() -> Command {
 
 #[derive(Error, Debug)]
 pub enum PatchElfError {
-    #[error("MixingRpathRunPath")]
-    MixingRpathRunPath,
-
     #[error("'{0}' is missing")]
     Missing(String),
 
