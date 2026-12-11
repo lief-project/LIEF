@@ -49,3 +49,31 @@ fn set_rpath_conflicts_with_add_rpath() {
         .arg(&program)
         .fails();
 }
+
+#[test]
+fn print_rpath_prints_the_value_of_dt_rpath() {
+    let ws = Workspace::new("print_rpath_prints_the_value_of_dt_rpath");
+    let program = ws.compile("main", EMPTY_MAIN).rpath("/opt/lib").build();
+
+    let printed = patchelf()
+        .arg("--print-rpath")
+        .arg(&program)
+        .succeeds()
+        .stdout;
+
+    assert_eq!(printed, "/opt/lib (legacy)\n");
+}
+
+#[test]
+fn print_rpath_prints_an_empty_line_without_run_path() {
+    let ws = Workspace::new("print_rpath_prints_an_empty_line_without_run_path");
+    let program = ws.compile("main", EMPTY_MAIN).build();
+
+    let printed = patchelf()
+        .arg("--print-rpath")
+        .arg(&program)
+        .succeeds()
+        .stdout;
+
+    assert_eq!(printed, "");
+}

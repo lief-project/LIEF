@@ -155,19 +155,11 @@ impl PatchContext {
         }
 
         if self.options.get_flag("print-rpath") {
-            let rpath_entries = self
-                .elf
-                .dynamic_entries()
-                .filter(|e| matches!(e, dynamic::Entries::Rpath(_) | dynamic::Entries::RunPath(_)));
-            for entry in rpath_entries {
-                match entry {
-                    dynamic::Entries::Rpath(e) => {
-                        println!("{} (legacy)", e.rpath());
-                    }
-                    dynamic::Entries::RunPath(e) => {
-                        println!("{}", e.runpath());
-                    }
-                    _ => panic!("Should not be present"),
+            for dt in self.elf.dynamic_entries() {
+                match dt {
+                    dynamic::Entries::Rpath(e) => println!("{} (legacy)", e.rpath()),
+                    dynamic::Entries::RunPath(e) => println!("{}", e.runpath()),
+                    _ => {}
                 }
             }
         }
