@@ -487,9 +487,15 @@ impl PatchContext {
         if let Some(dynamic::Entries::Flags(mut flags)) =
             self.elf.dynamic_entry_by_tag(dynamic::Tag::FLAGS_1)
         {
+            if flags.flags().contains(dynamic::DtFlags::NODEFLIB) {
+                return Ok(());
+            }
             flags.add_flag(dynamic::DtFlags::NODEFLIB);
-            self.modified = true;
+        } else {
+            self.elf
+                .add_dynamic_entry(&dynamic::Flags::create(dynamic::DtFlags::NODEFLIB));
         }
+        self.modified = true;
         Ok(())
     }
 

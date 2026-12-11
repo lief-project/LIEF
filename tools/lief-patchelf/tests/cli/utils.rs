@@ -149,3 +149,10 @@ pub fn add_dt_runpath(path: &Path, value: &str) {
     elf.add_dynamic_entry(&dynamic::RunPath::new(value));
     elf.write(path);
 }
+
+pub fn dt_flags_1(path: &Path) -> Option<dynamic::DtFlags> {
+    match parse(path).dynamic_entry_by_tag(dynamic::Tag::FLAGS_1) {
+        Some(dynamic::Entries::Flags(flags)) => Some(flags.flags()),
+        _ => None,
+    }
+}
