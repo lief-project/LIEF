@@ -159,7 +159,7 @@ void JsonVisitor::visit(const Type& type) {
       }
 
       if (uderlying_t.type() == Type::TYPES::PRIMITIVE) {
-        node_["value"] = Type::pretty_name(type.primitive());
+        node_["value"] = Type::pretty_name(uderlying_t.primitive());
         break;
       }
       break;
