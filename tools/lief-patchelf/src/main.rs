@@ -161,12 +161,12 @@ impl PatchContext {
         }
 
         if self.options.get_flag("print-soname") {
-            if let Some(dynamic::Entries::SharedObject(so)) =
-                self.elf.dynamic_entry_by_tag(dynamic::Tag::SONAME)
-            {
-                println!("{}", so.name());
-            } else {
-                return Err(PatchElfError::Missing("DT_SONAME".to_string()).into());
+            match self.elf.dynamic_entry_by_tag(dynamic::Tag::SONAME) {
+                Some(dynamic::Entries::SharedObject(so)) if !so.name().is_empty() => {
+                    println!("{}", so.name());
+                }
+                Some(_) => debug("DT_SONAME is empty"),
+                None => debug("no DT_SONAME found"),
             }
         }
 
@@ -204,18 +204,23 @@ impl PatchContext {
     }
 
     fn update_soname(&mut self) -> Result<()> {
-        if let Some(soname) = self.options.get_one::<String>("set-soname") {
-            self.modified = true;
-            if let Some(dynamic::Entries::SharedObject(mut so)) =
-                self.elf.dynamic_entry_by_tag(dynamic::Tag::SONAME)
-            {
-                so.set_name(soname);
+        let Some(soname) = self.options.get_one::<String>("set-soname") else {
+            return Ok(());
+        };
+
+        if let Some(dynamic::Entries::SharedObject(mut so)) =
+            self.elf.dynamic_entry_by_tag(dynamic::Tag::SONAME)
+        {
+            if so.name() == *soname {
+                debug("current and new SONAME are equal");
                 return Ok(());
             }
-
-            let new_entry = dynamic::SharedObject::new(soname);
-            self.elf.add_dynamic_entry(&new_entry);
+            so.set_name(soname);
+        } else {
+            self.elf
+                .add_dynamic_entry(&dynamic::SharedObject::new(soname));
         }
+        self.modified = true;
         Ok(())
     }
 
@@ -707,10 +712,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("print-soname")
                 .long("print-soname")
-                .help(indoc! {"
-                Prints DT_SONAME entry of .dynamic section.
-                Raises an error if DT_SONAME doesn't exist.
-                "})
+                .help("Prints DT_SONAME entry of .dynamic section or nothing if it is missing.")
                 .action(ArgAction::SetTrue),
         )
         .arg(
@@ -958,9 +960,6 @@ fn build_cli() -> Command {
 
 #[derive(Error, Debug)]
 pub enum PatchElfError {
-    #[error("'{0}' is missing")]
-    Missing(String),
-
     #[error("{0}")]
     Other(String),
 }

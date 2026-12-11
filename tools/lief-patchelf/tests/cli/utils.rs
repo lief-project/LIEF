@@ -158,6 +158,13 @@ pub fn dt_flags_1(path: &Path) -> Option<dynamic::DtFlags> {
     }
 }
 
+pub fn soname_of(path: &Path) -> Option<String> {
+    parse(path).dynamic_entries().find_map(|entry| match entry {
+        dynamic::Entries::SharedObject(soname) => Some(soname.name()),
+        _ => None,
+    })
+}
+
 pub fn gnu_stack_flags(path: &Path) -> Option<segment::Flags> {
     parse(path)
         .segment_by_type(segment::Type::GNU_STACK)
