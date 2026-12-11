@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use lief::elf::dynamic;
+use lief::elf::segment;
 
 pub const EMPTY_MAIN: &str = "int main(void) { return 0; }\n";
 pub const LIBFOO: &str = "int foo(void) { return 42; }\n";
@@ -155,4 +156,33 @@ pub fn dt_flags_1(path: &Path) -> Option<dynamic::DtFlags> {
         Some(dynamic::Entries::Flags(flags)) => Some(flags.flags()),
         _ => None,
     }
+}
+
+pub fn gnu_stack_flags(path: &Path) -> Option<segment::Flags> {
+    parse(path)
+        .segment_by_type(segment::Type::GNU_STACK)
+        .map(|gnu_stack| segment::Flags::from_value(gnu_stack.flags()))
+}
+
+pub fn disable_gnu_stack(path: &Path) {
+    const PT_NULL: u32 = 0;
+    const PT_GNU_STACK: u32 = 0x6474_e551;
+    let mut content = read(path);
+    assert_eq!(
+        content[..6],
+        *b"\x7fELF\x02\x01",
+        "{path:?} is not an ELF64 LSB file"
+    );
+    let field = |offset: usize, size: usize| -> usize {
+        let mut bytes = [0u8; 8];
+        bytes[..size].copy_from_slice(&content[offset..offset + size]);
+        usize::try_from(u64::from_le_bytes(bytes)).unwrap()
+    };
+    let (phoff, phentsize, phnum) = (field(0x20, 8), field(0x36, 2), field(0x38, 2));
+    let gnu_stack = (0..phnum)
+        .map(|index| phoff + index * phentsize)
+        .find(|&phdr| field(phdr, 4) == PT_GNU_STACK as usize)
+        .expect("no PT_GNU_STACK segment");
+    content[gnu_stack..gnu_stack + 4].copy_from_slice(&PT_NULL.to_le_bytes());
+    fs::write(path, content).unwrap();
 }

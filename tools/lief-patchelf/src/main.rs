@@ -500,36 +500,44 @@ impl PatchContext {
     }
 
     fn update_execstack(&mut self) -> Result<()> {
+        // Follow patchelf precedence: --print-execstack takes precedence over
+        // --clear-execstack which takes precedence over --set-execstack
+        if self.options.get_flag("print-execstack") {
+            return Ok(());
+        }
+        let clear = self.options.get_flag("clear-execstack");
+        if !clear && !self.options.get_flag("set-execstack") {
+            return Ok(());
+        }
+
         if let Some(mut seg) = self.elf.segment_by_type(segment::Type::GNU_STACK) {
-            let original_flags = segment::Flags::from_value(seg.flags());
-            let mut flags = original_flags;
-            if self.options.get_flag("set-execstack") {
-                flags |= segment::Flags::X;
-            }
+            let flags = segment::Flags::from_value(seg.flags());
+            let new_flags = if clear {
+                flags - segment::Flags::X
+            } else {
+                flags | segment::Flags::X
+            };
 
-            if self.options.get_flag("clear-execstack") {
-                flags -= segment::Flags::X;
-            }
-
-            if original_flags != flags {
+            if new_flags != flags {
+                seg.set_flags(new_flags);
                 self.modified = true;
             }
-            seg.set_flags(flags);
             return Ok(());
         }
 
-        if !self.options.get_flag("set-execstack") {
-            return Ok(());
+        let mut flags = segment::Flags::R | segment::Flags::W;
+        if !clear {
+            flags |= segment::Flags::X;
         }
-
         let mut gnu_stack = Segment::new();
         gnu_stack.set_type(segment::Type::GNU_STACK);
-        gnu_stack.set_flags(segment::Flags::R | segment::Flags::W | segment::Flags::X);
+        gnu_stack.set_flags(flags);
         gnu_stack.set_alignment(1);
 
+        self.elf
+            .add_segment(&gnu_stack)
+            .context("can't add a PT_GNU_STACK segment")?;
         self.modified = true;
-        self.elf.add_segment(&gnu_stack).unwrap();
-
         Ok(())
     }
 
