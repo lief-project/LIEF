@@ -58,10 +58,28 @@ class LayoutChecker {
   bool check_imports();
   bool check_tls();
   bool check_relocations();
+  bool check_relocation_dir(const DataDirectory& dir);
 
   bool is_legacy_arch() const {
     return arch == Header::MACHINE_TYPES::I386 ||
            arch == Header::MACHINE_TYPES::AMD64;
+  }
+
+  bool must_be_relocatable() const {
+    return !is_legacy_arch() ||
+           pe.optional_header().has(
+               OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER
+           );
+  }
+
+  uint64_t mapped_size() const {
+    return align(pe.optional_header().sizeof_image(), DEFAULT_PAGE_SIZE);
+  }
+
+  uint32_t imagebase_offset() const {
+    return e_lfanew + sizeof(details::pe_header) +
+           (is_pe64() ? offsetof(details::pe64_optional_header, ImageBase) :
+                        offsetof(details::pe32_optional_header, ImageBase));
   }
 
   bool check() {
@@ -878,21 +896,52 @@ bool LayoutChecker::check_tls() {
 }
 
 
-bool LayoutChecker::check_relocations() {
-  auto relocations = pe.relocations();
-  if (relocations.empty()) {
-    return true;
+bool LayoutChecker::check_relocation_dir(const DataDirectory& dir) {
+  if (imagebase_offset() % ptr_size() != 0) {
+    return error("OptionalHeader.imagebase can't be relocated: its offset "
+                 "({:#x}) is not aligned",
+                 imagebase_offset());
   }
 
+  if ((dir.RVA() == 0) != (dir.size() == 0)) {
+    return error("Inconsistent relocation data directory: RVA={:#x}, "
+                 "Size={:#x}",
+                 dir.RVA(), dir.size());
+  }
+
+  if (uint64_t{dir.RVA()} + dir.size() > mapped_size()) {
+    return error("Relocation data directory is beyond the image size");
+  }
+
+  return true;
+}
+
+bool LayoutChecker::check_relocations() {
+  auto relocations = pe.relocations();
   const DataDirectory* reloc_dir = pe.relocation_dir();
+
   if (reloc_dir == nullptr) {
+    if (relocations.empty()) {
+      return true;
+    }
+    return error("Missing relocation data directory");
+  }
+
+  const bool is_mandatory = must_be_relocatable();
+
+  if (is_mandatory && !check_relocation_dir(*reloc_dir)) {
     return false;
+  }
+
+  if (relocations.empty() && !is_mandatory) {
+    return true;
   }
 
   const uint64_t vsize = pe.virtual_size();
 
   const uint64_t size = reloc_dir->size();
   uint64_t computed_size = 0;
+  uint64_t next_page = 0;
 
   for (const Relocation& R : relocations) {
     if (R.block_size() % sizeof(uint16_t) != 0) {
@@ -910,6 +959,22 @@ bool LayoutChecker::check_relocations() {
             sizeof(uint16_t))
     {
       return error("Relocation block {:#x} is corrupted", R.virtual_address());
+    }
+
+    if (is_mandatory) {
+      if (R.virtual_address() < next_page) {
+        return error("Relocation block {:#x} is not sorted", R.virtual_address());
+      }
+
+      if (uint64_t{R.virtual_address()} + DEFAULT_PAGE_SIZE > mapped_size()) {
+        return error("Relocation block {:#x} is beyond the image size",
+                     R.virtual_address());
+      }
+
+      if (!R.entries().empty()) {
+        next_page =
+            align_down(R.virtual_address(), DEFAULT_PAGE_SIZE) + DEFAULT_PAGE_SIZE;
+      }
     }
 
     computed_size += R.block_size();

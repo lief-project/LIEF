@@ -179,3 +179,63 @@ def test_relocation_dir_size():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Size mismatch. DataDirectory=0x0028, Computed=0x001c"
+
+
+def test_mandatory_relocations():
+    x64 = parse_pe("PE/PE64_x86-64_binary_WinApp.exe")
+    x64.relocations[1].virtual_address = x64.relocations[0].virtual_address
+
+    ok, err = lief.PE.check_layout(x64)
+    assert ok, err
+
+    x64.optional_header.add(DLL_CHARACTERISTICS.APPCONTAINER)
+
+    ok, err = lief.PE.check_layout(x64)
+    assert not ok
+    assert err == "Relocation block 0xa000 is not sorted"
+
+    arm64 = parse_pe("PE/SFAPE.dll")
+    arm64.relocations[1].virtual_address = arm64.relocations[0].virtual_address
+
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Relocation block 0xa000 is not sorted"
+
+    arm64 = parse_pe("PE/SFAPE.dll")
+    last_page = arm64.optional_header.sizeof_image - 0x1000
+    arm64.relocations[1].virtual_address = last_page + 4
+
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Relocation block 0x10004 is beyond the image size"
+
+
+def test_mandatory_relocation_dir():
+    arm64 = parse_pe("PE/SFAPE.dll")
+    relocation_dir = arm64.data_directory(BASE_RELOCATION_TABLE)
+    assert relocation_dir is not None
+
+    rva = relocation_dir.rva
+
+    relocation_dir.rva = 0
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Inconsistent relocation data directory: RVA=0x0, Size=0x74"
+
+    relocation_dir.rva = arm64.optional_header.sizeof_image - 0x10
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Relocation data directory is beyond the image size"
+
+    relocation_dir.rva = rva
+    arm64.dos_header.addressof_new_exeheader += 4
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == (
+        "OptionalHeader.imagebase can't be relocated: its offset (0x12c) is not aligned"
+    )
+
+    x64 = parse_pe("PE/PE64_x86-64_binary_WinApp.exe")
+    x64.dos_header.addressof_new_exeheader += 4
+    ok, err = lief.PE.check_layout(x64)
+    assert ok, err
