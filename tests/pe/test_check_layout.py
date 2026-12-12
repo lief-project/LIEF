@@ -239,3 +239,17 @@ def test_mandatory_relocation_dir():
     x64.dos_header.addressof_new_exeheader += 4
     ok, err = lief.PE.check_layout(x64)
     assert ok, err
+
+
+def test_dynamic_relocation_section():
+    pe = parse_pe("PE/SFAPE.dll")
+    config = pe.load_configuration
+    assert config is not None
+
+    assert config.dynamic_value_reloctable_section == len(pe.sections)
+
+    config.dynamic_value_reloctable_section = len(pe.sections) + 1
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Dynamic value relocation table: section #8 does not exist"

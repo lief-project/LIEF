@@ -525,12 +525,12 @@ bool LayoutChecker::check_load_config() {
     return true;
   }
 
-  // NOTE(romain): dynamic_value_reloctable_section starts by indexing from 1
-  if (auto value = config->dynamic_value_reloctable_section(); value && *value > 0)
+  if (const uint16_t section =
+          config->dynamic_value_reloctable_section().value_or(0);
+      section > pe.sections().size())
   {
-    if ((*value - 1) < 0 || size_t((*value - 1)) >= pe.sections().size()) {
-      return false;
-    }
+    return error("Dynamic value relocation table: section #{} does not exist",
+                 section);
   }
 
   if (auto value = config->guard_cf_function_table(); value && *value > 0) {
