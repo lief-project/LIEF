@@ -40,6 +40,36 @@ def test_required_glibc_version_unknown_names():
         assert elf.required_glibc_version == (0, 0), name
 
 
+def test_aux_requirement_index(tmp_path: Path):
+    elf = parse_elf("ELF/lib_symbol_versions.so")
+
+    aux = elf.symbols_version_requirement[0].get_auxiliary_symbols()[0]
+    assert aux.name == "GLIBC_2.2.5"
+    assert aux.other == 4
+    assert aux.index == 4
+
+    aux.other = 0x8004
+    assert aux.index == 4
+
+    output = tmp_path / "vernaux-hidden.so"
+    elf.write(output)
+
+    reparsed = parse_elf(output)
+    aux = reparsed.symbols_version_requirement[0].get_auxiliary_symbols()[0]
+
+    assert aux.other == 0x8004
+    assert aux.index == 4
+
+    puts = reparsed.get_dynamic_symbol("puts")
+    assert puts is not None
+
+    version = puts.symbol_version
+    assert version is not None
+    assert version.version == aux.index
+    assert version.symbol_version_auxiliary is not None
+    assert version.symbol_version_auxiliary.name == "GLIBC_2.2.5"
+
+
 def test_issue_749():
     lib_path = get_sample("ELF/lib_symbol_versions.so")
     lib = cast(lief.ELF.Binary, lief.parse(lib_path))

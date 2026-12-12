@@ -141,8 +141,18 @@ impl SymbolVersionAuxRequirement<'_> {
     /// version symbol table. If the highest bit (bit 15) is set this
     /// is a hidden symbol which cannot be referenced from outside the
     /// object.
+    ///
+    /// See: [`SymbolVersionAuxRequirement::index`]
     pub fn other(&self) -> u16 {
         self.ptr.other()
+    }
+
+    /// Version index without the GNU `VERSYM_HIDDEN` bit.
+    ///
+    /// This is the [`SymbolVersion::version`] of the symbols that use this
+    /// requirement.
+    pub fn index(&self) -> u16 {
+        self.ptr.index()
     }
 
     /// Symbol's aux name (e.g. `GLIBC_2.2.5`)
@@ -157,6 +167,7 @@ impl fmt::Debug for SymbolVersionAuxRequirement<'_> {
             .field("hash", &self.hash())
             .field("flags", &self.flags())
             .field("other", &self.other())
+            .field("index", &self.index())
             .finish()
     }
 }

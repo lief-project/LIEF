@@ -1895,7 +1895,7 @@ ok_error_t Parser::parse_symbol_version_requirement(uint64_t offset,
       for (const std::unique_ptr<SymbolVersion>& sv :
            binary_->symbol_version_table_)
       {
-        if (sv->version() == (svar->other() & SymbolVersion::VERSION_MASK)) {
+        if (sv->version() == svar->index()) {
           sv->symbol_aux_ = svar.get();
         }
       }

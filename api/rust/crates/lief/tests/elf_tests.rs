@@ -327,6 +327,38 @@ fn test_symbol_version() {
 }
 
 #[test]
+fn test_symbol_version_aux_requirement_index() {
+    let path = utils::get_elf_sample("ELF32_x86_binary_all.bin").unwrap();
+    let Binary::ELF(bin) = Binary::parse(path.to_str().unwrap()).unwrap() else {
+        panic!("Expecting an ELF");
+    };
+
+    let requirement = bin.find_version_requirement("libc.so.6").unwrap();
+    let indices: Vec<(String, u16)> = requirement
+        .auxiliary_symbols()
+        .map(|aux| (aux.name(), aux.index()))
+        .collect();
+
+    assert_eq!(
+        indices,
+        [("GLIBC_2.1.3".to_string(), 4), ("GLIBC_2.0".to_string(), 3)]
+    );
+
+    let glibc_versions: Vec<(String, u16)> = bin
+        .symbols_version()
+        .filter_map(|version| {
+            let aux = version.symbol_version_auxiliary()?;
+            Some((aux.name(), version.version()))
+        })
+        .filter(|(name, _)| name.starts_with("GLIBC_"))
+        .collect();
+    assert_eq!(glibc_versions.len(), 4);
+    for version in &glibc_versions {
+        assert!(indices.contains(version), "{version:?}");
+    }
+}
+
+#[test]
 fn test_mips_n64() {
     let path = utils::get_elf_sample("libtest_mips64el_n64.bin").unwrap();
     let Binary::ELF(bin) = Binary::parse(path.to_str().unwrap()).unwrap() else {

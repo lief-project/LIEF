@@ -50,6 +50,18 @@ void create<SymbolVersionAuxRequirement>(nb::module_& m) {
           version symbol table. If the highest bit (bit 15) is set this
           is a hidden symbol which cannot be referenced from outside the
           object.
+
+          See also :attr:`~.index`
+          )delim"_doc
+      )
+
+      .def_prop_ro(
+          "index", &SymbolVersionAuxRequirement::index,
+          R"delim(
+          Version index without the GNU ``VERSYM_HIDDEN`` bit.
+
+          This is the :attr:`lief.ELF.SymbolVersion.version` of the symbols
+          that use this requirement.
           )delim"_doc
       )
 

@@ -20,6 +20,7 @@
 
 #include "LIEF/visibility.h"
 
+#include "LIEF/ELF/SymbolVersion.hpp"
 #include "LIEF/ELF/SymbolVersionAux.hpp"
 
 
@@ -57,8 +58,18 @@ class LIEF_API SymbolVersionAuxRequirement : public SymbolVersionAux {
   /// version symbol table. If the highest bit (bit 15) is set this
   /// is a hidden symbol which cannot be referenced from outside the
   /// object.
+  ///
+  /// \see index()
   uint16_t other() const {
     return other_;
+  }
+
+  /// Version index without the GNU `VERSYM_HIDDEN` bit.
+  ///
+  /// This is the SymbolVersion::version() of the symbols that use this
+  /// requirement.
+  uint16_t index() const {
+    return other() & SymbolVersion::VERSION_MASK;
   }
 
   void hash(uint32_t hash) {

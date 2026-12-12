@@ -8,6 +8,7 @@ pub mod ffi {
         fn hash(self: &ELF_SymbolVersionAuxRequirement) -> u32;
         fn flags(self: &ELF_SymbolVersionAuxRequirement) -> u16;
         fn other(self: &ELF_SymbolVersionAuxRequirement) -> u16;
+        fn index(self: &ELF_SymbolVersionAuxRequirement) -> u16;
         fn name(self: &ELF_SymbolVersionAuxRequirement) -> UniquePtr<CxxString>;
     }
 

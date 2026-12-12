@@ -34,6 +34,10 @@ class ELF_SymbolVersionAuxRequirement : public ELF_SymbolVersionAux {
     return impl().other();
   }
 
+  auto index() const {
+    return impl().index();
+  }
+
   auto name() const {
     return ELF_SymbolVersionAux::name();
   }

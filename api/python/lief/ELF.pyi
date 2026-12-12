@@ -4266,6 +4266,9 @@ class SymbolVersionAuxRequirement(SymbolVersionAux):
 
     other: int
 
+    @property
+    def index(self) -> int: ...
+
     def __str__(self) -> str: ...
 
 class SymbolVersionDefinition(lief.Object):
