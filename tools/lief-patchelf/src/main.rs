@@ -8,7 +8,7 @@ use lief::{
     self,
     elf::{header, segment},
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -381,42 +381,98 @@ impl PatchContext {
         Ok(())
     }
 
+    fn needed_libraries(&self) -> Vec<String> {
+        self.elf
+            .dynamic_entries()
+            .filter_map(|e| match e {
+                dynamic::Entries::Library(lib) => Some(lib.name()),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn update_needed(&mut self) -> Result<()> {
-        if let Some(new_deps) = self.options.get_many::<String>("add-needed") {
-            for deps in new_deps {
-                self.modified = true;
-                self.elf.add_library(deps);
-            }
-        }
+        // Process --remove-needed, --replace-needed and --add-needed (in this
+        // order, like patchelf)
+        if let Some(libs) = self.options.get_many::<String>("remove-needed") {
+            let libs: HashSet<String> = libs.cloned().collect();
 
-        if let Some(remove_deps) = self.options.get_many::<String>("remove-needed") {
-            for deps in remove_deps {
-                self.modified = true;
-                self.elf.remove_library(deps);
-                self.elf.remove_version_requirement(deps);
-            }
-        }
+            let removed = self.elf.remove_dynamic_entry_if(
+                |e| matches!(e, dynamic::Entries::Library(lib) if libs.contains(&lib.name())),
+            );
 
-        if let Some(remove_deps) = self.options.get_many::<String>("replace-needed") {
-            assert_eq!(remove_deps.len() % 2, 0);
-            for chunk in remove_deps
-                .map(|e| e.to_string())
-                .collect::<Vec<_>>()
-                .chunks(2)
-            {
-                let (original, new) = (&chunk[0], &chunk[1]);
-                if let Some(mut lib) = self.elf.get_library(original) {
-                    lib.set_name(new);
-                    if let Some(mut req) = self.elf.find_version_requirement(original) {
-                        req.set_name(new);
+            if removed > 0 {
+                self.modified = true;
+                // Remove the version requirements if the library is no longer tied to the binary
+                for lib in &libs {
+                    if !self.elf.has_library(lib) {
+                        self.elf.remove_version_requirement(lib);
                     }
-                    self.modified = true;
-                } else {
-                    lief::logging::log(
-                        lief::logging::Level::Warn,
-                        &format!("Library '{original}' not found"),
-                    );
                 }
+            }
+        }
+
+        if let Some(values) = self.options.get_many::<String>("replace-needed") {
+            let values: Vec<&String> = values.collect();
+
+            let replacements: HashMap<&str, &str> = values
+                .chunks(2)
+                .map(|e| (e[0].as_str(), e[1].as_str()))
+                .collect();
+
+            for entry in self.elf.dynamic_entries() {
+                if let dynamic::Entries::Library(mut lib) = entry {
+                    let name = lib.name();
+                    match replacements.get(name.as_str()) {
+                        Some(new) if *new != name => {
+                            debug(&format!("replacing DT_NEEDED entry '{name}' with '{new}'"));
+                            lib.set_name(new);
+                            self.modified = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+
+            for mut req in self.elf.symbols_version_requirement() {
+                let name = req.name();
+                match replacements.get(name.as_str()) {
+                    Some(new) if *new != name => {
+                        debug(&format!(
+                            "replacing .gnu.version_r entry '{name}' with '{new}'"
+                        ));
+                        req.set_name(new);
+                        self.modified = true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        if let Some(libs) = self.options.get_many::<String>("add-needed") {
+            let mut new_libs: Vec<String> = Vec::new();
+            for lib in libs {
+                if !new_libs.contains(lib) {
+                    new_libs.push(lib.clone());
+                }
+            }
+
+            // Like patchelf, the new libraries are loaded first and a library which
+            // is already needed is moved instead of being duplicated.
+            let current = self.needed_libraries();
+            let mut expected = new_libs.clone();
+            expected.extend(current.iter().filter(|e| !new_libs.contains(e)).cloned());
+
+            if expected != current {
+                self.elf.remove_dynamic_entry_if(
+                    |e| matches!(e, dynamic::Entries::Library(lib) if new_libs.contains(&lib.name())),
+                );
+
+                for (idx, lib) in new_libs.iter().enumerate() {
+                    self.elf.add_library_at(lib, idx);
+                }
+
+                self.modified = true;
             }
         }
 

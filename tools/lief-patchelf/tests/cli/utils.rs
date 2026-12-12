@@ -152,6 +152,16 @@ pub fn add_dt_runpath(path: &Path, value: &str) {
     elf.write(path);
 }
 
+pub fn needed_libraries(path: &Path) -> Vec<String> {
+    parse(path)
+        .dynamic_entries()
+        .filter_map(|entry| match entry {
+            dynamic::Entries::Library(library) => Some(library.name()),
+            _ => None,
+        })
+        .collect()
+}
+
 pub fn dt_flags_1(path: &Path) -> Option<dynamic::DtFlags> {
     match parse(path).dynamic_entry_by_tag(dynamic::Tag::FLAGS_1) {
         Some(dynamic::Entries::Flags(flags)) => Some(flags.flags()),
