@@ -384,3 +384,39 @@ def test_up_system_only():
         ok, err = lief.PE.check_layout(pe)
         assert not ok
         assert err == "UP_SYSTEM_ONLY is not supported on ARM64"
+
+
+def test_arm64_relocation_blocks():
+    x64 = parse_pe("PE/PE64_x86-64_binary_WinApp.exe")
+    x64.optional_header.add(DLL_CHARACTERISTICS.APPCONTAINER)
+    x64.relocations[1].virtual_address += 4
+    ok, err = lief.PE.check_layout(x64)
+    assert ok, err
+
+    arm64 = parse_pe("PE/SFAPE.dll")
+    arm64.relocations[1].virtual_address += 4
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Relocation block 0xd004 is not aligned on a page"
+
+    arm64 = parse_pe("PE/SFAPE.dll")
+    relocation_dir = arm64.data_directory(BASE_RELOCATION_TABLE)
+    assert relocation_dir is not None
+
+    trailer = lief.PE.Relocation()
+    trailer.virtual_address = 0xF000
+    trailer.block_size = 8
+    arm64.add_relocation(trailer)
+    relocation_dir.size += 8
+    ok, err = lief.PE.check_layout(arm64)
+    assert ok, err
+
+    last = lief.PE.Relocation()
+    last.virtual_address = 0x10000
+    last.block_size = 10
+    last.add_entry(lief.PE.RelocationEntry(0, lief.PE.RelocationEntry.BASE_TYPES.ABS))
+    arm64.add_relocation(last)
+    relocation_dir.size += 10
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Relocation block 0xf000 is empty"

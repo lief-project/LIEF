@@ -1128,6 +1128,19 @@ bool LayoutChecker::check_relocations() {
       }
     }
 
+    if (is_mandatory && runs_on_arm64()) {
+      const bool is_trailer = computed_size + R.block_size() == size;
+
+      if (R.virtual_address() % DEFAULT_PAGE_SIZE != 0) {
+        return error("Relocation block {:#x} is not aligned on a page",
+                     R.virtual_address());
+      }
+
+      if (R.entries().empty() && !is_trailer) {
+        return error("Relocation block {:#x} is empty", R.virtual_address());
+      }
+    }
+
     computed_size += R.block_size();
 
     for (const RelocationEntry& E : R.entries()) {
