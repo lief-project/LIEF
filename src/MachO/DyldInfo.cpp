@@ -729,7 +729,7 @@ void DyldInfo::show_bindings(std::ostream& output,
                   current_segment.virtual_address() + segment_offset;
               span<const uint8_t> content = current_segment.content();
               if (segment_offset >= content.size() ||
-                  sizeof(uint64_t) >= content.size() - segment_offset)
+                  sizeof(uint64_t) > content.size() - segment_offset)
               {
                 LIEF_WARN("Invalid segment offset: {:#x}", segment_offset);
                 break;
