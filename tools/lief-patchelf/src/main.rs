@@ -29,6 +29,10 @@ fn debug(msg: &str) {
     }
 }
 
+fn warn(msg: &str) {
+    lief::logging::log(lief::logging::Level::Warn, msg);
+}
+
 struct PatchContext {
     pub elf: lief::elf::Binary,
     pub options: ArgMatches,
@@ -515,59 +519,47 @@ impl PatchContext {
     }
 
     fn update_symbol_version(&mut self) -> Result<()> {
-        if let Some(sym_clear) = self.options.get_many::<String>("clear-symbol-version") {
-            for symname in sym_clear {
-                if let Some(dynsym) = self.elf.dynamic_symbol_by_name(symname) {
-                    lief::logging::log(
-                        lief::logging::Level::Debug,
-                        &format!("clearing symbol version for {symname}"),
-                    );
-                    if let Some(mut symver) = dynsym.symbol_version() {
+        if let Some(names) = self.options.get_many::<String>("clear-symbol-version") {
+            let names: HashSet<String> = names.cloned().collect();
+
+            for sym in self.elf.dynamic_symbols() {
+                let name = sym.name();
+                if !names.contains(&name) {
+                    continue;
+                }
+
+                if let Some(mut version) = sym.symbol_version() {
+                    if version.value() != 1 {
+                        debug(&format!("clearing symbol version for {name}"));
+                        version.as_global();
                         self.modified = true;
-                        symver.as_global();
                     }
-                } else {
-                    lief::logging::log(
-                        lief::logging::Level::Info,
-                        &format!("Symbol {symname} not found"),
-                    );
                 }
             }
         }
 
-        if let Some(rem_needed) = self.options.get_many::<String>("remove-needed-version") {
-            assert_eq!(rem_needed.len() % 2, 0);
-            for chunk in rem_needed
-                .map(|e| e.to_string())
-                .collect::<Vec<_>>()
-                .chunks(2)
-            {
-                let (libname, version) = (&chunk[0], &chunk[1]);
-                for dynsym in self.elf.dynamic_symbols() {
-                    if let Some(mut sym_ver) = dynsym.symbol_version() {
-                        if let Some(aux) = sym_ver.symbol_version_auxiliary() {
-                            if aux.name() == *version {
-                                sym_ver.as_global();
-                                self.modified = true;
-                            }
+        if let Some(values) = self.options.get_many::<String>("remove-needed-version") {
+            let values: Vec<&String> = values.collect();
+            for (libname, version) in values.chunks(2).map(|c| (c[0], c[1])) {
+                let Some(mut req) = self.elf.find_version_requirement(libname) else {
+                    warn(&format!("{libname} has no version requirement"));
+                    continue;
+                };
+
+                let Some(index) = req.find_aux(version).map(|aux| aux.other()) else {
+                    warn(&format!("{libname} does not require the version {version}"));
+                    continue;
+                };
+
+                for sym in self.elf.dynamic_symbols() {
+                    if let Some(mut sym_version) = sym.symbol_version() {
+                        if sym_version.version() == index {
+                            sym_version.as_global();
                         }
                     }
                 }
-                if let Some(mut req) = self.elf.find_version_requirement(libname) {
-                    if req.remove_aux_requirement_by_name(version) {
-                        self.modified = true;
-                    } else {
-                        lief::logging::log(
-                            lief::logging::Level::Err,
-                            &format!("Can't remove {version} in {libname}"),
-                        );
-                    }
-                } else {
-                    lief::logging::log(
-                        lief::logging::Level::Err,
-                        &format!("Can't find library {libname}"),
-                    );
-                }
+                req.remove_aux_requirement_by_name(version);
+                self.modified = true;
             }
         }
         Ok(())

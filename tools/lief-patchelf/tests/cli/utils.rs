@@ -6,6 +6,7 @@ use std::process::Command;
 
 use lief::elf::dynamic;
 use lief::elf::segment;
+use lief::generic::Symbol as _;
 
 pub const EMPTY_MAIN: &str = "int main(void) { return 0; }\n";
 pub const LIBFOO: &str = "int foo(void) { return 42; }\n";
@@ -45,6 +46,23 @@ impl Workspace {
             .shared_library("libfoo.so")
             .build();
         self.path(name)
+    }
+
+    pub fn versioned_library(&self, function: &str, version: &str) {
+        let script = self.path(&format!("{function}.map"));
+        fs::write(
+            &script,
+            format!("{version} {{ global: {function}; local: *; }};\n"),
+        )
+        .unwrap();
+        let soname = format!("lib{function}.so");
+        self.compile(
+            &format!("lib/{soname}"),
+            &format!("int {function}(void) {{ return 0; }}\n"),
+        )
+        .shared_library(&soname)
+        .arg(format!("-Wl,--version-script={}", script.display()))
+        .build();
     }
 }
 
@@ -217,4 +235,12 @@ pub fn set_ei_osabi(path: &Path, value: u8) {
     let mut content = read(path);
     content[EI_OSABI] = value;
     fs::write(path, content).unwrap();
+}
+
+pub fn symbol_version(path: &Path, name: &str) -> u16 {
+    parse(path)
+        .dynamic_symbols()
+        .find(|symbol| symbol.name() == name)
+        .and_then(|symbol| symbol.symbol_version().map(|version| version.value()))
+        .unwrap_or_else(|| panic!("{name} has no symbol version"))
 }
