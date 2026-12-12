@@ -521,6 +521,7 @@ impl PatchContext {
     fn update_symbol_version(&mut self) -> Result<()> {
         if let Some(names) = self.options.get_many::<String>("clear-symbol-version") {
             let names: HashSet<String> = names.cloned().collect();
+            let mut cleared = HashSet::new();
 
             for sym in self.elf.dynamic_symbols() {
                 let name = sym.name();
@@ -531,11 +532,13 @@ impl PatchContext {
                 if let Some(mut version) = sym.symbol_version() {
                     if version.value() != 1 {
                         debug(&format!("clearing symbol version for {name}"));
+                        cleared.insert(version.version());
                         version.as_global();
                         self.modified = true;
                     }
                 }
             }
+            self.remove_unused_version_requirements(&cleared);
         }
 
         if let Some(values) = self.options.get_many::<String>("remove-needed-version") {
@@ -563,6 +566,33 @@ impl PatchContext {
             }
         }
         Ok(())
+    }
+
+    fn remove_unused_version_requirements(&mut self, indices: &HashSet<u16>) {
+        let used: HashSet<u16> = self
+            .elf
+            .dynamic_symbols()
+            .filter_map(|sym| sym.symbol_version().map(|version| version.version()))
+            .collect();
+
+        let mut unused = Vec::new();
+
+        for req in self.elf.symbols_version_requirement() {
+            for aux in req.auxiliary_symbols() {
+                let index = aux.index();
+                if indices.contains(&index) && !used.contains(&index) {
+                    unused.push((req.name(), aux.name()));
+                }
+            }
+        }
+        for (libname, version) in unused {
+            debug(&format!(
+                "removing the unused version {version} required from {libname}"
+            ));
+            if let Some(mut req) = self.elf.find_version_requirement(&libname) {
+                req.remove_aux_requirement_by_name(&version);
+            }
+        }
     }
 
     fn update_defaultlibs(&mut self) -> Result<()> {

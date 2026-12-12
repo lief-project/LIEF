@@ -250,3 +250,15 @@ pub fn has_dynamic_symbol(path: &Path, name: &str) -> bool {
         .dynamic_symbols()
         .any(|symbol| symbol.name() == name)
 }
+
+pub fn required_versions(path: &Path, library: &str) -> Vec<String> {
+    parse(path)
+        .find_version_requirement(library)
+        .map(|requirement| {
+            requirement
+                .auxiliary_symbols()
+                .map(|aux| aux.name())
+                .collect()
+        })
+        .unwrap_or_default()
+}

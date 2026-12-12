@@ -192,6 +192,11 @@
     ``resources_manager()``
   * Fix the quadratic complexity of the iterators that own their container
     (e.g. ``exported_symbols()``). This results in performance improvement.
+
+:lief-patchelf:
+
+  * ``--clear-symbol-version`` also removes the version requirements that are no
+    longer used by a symbol (:github-ref:`NixOS/patchelf/issues/374`).
 ```
 
 ## 1.0.0 - July 12th, 2026

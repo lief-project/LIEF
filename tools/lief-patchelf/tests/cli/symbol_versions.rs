@@ -24,3 +24,21 @@ fn remove_needed_version_only_unversions_the_symbols_of_the_library() {
     assert_eq!(symbol_version(&program, "bar"), VER_NDX_GLOBAL);
     assert_ne!(symbol_version(&program, "foo"), VER_NDX_GLOBAL);
 }
+
+#[test]
+fn clear_symbol_version_removes_the_unused_requirements() {
+    let ws = Workspace::new("clear_symbol_version_removes_the_unused_requirements");
+    ws.versioned_library("foo", "V1");
+    let program = ws
+        .compile("main", MAIN_USING_FOO)
+        .link(&ws.path("lib"), "foo")
+        .build();
+    assert_eq!(required_versions(&program, "libfoo.so"), ["V1"]);
+
+    patchelf()
+        .args(["--clear-symbol-version", "foo"])
+        .arg(&program)
+        .succeeds();
+
+    assert!(required_versions(&program, "libfoo.so").is_empty());
+}
