@@ -1,3 +1,4 @@
+mod arguments;
 mod debug;
 mod default_lib;
 mod execstack;

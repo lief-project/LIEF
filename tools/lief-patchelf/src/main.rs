@@ -728,6 +728,14 @@ fn print_completions<G: Generator>(generator: G, cmd: &mut Command) {
     );
 }
 
+fn parse_page_size(value: &str) -> Result<u64, String> {
+    value
+        .parse::<u64>()
+        .ok()
+        .filter(|size| size.is_power_of_two())
+        .ok_or_else(|| "the page size must be a power of two".to_string())
+}
+
 fn resolve_args(arg: &str) -> Result<String> {
     if arg.is_empty() || !arg.starts_with("@") {
         return Ok(arg.to_string());
@@ -764,7 +772,7 @@ fn build_cli() -> Command {
                 .action(ArgAction::Set)
                 .value_name("SIZE")
                 .help("Uses the given page size instead of the default")
-                .value_parser(value_parser!(u64)),
+                .value_parser(parse_page_size),
         )
         .arg(
             Arg::new("print-interpreter")
@@ -1093,11 +1101,6 @@ fn main() -> Result<()> {
     if matches.get_flag("debug") || std::env::var_os("PATCHELF_DEBUG").is_some() {
         DEBUG.store(true, Ordering::Relaxed);
         lief::logging::set_level(lief::logging::Level::Debug);
-    }
-
-    let mut _parser_config = lief::elf::parser_config::Config::default();
-    if let Some(pagesize) = matches.get_one::<u64>("page-size") {
-        _parser_config.page_size = *pagesize;
     }
 
     let opt_output = matches.get_one::<std::path::PathBuf>("output");
