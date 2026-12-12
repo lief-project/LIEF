@@ -128,20 +128,93 @@ def test_partially_resolve_wordpad_imports():
 def test_visual_cpp_runtime_exports(
     dll: str, bits: int, count: int, expected_sha256: str
 ):
+    # These DLLs export a name at every ordinal from 1 through count.
+    _check_export_names(dll, bits, count, expected_sha256, strict=True)
+
+
+@pytest.mark.parametrize(
+    ("dll", "last_ordinal", "expected_sha256"),
+    [
+        # Windows XP x86 SP2 (KB835935)
+        (
+            "advapi32.dll",
+            675,
+            "70491ba22b30d137012c9f069c7e0f6ec67f63d94992d81a5fa549ff9ca598d0",
+        ),
+        (
+            "gdi32.dll",
+            609,
+            "6d2fe45b3fbaa4703e9b2556aa4f0289f6dd15b44a164122848b7ecc09ebf683",
+        ),
+        (
+            "kernel32.dll",
+            949,
+            "6786184c8e81681afdcb73e04c90c48d280ee10f55a62fa507236d2042feb5e9",
+        ),
+        # Windows XP x86 SP3 (KB936929)
+        (
+            "ntdll.dll",
+            1315,
+            "311ea1f5afd4ec9764d9eb5422db1ae2e0792b2d4fbaa9313bb0d3fed043e47c",
+        ),
+        (
+            "user32.dll",
+            732,
+            "e1078ffd74aa217f4eb58660e75ec4b5f443bc928170eeb6fdc7681fbfc32d75",
+        ),
+        (
+            "oleaut32.dll",
+            443,
+            "37c1f60c3f8d25646f5a520e84e583e9fb9bde7ed720dbb3775da4582eeeaffa",
+        ),
+        (
+            "ws2_32.dll",
+            500,
+            "67d6d163b1bd6af5e5f6c9f67ec64158589ecb5c15a5d246fe3a7e5e82205f4b",
+        ),
+        (
+            "mfc42u.dll",
+            6928,
+            "89a18149fadccbae5b157ae950096e5e210da3b35de45c6eae61a91c56839fd0",
+        ),
+    ],
+    ids=[
+        "advapi32",
+        "gdi32",
+        "kernel32",
+        "ntdll",
+        "user32",
+        "oleaut32",
+        "ws2_32",
+        "mfc42u",
+    ],
+)
+def test_windows_xp_exports(dll: str, last_ordinal: int, expected_sha256: str):
+    # Some system DLLs export functions only by ordinal and leave gaps.
+    _check_export_names(dll, 32, last_ordinal, expected_sha256, strict=False)
+
+
+def _check_export_names(
+    dll: str, bits: int, last_ordinal: int, expected_sha256: str, *, strict: bool
+):
     imports = lief.PE.Import(dll)
 
     pe_type = lief.PE.PE_TYPE.PE32 if bits == 32 else lief.PE.PE_TYPE.PE32_PLUS
 
     ordinal_flag = 1 << (bits - 1)
-    for ordinal in range(1, count + 1):
+
+    for ordinal in range(1, last_ordinal + 1):
         imports.add_entry(lief.PE.ImportEntry(ordinal_flag | ordinal, pe_type))
 
-    resolved = lief.PE.resolve_ordinals(imports, strict=True)
+    resolved = lief.PE.resolve_ordinals(imports, strict=strict)
     assert isinstance(resolved, lief.PE.Import)
 
     names = []
-    for entry in resolved.entries:
-        assert not entry.is_ordinal
+    for ordinal, entry in enumerate(resolved.entries, 1):
+        if entry.is_ordinal:
+            assert not strict
+            assert entry.ordinal == ordinal
+            assert entry.name == ""
         name = entry.name
         assert isinstance(name, str)
         names.append(name)
