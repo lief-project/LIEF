@@ -57,6 +57,7 @@ class LayoutChecker {
   bool check_code_integrity();
   bool check_load_config();
   bool check_guard_tables(const LoadConfiguration& config);
+  bool check_dynamic_relocation_table(const LoadConfiguration& config);
   bool check_guard_table(const LoadConfiguration& config, const char* name,
                          uint64_t table, uint32_t count);
   bool check_imports();
@@ -616,6 +617,49 @@ bool LayoutChecker::check_guard_tables(const LoadConfiguration& config) {
   );
 }
 
+bool LayoutChecker::check_dynamic_relocation_table(
+    const LoadConfiguration& config
+) {
+  static constexpr uint32_t SIZEOF_TABLE_HEADER = 2 * sizeof(uint32_t);
+
+  const uint16_t section = config.dynamic_value_reloctable_section().value_or(0);
+  const uint64_t table = config.dynamic_value_reloc_table().value_or(0);
+
+  if (section == 0 && table == 0) {
+    return true;
+  }
+
+  auto rva = uint32_t(table - pe.optional_header().imagebase());
+  if (section > 0) {
+    auto sections = pe.sections();
+    if (section > sections.size()) {
+      return error("Dynamic value relocation table invalid section index: {}",
+                   section);
+    }
+    rva = sections[section - 1].virtual_address() +
+          config.dynamic_value_reloctable_offset().value_or(0);
+  }
+
+  if (uint64_t{rva} + SIZEOF_TABLE_HEADER > mapped_size()) {
+    return error("Dynamic value relocation table is beyond the image size: "
+                 "RVA={:#x}",
+                 rva);
+  }
+
+  const uint32_t size =
+      pe.get_int_from_virtual_address<uint32_t>(rva + sizeof(uint32_t),
+                                                Binary::VA_TYPES::RVA)
+          .value_or(0);
+
+  if (uint64_t{rva} + SIZEOF_TABLE_HEADER + size > mapped_size()) {
+    return error("Dynamic value relocation table ends after the image: "
+                 "RVA={:#x}, Size={:#x}",
+                 rva, size);
+  }
+
+  return true;
+}
+
 bool LayoutChecker::check_load_config() {
   const LoadConfiguration* config = pe.load_configuration();
   if (config == nullptr) {
@@ -630,8 +674,14 @@ bool LayoutChecker::check_load_config() {
                  section);
   }
 
-  if (is_relocated_by_kernel() && !check_guard_tables(*config)) {
-    return false;
+  if (is_relocated_by_kernel()) {
+    if (!check_guard_tables(*config)) {
+      return false;
+    }
+
+    if (is_pe64() && !check_dynamic_relocation_table(*config)) {
+      return false;
+    }
   }
 
   if (!contains(config->security_cookie())) {

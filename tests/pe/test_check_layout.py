@@ -1,3 +1,5 @@
+import struct
+
 import lief
 import pytest
 
@@ -15,6 +17,16 @@ def _winapp_load_configuration() -> tuple[lief.PE.Binary, lief.PE.LoadConfigurat
     config = pe.load_configuration
     assert config is not None and config.has(IMAGE_GUARD.CF_FUNCTION_TABLE_PRESENT)
 
+    return pe, config
+
+
+def _sfape_load_configuration() -> tuple[lief.PE.Binary, lief.PE.LoadConfiguration]:
+    pe = parse_pe("PE/SFAPE.dll")
+    config = pe.load_configuration
+
+    assert config is not None
+    assert config.dynamic_value_reloctable_section == 7
+    assert config.dynamic_value_reloctable_offset == 0x74
     return pe, config
 
 
@@ -327,3 +339,26 @@ def test_guard_address_taken_iat_entry_table():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Guard address taken IAT entry table is empty"
+
+
+def test_dynamic_relocation_table():
+    pe, config = _sfape_load_configuration()
+
+    config.dynamic_value_reloctable_offset = 0xFFC
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Dynamic value relocation table is beyond the image size: RVA=0x10ffc"
+    )
+
+    pe, _config = _sfape_load_configuration()
+    section = pe.sections[6]
+    content = bytearray(section.content)
+    struct.pack_into("<I", content, 0x74 + 4, pe.optional_header.sizeof_image)
+    section.content = memoryview(content)
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Dynamic value relocation table ends after the image: RVA=0x10074, Size=0x11000"
+    )
