@@ -1,4 +1,5 @@
 import hashlib
+import json
 import struct
 from pathlib import Path
 from typing import cast
@@ -7,6 +8,23 @@ import lief
 import pytest
 
 from utils import get_sample, parse_macho
+
+
+def test_locate_main_in_json():
+    macho = parse_macho("MachO/MachO64_x86-64_binary_all.bin").at(0)
+    assert macho is not None
+    report = json.loads(lief.to_json(macho))
+
+    text = next(s for s in report["segments"] if "__text" in s["sections"])
+    entry_offset = report["main_command"]["entrypoint"]
+    entry_va = text["virtual_address"] + entry_offset - text["file_offset"]
+    main = next(s for s in report["symbols"] if s["name"] == "_main")
+    assert main["value"] == entry_va == 0x100000E30
+    assert entry_offset in report["function_starts"]["functions"]
+
+    section = report["sections"][main["numberof_sections"] - 1]
+    assert section["name"] == "__text"
+    assert section["offset"] <= entry_offset < section["offset"] + section["size"]
 
 
 def test_function_starts():
