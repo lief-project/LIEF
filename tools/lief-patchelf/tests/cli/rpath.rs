@@ -111,3 +111,16 @@ fn shrink_rpath_ignores_the_files_that_the_binary_can_not_load() {
 
     assert_eq!(runpath_of(&program), Some(libdir.display().to_string()));
 }
+
+#[test]
+fn add_rpath_skips_the_directories_of_the_run_path() {
+    let ws = Workspace::new("add_rpath_skips_the_directories_of_the_run_path");
+    let program = ws.compile("main", EMPTY_MAIN).runpath("/a").build();
+
+    patchelf()
+        .args(["--add-rpath", "/a:/b", "--add-rpath", "/b"])
+        .arg(&program)
+        .succeeds();
+
+    assert_eq!(runpath_of(&program).as_deref(), Some("/a:/b"));
+}

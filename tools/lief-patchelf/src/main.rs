@@ -370,13 +370,19 @@ impl PatchContext {
         } else if let Some(value) = self.options.get_one::<String>("set-rpath") {
             value.clone()
         } else if let Some(paths) = self.options.get_many::<String>("add-rpath") {
-            current
+            let mut dirs: Vec<&str> = current
                 .as_deref()
                 .into_iter()
                 .filter(|s| !s.is_empty())
-                .chain(paths.map(String::as_str))
-                .collect::<Vec<_>>()
-                .join(":")
+                .flat_map(|s| split_colon(s))
+                .collect();
+
+            for dir in paths.flat_map(|path| split_colon(path)) {
+                if !dirs.contains(&dir) {
+                    dirs.push(dir);
+                }
+            }
+            dirs.join(":")
         } else {
             return Ok(());
         };

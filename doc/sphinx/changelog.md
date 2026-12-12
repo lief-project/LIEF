@@ -197,6 +197,8 @@
 
   * ``--clear-symbol-version`` also removes the version requirements that are no
     longer used by a symbol (:github-ref:`NixOS/patchelf/issues/374`).
+  * ``--add-rpath`` does not add the directories that are already in the run path
+    (:github-ref:`NixOS/patchelf/issues/497`).
 ```
 
 ## 1.0.0 - July 12th, 2026
