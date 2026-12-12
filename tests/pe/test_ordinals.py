@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 from typing import cast
 
@@ -77,3 +78,74 @@ def test_partially_resolve_wordpad_imports():
         "StrCmpICW" if symbol == 158 else symbol for symbol in original
     ]
     assert symbols(shlwapi) == original
+
+
+@pytest.mark.parametrize(
+    ("dll", "bits", "count", "expected_sha256"),
+    [
+        # Microsoft Visual C++ 2010 SP1, file version 10.0.40219.1
+        (
+            "msvcr100.dll",
+            32,
+            1621,
+            "853489726424fd825c3baa7502cd89a3812d6541a9b235a61bc677d97fa10d43",
+        ),
+        # Microsoft Visual C++ 2012, file version 11.0.51106.1
+        (
+            "msvcp110.dll",
+            64,
+            1591,
+            "3fc834fad3ca8c4f3896a0d92e4b887e4f376dde9d50ac251347c25f6f443580",
+        ),
+        (
+            "msvcr110.dll",
+            32,
+            1710,
+            "4a4790fccf361dd80373ca2f00dc1c1199de96525c43b5e4aa688f6b3de11c06",
+        ),
+        # Microsoft Visual C++ 2013, file version 12.0.40664.0
+        (
+            "msvcp120.dll",
+            64,
+            1569,
+            "aa465e0edbe4043830e230984fcaaf83bbb3ce8e5c4f626a5a722da178b517f1",
+        ),
+        (
+            "msvcr120.dll",
+            32,
+            1966,
+            "259bd7940f922b5b58899fde3af90d36382222e3728c2e508627a318e34bfb26",
+        ),
+    ],
+    ids=[
+        "vc100-crt-x86",
+        "vc110-stl-x64",
+        "vc110-crt-x86",
+        "vc120-stl-x64",
+        "vc120-crt-x86",
+    ],
+)
+def test_visual_cpp_runtime_exports(
+    dll: str, bits: int, count: int, expected_sha256: str
+):
+    imports = lief.PE.Import(dll)
+
+    pe_type = lief.PE.PE_TYPE.PE32 if bits == 32 else lief.PE.PE_TYPE.PE32_PLUS
+
+    ordinal_flag = 1 << (bits - 1)
+    for ordinal in range(1, count + 1):
+        imports.add_entry(lief.PE.ImportEntry(ordinal_flag | ordinal, pe_type))
+
+    resolved = lief.PE.resolve_ordinals(imports, strict=True)
+    assert isinstance(resolved, lief.PE.Import)
+
+    names = []
+    for entry in resolved.entries:
+        assert not entry.is_ordinal
+        name = entry.name
+        assert isinstance(name, str)
+        names.append(name)
+
+    assert (
+        hashlib.sha256("\0".join(names).encode("ascii")).hexdigest() == expected_sha256
+    )
