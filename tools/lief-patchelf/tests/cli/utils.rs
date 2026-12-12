@@ -244,3 +244,9 @@ pub fn symbol_version(path: &Path, name: &str) -> u16 {
         .and_then(|symbol| symbol.symbol_version().map(|version| version.value()))
         .unwrap_or_else(|| panic!("{name} has no symbol version"))
 }
+
+pub fn has_dynamic_symbol(path: &Path, name: &str) -> bool {
+    parse(path)
+        .dynamic_symbols()
+        .any(|symbol| symbol.name() == name)
+}

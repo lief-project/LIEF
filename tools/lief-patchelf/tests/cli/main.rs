@@ -4,6 +4,7 @@ mod execstack;
 mod interpreter;
 mod needed;
 mod os_abi;
+mod rename_symbols;
 mod rpath;
 mod soname;
 mod static_binaries;

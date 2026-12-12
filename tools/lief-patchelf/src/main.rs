@@ -10,7 +10,7 @@ use lief::{
 };
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -627,40 +627,42 @@ impl PatchContext {
     }
 
     fn rename_dynamic_symbols(&mut self) -> Result<()> {
-        if let Some(map_file) = self
-            .options
-            .get_one::<std::path::PathBuf>("rename-dynamic-symbols")
-        {
-            let mut hmap = HashMap::new();
-            let file = File::open(map_file)?;
-            let reader = BufReader::new(file);
-            let lines = reader.lines().map(|l| l.unwrap());
-            for (i, line) in lines.enumerate() {
-                let pos = line.find(' ').ok_or_else(|| {
-                    PatchElfError::Other(format!(
-                        "{map_file:?}:{i} Map file line is missing the second element"
-                    ))
-                })?;
-                let key = line[..pos].to_string();
-                let value = line[pos + 1..].to_string();
-                if key.contains('@') || value.contains('@') {
-                    return Err(PatchElfError::Other(format!(
-                        "{map_file:?}:{i} Name pair contains version tag: {key} {value}"
-                    ))
-                    .into());
-                }
-                if let Some(existing) = hmap.insert(key.clone(), value) {
-                    return Err(PatchElfError::Other(format!(
-                        "{map_file:?}:{i} '{key}' appears twice in the map file ({existing})"
-                    ))
-                    .into());
-                }
+        let Some(map_file) = self.options.get_one::<PathBuf>("rename-dynamic-symbols") else {
+            return Ok(());
+        };
+
+        let content = fs::read_to_string(map_file)
+            .with_context(|| format!("can't read the map file {map_file:?}"))?;
+
+        let mut renames: HashMap<&str, &str> = HashMap::new();
+
+        for (idx, line) in content.lines().enumerate() {
+            let lineno = idx + 1;
+            let mut names = line.split_whitespace();
+            let Some(from) = names.next() else {
+                continue;
+            };
+            let error = |msg: String| {
+                Err(PatchElfError::Other(format!("{}:{lineno}: {msg}", map_file.display())).into())
+            };
+            let Some(to) = names.next() else {
+                return error("Map file line is missing the second element".to_string());
+            };
+            if renames.contains_key(from) {
+                return error(format!("Name '{from}' appears twice in the map file"));
             }
-            for (k, v) in hmap {
-                if let Some(mut dynsym) = self.elf.dynamic_symbol_by_name(&k) {
-                    self.modified = true;
-                    dynsym.set_name(&v);
-                }
+            if from.contains('@') || to.contains('@') {
+                return error(format!("Name pair contains version tag: {from} {to}"));
+            }
+            renames.insert(from, to);
+        }
+
+        for mut sym in self.elf.dynamic_symbols() {
+            let name = sym.name();
+            if let Some(new_name) = renames.get(name.as_str()) {
+                debug(&format!("renaming dynamic symbol {name} to {new_name}"));
+                sym.set_name(new_name);
+                self.modified = true;
             }
         }
         Ok(())
