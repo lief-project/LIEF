@@ -105,6 +105,23 @@ def test_search():
     assert rodata.search_all(b"foobar") == []  # type: ignore
 
 
+def test_xref_objc_selector():
+    macho = parse_macho("MachO/test_objc_x86_64.macho").at(0)
+    assert macho is not None
+
+    names = macho.get_section("__TEXT", "__objc_methname")
+    assert names is not None
+
+    offset = names.search("processCompleted\0")
+    assert offset is not None
+
+    assert sorted(macho.abstract.xref(names.virtual_address + offset)) == [
+        0x100008290,  # PrintProtocolDelegate method declaration
+        0x100008388,  # SampleClass method definition
+        0x100008470,  # __objc_selrefs entry
+    ]
+
+
 def test_content():
     binary: lief.ELF.Binary = parse_elf("ELF/ELF64_x86-64_binary_gcc.bin")
     assert (
