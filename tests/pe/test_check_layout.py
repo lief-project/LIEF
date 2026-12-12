@@ -5,7 +5,17 @@ from utils import parse_pe
 
 CHARACTERISTICS = lief.PE.Header.CHARACTERISTICS
 DLL_CHARACTERISTICS = lief.PE.OptionalHeader.DLL_CHARACTERISTICS
+IMAGE_GUARD = lief.PE.LoadConfiguration.IMAGE_GUARD
 BASE_RELOCATION_TABLE = lief.PE.DataDirectory.TYPES.BASE_RELOCATION_TABLE
+
+
+def _winapp_load_configuration() -> tuple[lief.PE.Binary, lief.PE.LoadConfiguration]:
+    pe = parse_pe("PE/PE64_x86-64_binary_WinApp.exe")
+
+    config = pe.load_configuration
+    assert config is not None and config.has(IMAGE_GUARD.CF_FUNCTION_TABLE_PRESENT)
+
+    return pe, config
 
 
 def test_appcontainer():
@@ -253,3 +263,67 @@ def test_dynamic_relocation_section():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Dynamic value relocation table: section #8 does not exist"
+
+
+def test_guard_cf_functions():
+    pe, config = _winapp_load_configuration()
+
+    config.guard_cf_functions[1].rva = config.guard_cf_functions[0].rva - 1
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function table is not sorted: 0x100f follows 0x1010"
+
+    pe.optional_header.remove(DLL_CHARACTERISTICS.DYNAMIC_BASE)
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    pe, config = _winapp_load_configuration()
+    config.guard_cf_functions[-1].rva = pe.optional_header.sizeof_image
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function 0x30000 is beyond the image size"
+
+    assert config.guard_flags is not None
+    config.guard_flags &= ~int(IMAGE_GUARD.CF_FUNCTION_TABLE_PRESENT)
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+
+def test_guard_cf_function_table():
+    pe, config = _winapp_load_configuration()
+    config.guard_cf_function_count = 0
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function table is empty"
+
+    pe, config = _winapp_load_configuration()
+    config.guard_cf_function_count = 0x40000000
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function table has too many entries: 1073741824"
+
+    pe, config = _winapp_load_configuration()
+    config.guard_cf_function_table = pe.imagebase - 0x1000
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function table is below the image base: 0x13ffff000"
+
+    pe, config = _winapp_load_configuration()
+    config.guard_cf_function_table = pe.imagebase + pe.optional_header.sizeof_image
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard CF function table is beyond the image size: 0x140030000"
+
+
+def test_guard_address_taken_iat_entry_table():
+    pe, config = _winapp_load_configuration()
+    assert config.guard_flags is not None
+    config.guard_flags |= int(IMAGE_GUARD.CF_EXPORT_SUPPRESSION_INFO_PRESENT)
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    config.guard_address_taken_iat_entry_table = config.guard_cf_function_table
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Guard address taken IAT entry table is empty"

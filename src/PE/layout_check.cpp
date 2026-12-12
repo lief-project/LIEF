@@ -26,6 +26,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <cstddef>
+#include <limits>
 
 
 namespace LIEF::PE {
@@ -55,6 +56,9 @@ class LayoutChecker {
   bool check_unaligned_sections();
   bool check_code_integrity();
   bool check_load_config();
+  bool check_guard_tables(const LoadConfiguration& config);
+  bool check_guard_table(const LoadConfiguration& config, const char* name,
+                         uint64_t table, uint32_t count);
   bool check_imports();
   bool check_tls();
   bool check_relocations();
@@ -70,6 +74,26 @@ class LayoutChecker {
            pe.optional_header().has(
                OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER
            );
+  }
+
+  bool is_relocated_by_kernel() const {
+    const DataDirectory* reloc_dir = pe.relocation_dir();
+    if (reloc_dir == nullptr || reloc_dir->RVA() == 0 || reloc_dir->size() == 0) {
+      return false;
+    }
+
+    if (!is_legacy_arch()) {
+      return true;
+    }
+
+    if (pe.header().has_characteristic(Header::CHARACTERISTICS::RELOCS_STRIPPED)) {
+      return false;
+    }
+
+    const OptionalHeader& opt_hdr = pe.optional_header();
+
+    return opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::DYNAMIC_BASE) ||
+           opt_hdr.has(OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER);
   }
 
   uint64_t mapped_size() const {
@@ -519,6 +543,79 @@ bool LayoutChecker::check_code_integrity() {
   return true;
 }
 
+bool LayoutChecker::check_guard_table(const LoadConfiguration& config,
+                                      const char* name, uint64_t table,
+                                      uint32_t count) {
+  const uint64_t imagebase = pe.optional_header().imagebase();
+  const uint32_t entry_size =
+      sizeof(uint32_t) + (config.guard_flags().value_or(0) >> 28);
+
+  if (table < imagebase) {
+    return error("{} is below the image base: {:#x}", name, table);
+  }
+
+  if (count == 0) {
+    return error("{} is empty", name);
+  }
+
+  if (count >= std::numeric_limits<uint32_t>::max() / entry_size) {
+    return error("{} has too many entries: {}", name, count);
+  }
+
+  if ((table - imagebase) + uint64_t{entry_size} * count >
+      pe.optional_header().sizeof_image())
+  {
+    return error("{} is beyond the image size: {:#x}", name, table);
+  }
+
+  return true;
+}
+
+bool LayoutChecker::check_guard_tables(const LoadConfiguration& config) {
+  using IMAGE_GUARD = LoadConfiguration::IMAGE_GUARD;
+  using guard_function_t = LoadConfiguration::guard_function_t;
+
+  const uint64_t function_table = config.guard_cf_function_table().value_or(0);
+  if (!config.has(IMAGE_GUARD::CF_FUNCTION_TABLE_PRESENT) || function_table == 0) {
+    return true;
+  }
+
+  if (!check_guard_table(config, "Guard CF function table", function_table,
+                         uint32_t(config.guard_cf_function_count().value_or(0))))
+  {
+    return false;
+  }
+
+  uint32_t previous_rva = 0;
+  for (const guard_function_t& function : config.guard_cf_functions()) {
+    if (function.rva >= mapped_size()) {
+      return error("Guard CF function {:#x} is beyond the image size",
+                   function.rva);
+    }
+
+    if (function.rva < previous_rva) {
+      return error("Guard CF function table is not sorted: {:#x} follows {:#x}",
+                   function.rva, previous_rva);
+    }
+
+    previous_rva = function.rva;
+  }
+
+  const uint64_t iat_entry_table =
+      config.guard_address_taken_iat_entry_table().value_or(0);
+
+  if (!config.has(IMAGE_GUARD::CF_EXPORT_SUPPRESSION_INFO_PRESENT) ||
+      iat_entry_table == 0)
+  {
+    return true;
+  }
+
+  return check_guard_table(
+      config, "Guard address taken IAT entry table", iat_entry_table,
+      uint32_t(config.guard_address_taken_iat_entry_count().value_or(0))
+  );
+}
+
 bool LayoutChecker::check_load_config() {
   const LoadConfiguration* config = pe.load_configuration();
   if (config == nullptr) {
@@ -533,14 +630,8 @@ bool LayoutChecker::check_load_config() {
                  section);
   }
 
-  if (auto value = config->guard_cf_function_table(); value && *value > 0) {
-    if (*value < pe.optional_header().imagebase()) {
-      return error("{}:{}", __FUNCTION__, __LINE__);
-    }
-
-    if (config->guard_cf_function_count().value_or(0) == 0) {
-      return error("{}:{}", __FUNCTION__, __LINE__);
-    }
+  if (is_relocated_by_kernel() && !check_guard_tables(*config)) {
+    return false;
   }
 
   if (!contains(config->security_cookie())) {
