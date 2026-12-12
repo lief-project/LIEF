@@ -6,4 +6,5 @@ mod needed;
 mod os_abi;
 mod rpath;
 mod soname;
+mod static_binaries;
 mod utils;

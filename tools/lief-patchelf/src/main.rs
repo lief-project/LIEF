@@ -1,5 +1,5 @@
 use anyhow::{Context, Ok, Result};
-use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
+use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Command, value_parser};
 use clap_complete::aot::{Generator, Shell, generate};
 use indoc::indoc;
 use lief::elf::{Segment, dynamic};
@@ -19,6 +19,9 @@ use thiserror::Error;
 use common::version::get_lief_version;
 
 static DEBUG: AtomicBool = AtomicBool::new(false);
+
+const DYNAMIC_PRINTERS: &str = "dynamic-printers";
+const DYNAMIC_MODIFIERS: &str = "dynamic-modifiers";
 
 fn debug(msg: &str) {
     if DEBUG.load(Ordering::Relaxed) {
@@ -64,7 +67,8 @@ impl PatchContext {
             )
         }
 
-        self.process_print()?;
+        let has_dynamic = self.check_dynamic()?;
+        self.process_print(has_dynamic)?;
         self.update_soname()?;
         self.update_osabi()?;
         self.update_interpreter()?;
@@ -92,6 +96,37 @@ impl PatchContext {
             write_file(&self.output, &content)?;
         }
         Ok(())
+    }
+
+    /// Like patchelf, fail if an option needs the dynamic section that is not present (e.g. static binary).
+    ///
+    /// Return false if the section exists but has no content and it is only printed.
+    fn check_dynamic(&self) -> Result<bool> {
+        let modify = self.options.contains_id(DYNAMIC_MODIFIERS);
+        let print = self.options.contains_id(DYNAMIC_PRINTERS);
+        if !modify && !print {
+            return Ok(true);
+        }
+
+        match self.elf.segment_by_type(segment::Type::DYNAMIC) {
+            None => Err(PatchElfError::Other(format!(
+                "{:?} has no dynamic section: it is most likely statically linked",
+                self.input
+            ))
+            .into()),
+            Some(seg) if seg.physical_size() == 0 => {
+                if modify {
+                    return Err(PatchElfError::Other(format!(
+                        "the dynamic section of {:?} has no content (separate debug info?)",
+                        self.input
+                    ))
+                    .into());
+                }
+                debug("the dynamic section has no content");
+                Ok(false)
+            }
+            Some(_) => Ok(true),
+        }
     }
 
     /// Return the interpreter or an error if the binary does not use one
@@ -136,7 +171,7 @@ impl PatchContext {
         Ok(())
     }
 
-    fn process_print(&mut self) -> Result<()> {
+    fn process_print(&mut self, has_dynamic: bool) -> Result<()> {
         if self.options.get_flag("print-interpreter") {
             println!("{}", self.interpreter()?);
         }
@@ -159,7 +194,7 @@ impl PatchContext {
             }
         }
 
-        if self.options.get_flag("print-rpath") {
+        if self.options.get_flag("print-rpath") && has_dynamic {
             for dt in self.elf.dynamic_entries() {
                 match dt {
                     dynamic::Entries::Rpath(e) => println!("{} (legacy)", e.rpath()),
@@ -717,6 +752,8 @@ fn build_cli() -> Command {
         .about("Patchelf based on LIEF")
         .arg_required_else_help(true)
         .version(get_lief_version())
+        .group(ArgGroup::new(DYNAMIC_PRINTERS).multiple(true))
+        .group(ArgGroup::new(DYNAMIC_MODIFIERS).multiple(true))
         .arg(
             Arg::new("interpreter")
                 .long("set-interpreter")
@@ -771,6 +808,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("set-soname")
                 .long("set-soname")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Sets DT_SONAME entry of a library to SONAME.")
                 .value_parser(resolve_args)
                 .value_name("SONAME")
@@ -779,12 +817,14 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("print-rpath")
                 .long("print-rpath")
+                .group(DYNAMIC_PRINTERS)
                 .help("Prints the DT_RUNPATH or DT_RPATH for an executable or library.")
                 .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("set-rpath")
                 .long("set-rpath")
+                .group(DYNAMIC_MODIFIERS)
                 .conflicts_with("add-rpath")
                 .value_parser(resolve_args)
                 .help("Change the `DT_RUNPATH` of the executable or library to RUNPATH.")
@@ -794,6 +834,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("add-rpath")
                 .long("add-rpath")
+                .group(DYNAMIC_MODIFIERS)
                 .value_parser(resolve_args)
                 .value_name("RUNPATH")
                 .help("Add RUNPATH to the existing DT_RUNPATH of the executable or library.")
@@ -802,6 +843,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("shrink-rpath")
                 .long("shrink-rpath")
+                .group(DYNAMIC_MODIFIERS)
                 .help(indoc! {"
                 Remove from the DT_RUNPATH or DT_RPATH all directories that do not contain a
                 library referenced by DT_NEEDED fields of the executable or library.
@@ -819,6 +861,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("remove-rpath")
                 .long("remove-rpath")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Removes the DT_RPATH or DT_RUNPATH entry of the executable or library.")
                 .action(ArgAction::SetTrue),
         )
@@ -845,12 +888,14 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("print-needed")
                 .long("print-needed")
+                .group(DYNAMIC_PRINTERS)
                 .help("Prints all DT_NEEDED entries of the executable.")
                 .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("add-needed")
                 .long("add-needed")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Adds a declared dependency on a dynamic library (DT_NEEDED). \
                       This option can be given multiple times.")
                 .value_parser(resolve_args)
@@ -860,6 +905,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("remove-needed")
                 .long("remove-needed")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Removes a declared dependency on LIBRARY (DT_NEEDED entry). This option can \
                       be given multiple times.")
                 .value_parser(resolve_args)
@@ -869,6 +915,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("replace-needed")
                 .long("replace-needed")
+                .group(DYNAMIC_MODIFIERS)
                 .value_parser(resolve_args)
                 .action(ArgAction::Append)
                 .value_names(vec!["LIB_ORIG", "LIB_NEW"])
@@ -879,6 +926,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("clear-symbol-version")
                 .long("clear-symbol-version")
+                .group(DYNAMIC_MODIFIERS)
                 .value_parser(resolve_args)
                 .help(indoc! {"
                 Clear the symbol version requirement for the given symbol name. This option can be
@@ -889,6 +937,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("remove-needed-version")
                 .long("remove-needed-version")
+                .group(DYNAMIC_MODIFIERS)
                 .value_parser(resolve_args)
                 .help(indoc! {"
                 Removes VERSION_SYMBOL from LIBRARY in .gnu.version_r and resets entries referenced
@@ -941,6 +990,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("no-default-lib")
                 .long("no-default-lib")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Marks the object so that the search for dependencies of this object will \
                       ignore any default library search paths.")
                 .action(ArgAction::SetTrue),
@@ -962,6 +1012,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("add-debug-tag")
                 .long("add-debug-tag")
+                .group(DYNAMIC_MODIFIERS)
                 .help("Adds DT_DEBUG tag to the `.dynamic` section")
                 .long_help(indoc! {"
                 Adds DT_DEBUG tag to the `.dynamic` section if not yet present in an ELF
@@ -975,6 +1026,7 @@ fn build_cli() -> Command {
         .arg(
             Arg::new("rename-dynamic-symbols")
                 .long("rename-dynamic-symbols")
+                .group(DYNAMIC_MODIFIERS)
                 .action(ArgAction::Set)
                 .help("Renames dynamic symbols")
                 .long_help(indoc! {"
