@@ -9,8 +9,8 @@ use lief::{
     elf::{header, segment},
 };
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File};
-use std::io::{self, BufReader, Read, Write};
+use std::fs;
+use std::io::{self, Write};
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -736,17 +736,13 @@ fn parse_page_size(value: &str) -> Result<u64, String> {
         .ok_or_else(|| "the page size must be a power of two".to_string())
 }
 
-fn resolve_args(arg: &str) -> Result<String> {
-    if arg.is_empty() || !arg.starts_with("@") {
-        return Ok(arg.to_string());
+fn resolve_args(arg: &str) -> Result<String, String> {
+    match arg.strip_prefix('@') {
+        Some(path) => {
+            fs::read_to_string(path).map_err(|e| format!("getting info about '{path}': {e}"))
+        }
+        None => Result::Ok(arg.to_string()),
     }
-    let mut file_path = arg.to_string();
-    file_path.drain(..1);
-    let file = File::open(file_path)?;
-    let mut reader = BufReader::new(file);
-    let mut output = String::new();
-    reader.read_to_string(&mut output)?;
-    Ok(output)
 }
 
 fn build_cli() -> Command {

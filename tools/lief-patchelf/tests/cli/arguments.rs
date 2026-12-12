@@ -45,3 +45,20 @@ fn page_size_must_be_a_power_of_two() {
         .arg(&program)
         .succeeds();
 }
+
+#[test]
+fn unreadable_argument_file_is_named_in_the_error() {
+    let ws = Workspace::new("unreadable_argument_file_is_named_in_the_error");
+    let program = ws.compile("main", EMPTY_MAIN).build();
+    let missing = ws.path("missing.txt");
+
+    let stderr = patchelf()
+        .arg("--set-rpath")
+        .arg(format!("@{}", missing.display()))
+        .arg(&program)
+        .fails()
+        .stderr;
+
+    let expected = format!("getting info about '{}'", missing.display());
+    assert!(stderr.contains(&expected), "{stderr}");
+}
