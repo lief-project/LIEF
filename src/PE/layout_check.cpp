@@ -922,7 +922,10 @@ bool LayoutChecker::check_relocations() {
     }
   }
 
-  if (computed_size != size) {
+
+  if (computed_size != size &&
+      computed_size + sizeof(details::pe_base_relocation_block) != size)
+  {
     return error("Size mismatch. DataDirectory={:#06x}, Computed={:#06x}", size,
                  computed_size);
   }

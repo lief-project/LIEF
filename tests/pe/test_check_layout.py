@@ -161,3 +161,21 @@ def test_relocation_block_size():
     ok, err = lief.PE.check_layout(pe)
     assert not ok
     assert err == "Relocation block 0x2000 is not correctly aligned"
+
+
+def test_relocation_dir_size():
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+
+    relocation_dir = pe.data_directory(BASE_RELOCATION_TABLE)
+    assert relocation_dir is not None
+
+    size = relocation_dir.size
+
+    relocation_dir.size = size + 8
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    relocation_dir.size = size + 12
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Size mismatch. DataDirectory=0x0028, Computed=0x001c"
