@@ -27,6 +27,8 @@
 
 :ELF:
 
+  * Add |lief-elf-binary-add_library_at| and |lief-elf-binary-add_library_before|
+    to control the position of a new ``DT_NEEDED`` entry.
   * Add |lief-elf-binary-required_glibc_version| to report the highest glibc
     version required by an ELF .
   * Enhance the symbol-version API with the masked version index

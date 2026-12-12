@@ -965,6 +965,18 @@
     :py:attr:`lief.ELF.Binary.required_glibc_version`
     :cpp:func:`LIEF::ELF::Binary::required_glibc_version`
 
+.. |lief-elf-binary-add_library_at| lief-api:: lief.ELF.Binary.add_library_at()
+
+    :rust:method:`lief::elf::Binary::add_library_at [struct]`
+    :py:meth:`lief.ELF.Binary.add_library_at`
+    :cpp:func:`LIEF::ELF::Binary::add_library_at`
+
+.. |lief-elf-binary-add_library_before| lief-api:: lief.ELF.Binary.add_library_before()
+
+    :rust:method:`lief::elf::Binary::add_library_before [struct]`
+    :py:meth:`lief.ELF.Binary.add_library_before`
+    :cpp:func:`LIEF::ELF::Binary::add_library_before`
+
 .. |lief-elf-binary-write| lief-api:: lief.ELF.Binary.write()
 
     :rust:method:`lief::elf::Binary::write [struct]`

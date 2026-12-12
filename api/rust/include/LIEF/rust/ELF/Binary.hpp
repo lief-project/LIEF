@@ -586,6 +586,18 @@ class ELF_Binary : public AbstractBinary {
     return std::make_unique<ELF_DynamicEntryLibrary>(impl().add_library(library));
   }
 
+  auto add_library_at(const std::string& library, uint64_t idx) {
+    return std::make_unique<ELF_DynamicEntryLibrary>(impl().add_library_at(library,
+                                                                           idx));
+  }
+
+  auto add_library_before(const std::string& library,
+                          const std::string& reference) {
+    return std::make_unique<ELF_DynamicEntryLibrary>(
+        impl().add_library_before(library, reference)
+    );
+  }
+
   auto functions() const {
     return std::make_unique<AbstractBinary::it_functions>(impl().functions());
   }

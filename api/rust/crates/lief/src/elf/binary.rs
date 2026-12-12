@@ -489,6 +489,36 @@ impl Binary {
         Library::from_ffi(self.ptr.as_mut().unwrap().add_library(&__cxx_s))
     }
 
+    /// Insert the given library at the index `idx`.
+    ///
+    /// The index only counts the libraries (`DT_NEEDED` entries): a 0 index
+    /// inserts the library at the beginning and an index pasts the number of
+    /// libraries inserts it after the last one.
+    pub fn add_library_at<'a>(&'a mut self, library: &str, idx: usize) -> Library<'a> {
+        cxx::let_cxx_string!(__cxx_s = library);
+        Library::from_ffi(
+            self.ptr
+                .as_mut()
+                .unwrap()
+                .add_library_at(&__cxx_s, idx as u64),
+        )
+    }
+
+    /// Insert the given library just before the library `reference`.
+    ///
+    /// If `reference` is not a dependency of the binary, the library is
+    /// inserted after the last one.
+    pub fn add_library_before<'a>(&'a mut self, library: &str, reference: &str) -> Library<'a> {
+        cxx::let_cxx_string!(__cxx_lib = library);
+        cxx::let_cxx_string!(__cxx_ref = reference);
+        Library::from_ffi(
+            self.ptr
+                .as_mut()
+                .unwrap()
+                .add_library_before(&__cxx_lib, &__cxx_ref),
+        )
+    }
+
     /// Iterator over the functions found in this binary
     pub fn functions(&self) -> generic::Functions<'_> {
         generic::Functions::new(self.ptr.functions())

@@ -134,6 +134,16 @@ pub mod ffi {
             self: Pin<&mut ELF_Binary>,
             library: &CxxString,
         ) -> UniquePtr<ELF_DynamicEntryLibrary>;
+        fn add_library_at(
+            self: Pin<&mut ELF_Binary>,
+            library: &CxxString,
+            idx: u64,
+        ) -> UniquePtr<ELF_DynamicEntryLibrary>;
+        fn add_library_before(
+            self: Pin<&mut ELF_Binary>,
+            library: &CxxString,
+            reference: &CxxString,
+        ) -> UniquePtr<ELF_DynamicEntryLibrary>;
         fn functions(self: &ELF_Binary) -> UniquePtr<AbstractBinary_it_functions>;
         fn remove_library(self: Pin<&mut ELF_Binary>, name: &CxxString);
         fn find_version_requirement(

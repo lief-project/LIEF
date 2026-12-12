@@ -14,6 +14,18 @@ from utils import get_sample, has_recent_glibc, is_linux, is_x86_64, parse_elf
 is_updated_linux = is_linux() and is_x86_64() and has_recent_glibc()
 
 
+def _needed_libraries(elf: lief.ELF.Binary) -> list[str | bytes]:
+    return [
+        entry.name
+        for entry in elf.dynamic_entries
+        if isinstance(entry, lief.ELF.DynamicEntryLibrary)
+    ]
+
+
+def _dynamic_tags(elf: lief.ELF.Binary) -> list[lief.ELF.DynamicEntry.TAG]:
+    return [entry.tag for entry in elf.dynamic_entries]
+
+
 def test_rpath():
     etterlog = parse_elf("ELF/ELF64_x86-64_binary_etterlog.bin")
 
@@ -603,3 +615,64 @@ def test_contains_sections():
 
     # The ELF header is not wrapped by any section
     assert not elf.contains_sections(0, 1)
+
+
+def test_add_library_at(tmp_path: Path):
+    elf = parse_elf("ELF/ELF64_x86-64_binary_etterlog.bin")
+    first, *others = _needed_libraries(elf)
+
+    assert elf.add_library_at("libfirst.so", 0).name == "libfirst.so"
+    assert elf.add_library_at("libsecond.so", 2).name == "libsecond.so"
+    assert elf.add_library_at("liblast.so", 1000).name == "liblast.so"
+
+    expected = ["libfirst.so", first, "libsecond.so", *others, "liblast.so"]
+    assert _needed_libraries(elf) == expected
+
+    tags = _dynamic_tags(elf)
+    nb_libraries = len(expected)
+    assert tags[:nb_libraries] == [lief.ELF.DynamicEntry.TAG.NEEDED] * nb_libraries
+    assert tags[nb_libraries] == lief.ELF.DynamicEntry.TAG.RPATH
+
+    output = tmp_path / "etterlog.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+    assert _needed_libraries(new) == expected
+
+
+def test_add_library_at_without_library():
+    elf = parse_elf("ELF/ld-linux-x86-64.so.2")
+    assert _needed_libraries(elf) == []
+
+    elf.add_library_at("libfoo.so", 3)
+
+    assert _needed_libraries(elf) == ["libfoo.so"]
+    assert _dynamic_tags(elf)[-1] == lief.ELF.DynamicEntry.TAG.NULL
+
+
+def test_add_library_before(tmp_path: Path):
+    elf = parse_elf("ELF/ELF64_x86-64_binary_etterlog.bin")
+    original = _needed_libraries(elf)
+
+    lib = elf.add_library_before("libfoo.so", "libc.so.6")
+    lib.name = "libbar.so"
+
+    expected = [*original[:-1], "libbar.so", "libc.so.6"]
+    assert _needed_libraries(elf) == expected
+
+    output = tmp_path / "etterlog.bin"
+    elf.write(output)
+
+    new = parse_elf(output)
+
+    assert _needed_libraries(new) == expected
+
+
+def test_add_library_before_missing_reference():
+    elf = parse_elf("ELF/ELF64_x86-64_binary_etterlog.bin")
+    original = _needed_libraries(elf)
+
+    elf.add_library_before("libfoo.so", "libmissing.so")
+
+    assert _needed_libraries(elf) == [*original, "libfoo.so"]
+    assert _dynamic_tags(elf)[len(original) + 1] == lief.ELF.DynamicEntry.TAG.RPATH

@@ -731,6 +731,22 @@ class LIEF_API Binary : public LIEF::Binary {
   DynamicEntryLibrary&
       add_library(std::string_view library_name) LIEF_LIFETIMEBOUND;
 
+  /// Insert the given \p library_name at the index \p idx.
+  ///
+  /// The index only counts the libraries (`DT_NEEDED` entries): a 0 index
+  /// inserts the library at the beginning and an index pasts the number of
+  /// libraries inserts it after the last one.
+  DynamicEntryLibrary& add_library_at(std::string_view library_name,
+                                      size_t idx) LIEF_LIFETIMEBOUND;
+
+  /// Insert the given \p library_name just before the library \p reference.
+  ///
+  /// If \p reference is not a dependency of the binary, the library is
+  /// inserted after the last one.
+  DynamicEntryLibrary&
+      add_library_before(std::string_view library_name,
+                         std::string_view reference) LIEF_LIFETIMEBOUND;
+
   /// Remove the given library from the dependencies
   void remove_library(std::string_view library_name);
 

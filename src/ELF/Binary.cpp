@@ -121,6 +121,15 @@ static std::pair<uint32_t, uint32_t>
   return {major, minor};
 }
 
+static DynamicEntryLibrary&
+    insert_library(Binary::dynamic_entries_t& entries,
+                   Binary::dynamic_entries_t::iterator position,
+                   std::string_view library_name) {
+  const auto inserted = entries.insert(
+      position, std::make_unique<DynamicEntryLibrary>(std::string(library_name))
+  );
+  return *(*inserted)->as<DynamicEntryLibrary>();
+}
 
 Binary::Binary() :
   LIEF::Binary(LIEF::Binary::FORMATS::ELF),
@@ -2312,6 +2321,42 @@ uint64_t Binary::next_virtual_address() const {
 DynamicEntryLibrary& Binary::add_library(std::string_view library_name) {
   return *add(DynamicEntryLibrary{std::string(library_name)})
               .as<DynamicEntryLibrary>();
+}
+
+DynamicEntryLibrary& Binary::add_library_at(std::string_view library_name,
+                                            size_t idx) {
+  std::vector<dynamic_entries_t::iterator> libraries;
+  for (auto it = dynamic_entries_.begin(); it != dynamic_entries_.end(); ++it) {
+    if (DynamicEntryLibrary::classof(it->get())) {
+      libraries.push_back(it);
+    }
+  }
+
+  if (libraries.empty()) {
+    return add_library(library_name);
+  }
+
+  const auto position =
+      idx < libraries.size() ? libraries[idx] : std::next(libraries.back());
+  return insert_library(dynamic_entries_, position, library_name);
+}
+
+DynamicEntryLibrary& Binary::add_library_before(std::string_view library_name,
+                                                std::string_view reference) {
+  const auto position =
+      std::find_if(dynamic_entries_.begin(), dynamic_entries_.end(),
+                   [reference](const std::unique_ptr<DynamicEntry>& entry) {
+                     const auto* lib = entry->cast<DynamicEntryLibrary>();
+                     return lib != nullptr && lib->name() == reference;
+                   });
+
+  if (position == dynamic_entries_.end()) {
+    LIEF_WARN("Library '{}' not found: '{}' is added after the last library",
+              reference, library_name);
+    return add_library_at(library_name, std::numeric_limits<size_t>::max());
+  }
+
+  return insert_library(dynamic_entries_, position, library_name);
 }
 
 

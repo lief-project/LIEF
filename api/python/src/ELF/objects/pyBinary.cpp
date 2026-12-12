@@ -706,6 +706,27 @@ void create<Binary>(nb::module_& m) {
            "Add a library with the given name as dependency"_doc, "library_name"_a,
            nb::lock_self())
 
+      .def("add_library_at", &Binary::add_library_at,
+           R"doc(
+           Insert the given ``library_name`` at the index ``idx``.
+
+           The index only counts the libraries (``DT_NEEDED`` entries): a 0 index
+           inserts the library at the beginning and an index pasts the number of
+           libraries inserts it after the last one.
+           )doc"_doc,
+           "library_name"_a, "idx"_a, nb::lock_self(),
+           nb::rv_policy::reference_internal)
+
+      .def("add_library_before", &Binary::add_library_before,
+           R"doc(
+           Insert the given ``library_name`` just before the library ``reference``.
+
+           If ``reference`` is not a dependency of the binary, the library is
+           inserted after the last one.
+           )doc"_doc,
+           "library_name"_a, "reference"_a, nb::lock_self(),
+           nb::rv_policy::reference_internal)
+
       .def("has_library", &Binary::has_library,
            "Check if the given library name exists in the current binary"_doc,
            "library_name"_a)

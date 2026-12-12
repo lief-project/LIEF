@@ -470,3 +470,35 @@ fn test_contains_sections() {
     // The ELF header is not wrapped by any section
     assert!(!elf.contains_sections(0, 1));
 }
+
+#[test]
+fn test_add_library_at_before() {
+    let needed = |elf: &lief::elf::Binary| -> Vec<String> {
+        elf.dynamic_entries()
+            .filter_map(|entry| match entry {
+                dynamic::Entries::Library(lib) => Some(lib.name()),
+                _ => None,
+            })
+            .collect()
+    };
+
+    let path = utils::get_elf_sample("ELF64_x86-64_binary_etterlog.bin").unwrap();
+    let mut elf = lief::elf::Binary::parse(path).unwrap();
+    let original = needed(&elf);
+
+    assert_eq!(elf.add_library_at("libfirst.so", 0).name(), "libfirst.so");
+    assert_eq!(
+        elf.add_library_at("liblast.so", usize::MAX).name(),
+        "liblast.so"
+    );
+    assert_eq!(
+        elf.add_library_before("libbefore.so", "libc.so.6").name(),
+        "libbefore.so"
+    );
+    elf.add_library_before("libmissing.so", "libnotfound.so");
+
+    let mut expected = vec!["libfirst.so".to_string()];
+    expected.extend(original.iter().filter(|lib| *lib != "libc.so.6").cloned());
+    expected.extend(["libbefore.so", "libc.so.6", "liblast.so", "libmissing.so"].map(String::from));
+    assert_eq!(needed(&elf), expected);
+}
