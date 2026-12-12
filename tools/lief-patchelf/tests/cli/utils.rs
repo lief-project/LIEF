@@ -10,6 +10,7 @@ use lief::elf::segment;
 pub const EMPTY_MAIN: &str = "int main(void) { return 0; }\n";
 pub const LIBFOO: &str = "int foo(void) { return 42; }\n";
 pub const MAIN_USING_FOO: &str = "int foo(void);\nint main(void) { return foo() == 42 ? 0 : 1; }\n";
+pub const EI_OSABI: usize = 7;
 
 pub struct Workspace {
     root: PathBuf,
@@ -196,4 +197,14 @@ pub fn disable_gnu_stack(path: &Path) {
 
 pub fn interpreter_of(path: &Path) -> String {
     parse(path).interpreter()
+}
+
+pub fn ei_osabi(path: &Path) -> u8 {
+    read(path)[EI_OSABI]
+}
+
+pub fn set_ei_osabi(path: &Path, value: u8) {
+    let mut content = read(path);
+    content[EI_OSABI] = value;
+    fs::write(path, content).unwrap();
 }

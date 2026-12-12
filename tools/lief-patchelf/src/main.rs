@@ -142,21 +142,10 @@ impl PatchContext {
         }
 
         if self.options.get_flag("print-os-abi") {
-            let os_abi = self.elf.header().identity_os_abi();
-            match os_abi {
-                header::OsAbi::SYSTEMV => println!("System V"),
-                header::OsAbi::HPUX => println!("HP-UX"),
-                header::OsAbi::NETBSD => println!("NetBSD"),
-                header::OsAbi::LINUX => println!("Linux"),
-                header::OsAbi::HURD => println!("GNU Hurd"),
-                header::OsAbi::SOLARIS => println!("Solaris"),
-                header::OsAbi::AIX => println!("AIX"),
-                header::OsAbi::IRIX => println!("IRIX"),
-                header::OsAbi::FREEBSD => println!("FreeBSD"),
-                header::OsAbi::TRU64 => println!("Tru64"),
-                header::OsAbi::OPENBSD => println!("OpenBSD"),
-                header::OsAbi::OPENVMS => println!("OpenVMS"),
-                _ => println!("{os_abi:?}"),
+            let os_abi = u32::from(self.elf.header().identity_os_abi());
+            match OS_ABIS.iter().find(|(value, ..)| *value == os_abi) {
+                Some((_, name, _)) => println!("{name}"),
+                None => println!("{os_abi:#04x}"),
             }
         }
 
@@ -225,30 +214,22 @@ impl PatchContext {
     }
 
     fn update_osabi(&mut self) -> Result<()> {
-        if let Some(new_osabi) = self.options.get_one::<String>("set-os-abi") {
-            self.modified = true;
-            match new_osabi.to_lowercase().as_str() {
-                "system v" | "system-v" | "sysv" => {
-                    self.elf.header().set_osabi(header::OsAbi::SYSTEMV)
-                }
-                "hp-ux" => self.elf.header().set_osabi(header::OsAbi::HPUX),
-                "netbsd" => self.elf.header().set_osabi(header::OsAbi::NETBSD),
-                "linux" | "gnu" => self.elf.header().set_osabi(header::OsAbi::GNU),
-                "gnu hurd" | "gnu-hurd" | "hurd" => {
-                    self.elf.header().set_osabi(header::OsAbi::HURD)
-                }
-                "solaris" => self.elf.header().set_osabi(header::OsAbi::SOLARIS),
-                "aix" => self.elf.header().set_osabi(header::OsAbi::AIX),
-                "irix" => self.elf.header().set_osabi(header::OsAbi::IRIX),
-                "freebsd" => self.elf.header().set_osabi(header::OsAbi::FREEBSD),
-                "tru64" => self.elf.header().set_osabi(header::OsAbi::TRU64),
-                "openbsd" => self.elf.header().set_osabi(header::OsAbi::OPENBSD),
-                "openvms" => self.elf.header().set_osabi(header::OsAbi::OPENVMS),
-                _ => {
-                    return Err(PatchElfError::Other("unrecognized OS ABI".to_string()).into());
-                }
-            }
+        let Some(new_osabi) = self.options.get_one::<String>("set-os-abi") else {
+            return Ok(());
+        };
+        let new_osabi = new_osabi.trim().to_lowercase();
+        let Some((value, ..)) = OS_ABIS
+            .iter()
+            .find(|(_, _, aliases)| aliases.contains(&new_osabi.as_str()))
+        else {
+            return Err(PatchElfError::Other("unrecognized OS ABI".to_string()).into());
+        };
+        if u32::from(self.elf.header().identity_os_abi()) == *value {
+            debug("current and requested OS ABIs are equal");
+            return Ok(());
         }
+        self.elf.header().set_osabi(header::OsAbi::from(*value));
+        self.modified = true;
         Ok(())
     }
 
@@ -619,6 +600,22 @@ fn write_file(path: &Path, content: &[u8]) -> Result<()> {
         .with_context(|| format!("can't write {path:?}"))?;
     Ok(())
 }
+
+#[rustfmt::skip]
+const OS_ABIS: &[(u32, &str, &[&str])] = &[
+    (0,  "System V", &["system v", "system-v", "sysv"]),
+    (1,  "HP-UX",    &["hp-ux"]),
+    (2,  "NetBSD",   &["netbsd"]),
+    (3,  "Linux",    &["linux", "gnu"]),
+    (4,  "GNU Hurd", &["gnu hurd", "gnu-hurd", "hurd"]),
+    (6,  "Solaris",  &["solaris"]),
+    (7,  "AIX",      &["aix"]),
+    (8,  "IRIX",     &["irix"]),
+    (9,  "FreeBSD",  &["freebsd"]),
+    (10, "Tru64",   &["tru64"]),
+    (12, "OpenBSD", &["openbsd"]),
+    (13, "OpenVMS", &["openvms"]),
+];
 
 fn split_colon(value: &str) -> Vec<&str> {
     let mut parts: Vec<&str> = value.split(':').collect();
