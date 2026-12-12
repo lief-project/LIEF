@@ -199,6 +199,9 @@
     longer used by a symbol (:github-ref:`NixOS/patchelf/issues/374`).
   * ``--add-rpath`` does not add the directories that are already in the run path
     (:github-ref:`NixOS/patchelf/issues/497`).
+  * ``--shrink-rpath`` shrinks the run path given by ``--set-rpath`` or
+    ``--add-rpath`` in the same command, which patchelf ignores
+    (:github-ref:`NixOS/patchelf/issues/570`).
 ```
 
 ## 1.0.0 - July 12th, 2026

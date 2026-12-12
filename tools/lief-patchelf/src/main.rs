@@ -350,13 +350,9 @@ impl PatchContext {
 
         let current = runpath.or(rpath);
 
-        let new_rpath: String = if self.options.get_flag("shrink-rpath") {
-            let Some(current) = &current else {
-                debug("no RPATH to shrink");
-                return Ok(());
-            };
-            self.shrink_rpath(current, &needed)
-        } else if self.options.get_flag("remove-rpath") {
+        let shrink = self.options.get_flag("shrink-rpath");
+
+        if self.options.get_flag("remove-rpath") && !shrink {
             if current.is_none() {
                 debug("no RPATH to delete");
                 return Ok(());
@@ -367,8 +363,10 @@ impl PatchContext {
             self.modified = true;
 
             return Ok(());
-        } else if let Some(value) = self.options.get_one::<String>("set-rpath") {
-            value.clone()
+        }
+
+        let requested = if let Some(value) = self.options.get_one::<String>("set-rpath") {
+            Some(value.clone())
         } else if let Some(paths) = self.options.get_many::<String>("add-rpath") {
             let mut dirs: Vec<&str> = current
                 .as_deref()
@@ -382,7 +380,19 @@ impl PatchContext {
                     dirs.push(dir);
                 }
             }
-            dirs.join(":")
+            Some(dirs.join(":"))
+        } else {
+            None
+        };
+
+        let new_rpath = if shrink {
+            let Some(rpath) = requested.as_ref().or(current.as_ref()) else {
+                debug("no RPATH to shrink");
+                return Ok(());
+            };
+            self.shrink_rpath(rpath, &needed)
+        } else if let Some(rpath) = requested {
+            rpath
         } else {
             return Ok(());
         };

@@ -124,3 +124,23 @@ fn add_rpath_skips_the_directories_of_the_run_path() {
 
     assert_eq!(runpath_of(&program).as_deref(), Some("/a:/b"));
 }
+
+#[test]
+fn shrink_rpath_shrinks_the_run_path_given_with_set_rpath() {
+    let ws = Workspace::new("shrink_rpath_shrinks_the_run_path_given_with_set_rpath");
+    let empty = ws.path("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let libdir = ws.libfoo_dir("lib");
+    let program = ws
+        .compile("main", MAIN_USING_FOO)
+        .link(&libdir, "foo")
+        .build();
+    let requested = format!("{}:{}", empty.display(), libdir.display());
+
+    patchelf()
+        .args(["--shrink-rpath", "--set-rpath", requested.as_str()])
+        .arg(&program)
+        .succeeds();
+
+    assert_eq!(runpath_of(&program), Some(libdir.display().to_string()));
+}
