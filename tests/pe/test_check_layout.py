@@ -362,3 +362,25 @@ def test_dynamic_relocation_table():
     assert err == (
         "Dynamic value relocation table ends after the image: RVA=0x10074, Size=0x11000"
     )
+
+
+def test_up_system_only():
+    x64 = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    x64.header.add_characteristic(CHARACTERISTICS.UP_SYSTEM_ONLY)
+
+    ok, err = lief.PE.check_layout(x64)
+    assert ok, err
+
+    for sample in (
+        "PE/SFAPE.dll",
+        "PE/win11_arm64ec_Windows_AI_MachineLearning_x64.dll",
+    ):
+        pe = parse_pe(sample)
+        ok, err = lief.PE.check_layout(pe)
+        assert ok, err
+
+        pe.header.add_characteristic(CHARACTERISTICS.UP_SYSTEM_ONLY)
+
+        ok, err = lief.PE.check_layout(pe)
+        assert not ok
+        assert err == "UP_SYSTEM_ONLY is not supported on ARM64"

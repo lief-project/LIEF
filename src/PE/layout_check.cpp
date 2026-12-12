@@ -70,6 +70,10 @@ class LayoutChecker {
            arch == Header::MACHINE_TYPES::AMD64;
   }
 
+  bool runs_on_arm64() const {
+    return !is_legacy_arch() || pe.is_arm64ec();
+  }
+
   bool must_be_relocatable() const {
     return !is_legacy_arch() ||
            pe.optional_header().has(
@@ -271,6 +275,12 @@ bool LayoutChecker::check_header() {
   }
   if ((hdr.sizeof_optional_header() & 0x07) != 0) {
     return error("Size of OptionalHeader is wrongly aligned");
+  }
+
+  if (runs_on_arm64() &&
+      hdr.has_characteristic(Header::CHARACTERISTICS::UP_SYSTEM_ONLY))
+  {
+    return error("UP_SYSTEM_ONLY is not supported on ARM64");
   }
 
   return true;
