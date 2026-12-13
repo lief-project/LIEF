@@ -37,6 +37,7 @@ class LayoutChecker {
   public:
   static constexpr uint32_t DEFAULT_PAGE_SIZE = 0x1000;
   static constexpr uint32_t MAX_SIZEOF_IMAGE = 0x77000000;
+  static constexpr uint64_t MIN_ARM64_IMAGEBASE = uint64_t{1} << 32;
 
   LayoutChecker() = delete;
   LayoutChecker(const Binary& bin) :
@@ -380,6 +381,13 @@ bool LayoutChecker::check_opt_header() {
 
   if ((opt_hdr.imagebase() & 0xffff) != 0) {
     return error("Image base is not correctly aligned");
+  }
+
+  if (is_pe64() && runs_on_arm64() && must_be_relocatable() &&
+      opt_hdr.imagebase() < MIN_ARM64_IMAGEBASE)
+  {
+    return error("Image base must be at least 4 GiB on ARM64: {:#x}",
+                 opt_hdr.imagebase());
   }
 
   return true;

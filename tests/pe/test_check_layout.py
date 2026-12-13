@@ -518,3 +518,18 @@ def test_data_only_image():
 
     ok, err = lief.PE.check_layout(arm64)
     assert ok, err
+
+
+def test_arm64_imagebase():
+    arm64 = parse_pe("PE/SFAPE.dll")
+
+    arm64.optional_header.imagebase = 0xFFFF0000
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == "Image base must be at least 4 GiB on ARM64: 0xffff0000"
+
+    x64 = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    x64.optional_header.add(DLL_CHARACTERISTICS.APPCONTAINER)
+    x64.optional_header.imagebase = 0xFFFF0000
+    _, err = lief.PE.check_layout(x64)
+    assert not err.startswith("Image base")
