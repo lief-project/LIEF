@@ -95,9 +95,10 @@ std::unique_ptr<Symbol> Symbol::parse_impl(parsing_context_t& ctx,
 
   *idx += raw->nb_aux + 1;
 
-  for (size_t i = 0; i < raw->nb_aux; ++i) {
+  const size_t records = sym->is_file_record() ? raw->nb_aux : 1;
+  for (size_t i = 0; i < raw->nb_aux; i += records) {
     std::vector<uint8_t> raw_aux;
-    if (!stream.read_data(raw_aux, sizeof(T))) {
+    if (!stream.read_data(raw_aux, records * sizeof(T))) {
       return sym;
     }
 

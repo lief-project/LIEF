@@ -1,9 +1,11 @@
 from textwrap import dedent
 from typing import cast
+from zipfile import ZipFile
 
 import lief
+import pytest
 
-from utils import get_sample, parse_coff
+from utils import get_sample, lief_samples_dir, parse_coff
 
 
 def test_simple_coff():
@@ -187,6 +189,26 @@ def test_bigobj_coff():
     # Coverage: Binary::to_string for bigobj
     output = str(coff)
     assert "Section" in output
+
+
+@pytest.mark.private
+def test_locate_sources_for_a_weekly_forecast():
+    sources = {}
+    with ZipFile(lief_samples_dir() / "private/COFF/weekly-forecast.zip") as kit:
+        for member in ("weekly.obj", "convert.obj"):
+            obj = parse_coff(kit.read(member))
+
+            (function,) = (s for s in obj.symbols if s.is_function and s.is_external)
+            (source,) = (s for s in obj.symbols if s.is_file_record)
+            (filename,) = source.auxiliary_symbols
+
+            assert isinstance(filename, lief.COFF.AuxiliaryFile)
+            sources[function.name] = filename.filename
+
+    assert sources == {
+        "weekly_fahrenheit": "temperature-weekly-mean-in-celsius.c",
+        "fahrenheit": "temperature-unit.c",
+    }
 
 
 def test_auxiliary_file():

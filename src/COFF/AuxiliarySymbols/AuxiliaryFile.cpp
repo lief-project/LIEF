@@ -13,19 +13,13 @@
  * limitations under the License.
  */
 #include "LIEF/COFF/AuxiliarySymbols/AuxiliaryFile.hpp"
-#include "LIEF/BinaryStream/SpanStream.hpp"
+#include <algorithm>
 
-#include "logging.hpp"
 namespace LIEF::COFF {
 
 std::unique_ptr<AuxiliaryFile>
     AuxiliaryFile::parse(const std::vector<uint8_t>& payload) {
-  SpanStream stream(payload);
-  auto file = stream.read_string();
-  if (!file) {
-    LIEF_WARN("Failed to parse AuxiliaryFile.file");
-    return std::make_unique<AuxiliaryFile>();
-  }
-  return std::make_unique<AuxiliaryFile>(std::move(*file));
+  const auto end = std::find(payload.begin(), payload.end(), uint8_t{0});
+  return std::make_unique<AuxiliaryFile>(std::string(payload.begin(), end));
 }
 }
