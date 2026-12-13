@@ -1276,7 +1276,7 @@ ok_error_t Builder::build_dynamic_section() {
 
       case DynamicEntry::TAG::PREINIT_ARRAY:
       {
-        if (config_.fini_array) {
+        if (config_.preinit_array) {
           DynamicEntry* dt_array_size =
               binary_->get(DynamicEntry::TAG::PREINIT_ARRAYSZ);
           if (dt_array_size == nullptr) {

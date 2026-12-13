@@ -1639,3 +1639,25 @@ def test_dynamic_overlapping_load_segments(tmp_path: Path):
     assert new.libraries == ["libfoo.so", *libraries[:-1]]
 
     _assert_table_is_mapped(new)
+
+
+def test_preserve_preinit_array():
+    elf = parse_elf("ELF/issue-1082-pie.elf")
+
+    tag = lief.ELF.DynamicEntry.TAG.PREINIT_ARRAY
+    entry = elf.get(tag)
+    assert isinstance(entry, lief.ELF.DynamicEntryArray)
+
+    # This PIE stores its startup address in a relocation for the zero-filled slot.
+    assert entry.array == [0]
+    assert elf.get_relocated_dynamic_array(tag) == [0x5D2]
+    entry.array = []
+
+    config = lief.ELF.Builder.config_t()
+    config.preinit_array = False
+    rebuilt = lief.ELF.parse(elf.write_to_bytes(config))
+    assert rebuilt is not None
+
+    size = rebuilt.get(lief.ELF.DynamicEntry.TAG.PREINIT_ARRAYSZ)
+    assert size is not None and size.value == 8
+    assert rebuilt.get_relocated_dynamic_array(tag) == [0x5D2]
