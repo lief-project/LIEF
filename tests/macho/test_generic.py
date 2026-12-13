@@ -82,6 +82,22 @@ def test_thread_cmd():
     assert micromacho.entrypoint == 0x68
 
 
+@pytest.mark.private
+def test_ppc64_thread_command():
+    pc = 0x100001234
+
+    macho = parse_macho("private/MachO/ppc.macho").at(0)
+    assert macho is not None
+
+    thread = macho.thread_command
+    assert thread is not None
+
+    assert len(thread.state) == thread.count * 4 == 304
+
+    assert thread.pc == pc
+    assert macho.entrypoint == pc
+
+
 def test_rpath_cmd():
     rpathmacho = parse_macho("MachO/MachO64_x86-64_binary_rpathtest.bin").at(0)
     assert rpathmacho is not None

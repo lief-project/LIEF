@@ -591,6 +591,9 @@ struct ppc_thread_state_t {
   uint32_t vrsave; /* Vector Save Register */
 };
 
+// Apple declares this structure under #pragma pack(4)
+// (osfmk/mach/ppc/_structs.h): PPC_THREAD_STATE64_COUNT is 76 words.
+#pragma pack(push, 4)
 struct ppc_thread_state64_t {
   uint64_t srr0;
   uint64_t srr1;
@@ -601,6 +604,8 @@ struct ppc_thread_state64_t {
   uint64_t ctr;
   uint32_t vrsave;
 };
+#pragma pack(pop)
+static_assert(sizeof(ppc_thread_state64_t) == 76 * sizeof(uint32_t));
 
 
 struct code_directory {

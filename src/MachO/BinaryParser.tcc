@@ -1994,7 +1994,7 @@ ok_error_t BinaryParser::parse_dyldinfo_generic_bind() {
                   current_segment.virtual_address() + segment_offset;
               span<const uint8_t> content = current_segment.content();
               if (segment_offset >= content.size() ||
-                  sizeof(uint64_t) >= content.size() - segment_offset)
+                  sizeof(uint64_t) > content.size() - segment_offset)
               {
                 LIEF_WARN("Bad segment offset ({:#x})", segment_offset);
                 delta = 0; // exit from the do ... while

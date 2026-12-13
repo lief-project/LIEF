@@ -3,6 +3,7 @@ from pathlib import Path
 from struct import unpack_from
 
 import lief
+import pytest
 
 from utils import get_sample, parse_macho
 
@@ -324,6 +325,33 @@ def test_threaded_opcodes(tmp_path: Path):
     assert bindings[81].segment.name == "__DATA_CONST"
     assert bindings[81].library is not None
     assert bindings[81].library.name == "/usr/lib/libSystem.B.dylib"
+
+
+@pytest.mark.parametrize("file_size", [16, 15])
+@pytest.mark.private
+def test_threaded_bind_at_segment_end(file_size: int):
+    macho = parse_macho(f"private/MachO/threaded_bind_{file_size}.macho").at(0)
+    assert macho is not None
+
+    info = macho.dyld_info
+    assert info is not None
+
+    output = info.show_bind_opcodes
+
+    if file_size == 15:
+        assert len(info.bindings) == 0
+        assert "threaded_bind(" not in output
+        assert "rebase(" not in output
+        return
+
+    assert len(info.bindings) == 1
+    binding = info.bindings[0]
+
+    assert binding.binding_class == lief.MachO.DyldBindingInfo.CLASS.THREADED
+    assert binding.address == 0x1008
+    assert binding.symbol is not None
+    assert binding.symbol.name == "_foo"
+    assert "threaded_bind(THREADED_BIND/POINTER, 0x8, __DATA, _foo," in output
 
 
 def test_shift_dyldinforeloc_taggedptr(tmp_path: pathlib.Path):
