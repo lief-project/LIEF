@@ -1,5 +1,6 @@
-use std::{env, error::Error, path::Path};
+use std::{env, error::Error, path::{Path, PathBuf}};
 
+#[cfg(feature = "precompiled")]
 mod precompiled;
 
 fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
@@ -17,6 +18,19 @@ fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn get_lief_path() -> Result<PathBuf, Box<dyn Error>> {
+    #[cfg(feature = "build-source")]
+    return lief_src::build_bindings();
+
+    #[cfg(feature = "precompiled")]
+    return precompiled::download_precompiled();
+
+    #[cfg(not(any(feature = "build-source", feature = "precompiled")))]
+    compile_error!(
+        "Either 'build-source' or 'precompiled' must be enabled."
+    );
+}
+
 pub fn build() -> Result<(), Box<dyn Error>> {
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH")?;
     let target_os = env::var("CARGO_CFG_TARGET_OS")?;
@@ -26,7 +40,7 @@ pub fn build() -> Result<(), Box<dyn Error>> {
     println!("Arch:      {}", target_arch);
     println!("OS:        {}", target_os);
 
-    let destination = precompiled::download_precompiled()?;
+    let destination = get_lief_path()?;
     emit_cargo_directives(&destination)?;
 
     Ok(())

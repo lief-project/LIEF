@@ -56,5 +56,5 @@ pub fn build_bindings() -> Result<PathBuf, Box<dyn Error>> {
     // Overwrite cmake emitted root directives with the final output directory
     println!("cargo:root={}", final_out_dir.display());
 
-    Ok(final_out_dir.join("lib"))
+    Ok(final_out_dir)
 }

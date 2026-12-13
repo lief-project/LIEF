@@ -45,6 +45,7 @@ semver           = "1.0.28"
 tempfile         = "3.27.0"
 zip              = { version = "9.0.5", default-features = false, features = ["deflate", "time"] }
 
-lief-ffi         = { version = "2.0.0", path = "lief-ffi" }
+lief-ffi         = { version = "2.0.0", path = "lief-ffi", default-features = false }
 lief-ffigen      = { version = "2.0.0", path = "lief-ffigen" }
-lief-build       = { version = "2.0.0", path = "lief-build" }
+lief-src         = { version = "2.0.0", path = "lief-src" }
+lief-build       = { version = "2.0.0", path = "lief-build", default-features = false }

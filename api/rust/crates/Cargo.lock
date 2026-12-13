@@ -876,6 +876,7 @@ name = "lief-build"
 version = "2.0.0"
 dependencies = [
  "git-version",
+ "lief-src",
  "reqwest",
  "semver",
  "zip",

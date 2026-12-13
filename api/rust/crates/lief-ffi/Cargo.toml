@@ -14,6 +14,9 @@ cxx = { workspace = true }
 lief-build = { workspace = true }
 
 [features]
-default    = ["rustls-tls"]
+default = ["precompiled", "rustls-tls"]
+
+precompiled = ["lief-build/precompiled"]
+build-source = ["lief-build/build-source"]
 rustls-tls = ["lief-build/rustls-tls"]
 native-tls = ["lief-build/native-tls"]
