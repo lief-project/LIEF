@@ -1,5 +1,7 @@
 import lief
 
+from utils import parse_macho
+
 CPA = lief.MachO.ChainedPointerAnalysis
 FMT = lief.MachO.DYLD_CHAINED_PTR_FORMAT
 
@@ -21,7 +23,7 @@ def test_get_as_ptr64_rebase():
     assert ptr.reserved == 69
     assert ptr.next == 582
     assert ptr.target == 36786916847
-    assert ptr.unpack_target == 36786916847
+    assert ptr.unpack_target == 0x6700000890ABCDEF
 
 
 def test_get_as_ptr64_bind():
@@ -83,3 +85,34 @@ def test_direct_getter_decodes_bitfields():
     assert rebase.high8 == 138
     assert rebase.next == 582
     assert rebase.target == 7114893020655
+    assert rebase.unpack_target == 0x8A00067890ABCDEF
+
+
+def test_tagged_type_info_name():
+    binary = parse_macho("MachO/macho-arm64-osx-vtable-chained-fixups.bin").at(0)
+    assert binary is not None
+
+    fixups = binary.dyld_chained_fixups
+    assert fixups is not None
+
+    starts = next(
+        entry
+        for entry in fixups.chained_starts_in_segments
+        if entry.segment is not None and entry.segment.name == "__DATA_CONST"
+    )
+
+    # Bar's type_info record points to its name with the non-unique RTTI tag set.
+    raw = binary.get_content_from_virtual_address(0x100004038, 8)
+
+    analysis = CPA.from_value(int.from_bytes(raw, "little"), 8)
+    assert analysis is not None
+
+    pointer = analysis.get_as(starts.pointer_format)
+    assert isinstance(pointer, CPA.dyld_chained_ptr_64_rebase_t)
+
+    target = binary.imagebase + pointer.unpack_target
+    assert target == 0x8000000100003F8D
+
+    untagged = target & ~(1 << 63)
+
+    assert bytes(binary.get_content_from_virtual_address(untagged, 5)) == b"3Bar\0"

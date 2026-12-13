@@ -44,7 +44,7 @@ class LIEF_API ChainedPointerAnalysis {
                    const dyld_chained_ptr_arm64e_rebase_t& chain);
 
     uint64_t unpack_target() const {
-      return uint64_t(high8) | target;
+      return (uint64_t{high8} << 56) | target;
     }
   };
 
@@ -112,7 +112,7 @@ class LIEF_API ChainedPointerAnalysis {
         operator<<(std::ostream& os, const dyld_chained_ptr_64_rebase_t& chain);
 
     uint64_t unpack_target() const {
-      return uint64_t(high8) | target;
+      return (uint64_t{high8} << 56) | target;
     }
   };
 
