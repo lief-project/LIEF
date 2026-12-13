@@ -1,6 +1,56 @@
-import lief
+import shutil
+import subprocess
+from pathlib import Path
+from zipfile import ZipFile
 
-from utils import parse_elf
+import lief
+import pytest
+
+from utils import is_linux, lief_samples_dir, parse_elf
+
+
+@pytest.mark.parametrize(
+    ("arch", "emulator", "editions"),
+    [
+        (
+            lief.ELF.ARCH.LOONGARCH,
+            "qemu-loongarch64",
+            {
+                "lp64s": lief.ELF.PROCESSOR_FLAGS.LOONGARCH_ABI_SOFT_FLOAT,
+                "lp64f": lief.ELF.PROCESSOR_FLAGS.LOONGARCH_ABI_SINGLE_FLOAT,
+                "lp64d": lief.ELF.PROCESSOR_FLAGS.LOONGARCH_ABI_DOUBLE_FLOAT,
+            },
+        ),
+        (
+            lief.ELF.ARCH.ARM,
+            "qemu-arm",
+            {
+                "armel": lief.ELF.PROCESSOR_FLAGS.ARM_SOFT_FLOAT,
+                "armhf": lief.ELF.PROCESSOR_FLAGS.ARM_VFP_FLOAT,
+            },
+        ),
+    ],
+)
+@pytest.mark.private
+def test_select_thermometer_by_float_abi(tmp_path: Path, arch, emulator: str, editions):
+    with ZipFile(lief_samples_dir() / "private/ELF/thermometers.zip") as kit:
+        for edition, abi in editions.items():
+            raw = kit.read(f"{edition}.elf")
+            program = parse_elf(raw)
+            header = program.header
+
+            assert header.machine_type == arch
+            assert [flag for flag in editions.values() if header.has(flag)] == [abi]
+            assert abi in header.flags_list
+
+            if arch == lief.ELF.ARCH.ARM:
+                assert lief.ELF.PROCESSOR_FLAGS.ARM_EABI_VER5 in header.flags_list
+
+            if is_linux() and (qemu := shutil.which(emulator)):
+                path = tmp_path / edition
+                path.write_bytes(raw)
+                path.chmod(0o755)
+                assert subprocess.run([qemu, path], check=False).returncode == 32
 
 
 def test_s390():

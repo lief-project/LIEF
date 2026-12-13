@@ -29,6 +29,7 @@
 namespace LIEF::ELF {
 
 static constexpr uint64_t ARM_EABIMASK = 0xFF000000U;
+static constexpr uint64_t LOONGARCH_ABI_MODIFIER_MASK = 0x07;
 static constexpr uint64_t MIPS_ABI_MASK = 0x0000f000U;
 static constexpr uint64_t MIPS_MACH_MASK = 0x00ff0000U;
 static constexpr uint64_t MIPS_ARCH_ASE_MASK = 0x0f000000U;
@@ -193,7 +194,7 @@ bool Header::has(PROCESSOR_FLAGS flag) const {
     if (arch != ARCH::LOONGARCH) {
       return false;
     }
-    return (processor_flag() & raw_flag) != 0;
+    return (processor_flag() & LOONGARCH_ABI_MODIFIER_MASK) == raw_flag;
   }
 
   if (ID == PF_MIPS_ID) {
