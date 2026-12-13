@@ -70,7 +70,8 @@ void create<ResourceStringTable>(nb::module_& m) {
                    )doc"_doc)
       .def_prop_ro(
           "entries", nb::overload_cast<>(&ResourceStringTable::entries),
-          "Iterator over the different :class:`~.entry_t` in this table"_doc
+          "Iterator over the different :class:`~.entry_t` in this table"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def("get",

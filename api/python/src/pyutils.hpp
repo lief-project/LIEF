@@ -68,6 +68,25 @@ struct returns_references_to {
   }
 };
 
+/// Call policy for a function returning a `result<T>` whose value references
+/// the argument at position I (e.g. 1 for `self`): the value keeps this
+/// argument alive whereas the error, which references nothing, does not.
+template<size_t I>
+struct returns_result_referencing {
+  static void precall(PyObject**, size_t, nb::detail::cleanup_list*) {}
+
+  template<size_t N>
+  static void postcall(PyObject** args, std::integral_constant<size_t, N>,
+                       nb::handle ret) {
+    static_assert(I > 0 && I <= N,
+                  "I must be in the range [1, number of C++ arguments]");
+    if (!ret.is_valid() || nb::isinstance<lief_errors>(ret)) {
+      return;
+    }
+    NB_CALL(keep_alive_py)(NB_CTX, ret.ptr(), args[I - 1]);
+  }
+};
+
 }
 
 #endif

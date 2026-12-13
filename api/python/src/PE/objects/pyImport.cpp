@@ -54,7 +54,7 @@ void create<Import>(nb::module_& m) {
       .def_prop_ro(
           "entries", nb::overload_cast<>(&Import::entries),
           "Iterator over the :class:`~lief.PE.ImportEntry` (functions)"_doc,
-          nb::keep_alive<1, 0>()
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw(

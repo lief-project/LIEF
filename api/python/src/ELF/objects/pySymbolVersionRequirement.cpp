@@ -55,7 +55,7 @@ void create<SymbolVersionRequirement>(nb::module_& m) {
           "get_auxiliary_symbols",
           nb::overload_cast<>(&SymbolVersionRequirement::auxiliary_symbols),
           "Auxiliary entries (iterator over :class:`~lief.ELF.SymbolVersionAuxRequirement`)"_doc,
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def("add_auxiliary_requirement",

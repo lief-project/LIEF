@@ -67,19 +67,21 @@ void create<Class>(nb::module_& m) {
 
       .def_prop_ro(
           "methods", nb::overload_cast<>(&Class::methods),
-          "Iterator over :class:`~lief.DEX.Method` implemented in this class"_doc
+          "Iterator over :class:`~lief.DEX.Method` implemented in this class"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def("get_method", nb::overload_cast<std::string_view>(&Class::methods),
            "Iterator over :class:`~lief.DEX.Method` (s) having the given name"_doc,
-           "name"_a)
+           "name"_a, nb::keep_alive<0, 1>())
 
       .def_prop_ro("fields", nb::overload_cast<>(&Class::fields),
-                   "Iterator over :class:`~lief.DEX.Field` in this class"_doc)
+                   "Iterator over :class:`~lief.DEX.Field` in this class"_doc,
+                   nb::keep_alive<0, 1>())
 
       .def("get_field", nb::overload_cast<std::string_view>(&Class::fields),
            "Iterator over :class:`~lief.DEX.Field` (s) having the given name"_doc,
-           "name"_a)
+           "name"_a, nb::keep_alive<0, 1>())
 
       .def_prop_ro("access_flags",
                    nb::overload_cast<>(&Class::access_flags, nb::const_),

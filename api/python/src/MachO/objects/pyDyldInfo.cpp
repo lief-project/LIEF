@@ -223,7 +223,7 @@ void create<DyldInfo>(nb::module_& m) {
       .def_prop_ro(
           "bindings", nb::overload_cast<>(&DyldInfo::bindings),
           "Return an iterator over Dyld's :class:`~lief.MachO.BindingInfo`"_doc,
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw(
@@ -272,7 +272,7 @@ void create<DyldInfo>(nb::module_& m) {
       .def_prop_ro(
           "exports", nb::overload_cast<>(&DyldInfo::exports),
           "Return an iterator over Dyld's :class:`~lief.MachO.ExportInfo`"_doc,
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_ro("show_export_trie", &DyldInfo::show_export_trie,

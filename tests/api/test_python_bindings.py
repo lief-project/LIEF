@@ -1,9 +1,23 @@
+import io
 import sys
+from pathlib import Path
 
 import lief
 import pytest
 
-from utils import get_sample, parse_pe
+from utils import get_sample, parse_coff, parse_elf, parse_macho, parse_oat, parse_pe
+
+
+def _avast() -> lief.PE.Binary:
+    return parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
+
+
+def _ls() -> lief.MachO.FatBinary:
+    return parse_macho("MachO/FatMachO64_x86-64_arm64_binary_ls.bin")
+
+
+def _kik() -> lief.DEX.File | None:
+    return lief.DEX.parse(get_sample("DEX/DEX35_kik.android.12.8.0.dex"))
 
 
 def test_one_liner():
@@ -62,6 +76,332 @@ def test_memoryview_lifetime(owner_of):
     expected = bytes(view_of(owner))
     assert bytes(view_of(owner_of(lief.PE.parse(sample)))) == expected
     assert bytes(view_of(owner_of(lief.PE.parse(sample)))[4:8]) == expected[4:8]
+
+
+@pytest.mark.parametrize(
+    "iterable_of",
+    [
+        pytest.param(
+            lambda: parse_pe("PE/PE32_x86_binary_winhello-mingw.exe").sections,
+            id="PE.Binary.sections",
+        ),
+        pytest.param(
+            lambda: parse_macho("MachO/FatMachO64_x86-64_arm64_binary_ls.bin"),
+            id="MachO.FatBinary",
+        ),
+        pytest.param(
+            lambda: parse_oat("OAT/OAT_124_x86-64_CallDeviceId.oat").header.key_values,
+            id="OAT.Header.key_values",
+        ),
+    ],
+)
+def test_iter_lifetime(iterable_of):
+    iterable = iterable_of()
+
+    references = sys.getrefcount(iterable)
+    iterator = iter(iterable)
+    assert sys.getrefcount(iterable) == references + 1
+
+    del iterator
+    assert sys.getrefcount(iterable) == references
+
+
+def test_iterate_temporary():
+    sample = "PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe"
+
+    def contents_of(binary: lief.PE.Binary) -> list[memoryview]:
+        return [section.content for section in binary.sections]
+
+    pe = parse_pe(sample)
+    names = [section.name for section in pe.sections]
+    contents = [bytes(section.content) for section in pe.sections]
+
+    assert [section.name for section in parse_pe(sample).sections] == names
+    assert [bytes(content) for content in contents_of(parse_pe(sample))] == contents
+
+    fat = "MachO/FatMachO64_x86-64_arm64_binary_ls.bin"
+    cpus = [macho.header.cpu_type for macho in parse_macho(fat)]
+    assert cpus == [
+        lief.MachO.Header.CPU_TYPE.X86_64,
+        lief.MachO.Header.CPU_TYPE.ARM64,
+    ]
+
+
+@pytest.mark.parametrize(
+    "binary_of, owner_of, iterator_of",
+    [
+        pytest.param(_avast, lambda pe: pe, lambda pe: pe.debug, id="PE.Binary.debug"),
+        pytest.param(
+            lambda: parse_pe("PE/BrowserCore.exe"),
+            lambda pe: pe,
+            lambda pe: pe.delay_imports,
+            id="PE.Binary.delay_imports",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.rich_header,
+            lambda rich_header: rich_header.entries,
+            id="PE.RichHeader.entries",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.imports[0],
+            lambda imported: imported.entries,
+            id="PE.Import.entries",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.relocations[0],
+            lambda relocation: relocation.entries,
+            id="PE.Relocation.entries",
+        ),
+        pytest.param(
+            lambda: parse_pe("PE/ntdll-arm64.dll"),
+            lambda pe: pe.get_export(),
+            lambda export: export.entries,
+            id="PE.Export.entries",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.resources_manager.version[0].string_file_info,
+            lambda info: info.children,
+            id="PE.ResourceStringFileInfo.children",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.resources_manager.version[0].string_file_info.children[0],
+            lambda table: table.entries,
+            id="PE.ResourceStringTable.entries",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.resources_manager.version[0].var_file_info,
+            lambda info: info.vars,
+            id="PE.ResourceVarFileInfo.vars",
+        ),
+        pytest.param(
+            lambda: parse_pe("PE/LIEF-win32.dll"),
+            lambda pe: pe.load_configuration.volatile_metadata,
+            lambda metadata: metadata.info_ranges,
+            id="PE.VolatileMetadata.info_ranges",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.load_configuration,
+            lambda config: config.guard_address_taken_iat_entries,
+            id="PE.LoadConfiguration.guard_address_taken_iat_entries",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.load_configuration,
+            lambda config: config.guard_long_jump_targets,
+            id="PE.LoadConfiguration.guard_long_jump_targets",
+        ),
+        pytest.param(
+            _avast,
+            lambda pe: pe.load_configuration,
+            lambda config: config.guard_eh_continuation_functions,
+            id="PE.LoadConfiguration.guard_eh_continuation_functions",
+        ),
+        pytest.param(
+            lambda: parse_coff("COFF/comdata_tls_msvc.obj"),
+            lambda coff: coff.symbols[3],
+            lambda symbol: symbol.auxiliary_symbols,
+            id="COFF.Symbol.auxiliary_symbols",
+        ),
+        pytest.param(
+            lambda: parse_elf("ELF/lib_symbol_versions.so"),
+            lambda elf: elf.symbols_version_definition[0],
+            lambda definition: definition.auxiliary_symbols,
+            id="ELF.SymbolVersionDefinition.auxiliary_symbols",
+        ),
+        pytest.param(
+            lambda: parse_elf("ELF/lib_symbol_versions.so"),
+            lambda elf: elf.symbols_version_requirement[0],
+            lambda requirement: requirement.get_auxiliary_symbols(),
+            id="ELF.SymbolVersionRequirement.get_auxiliary_symbols",
+        ),
+        pytest.param(
+            _ls,
+            lambda fat: fat.at(0),
+            lambda macho: macho.filesets,
+            id="MachO.Binary.filesets",
+        ),
+        pytest.param(
+            lambda: parse_macho("MachO/AArch64PAuth.cpp.o"),
+            lambda fat: fat.at(0).sections[0],
+            lambda section: section.relocations,
+            id="MachO.Section.relocations",
+        ),
+        pytest.param(
+            _ls,
+            lambda fat: fat.at(0).dyld_info,
+            lambda dyld_info: dyld_info.bindings,
+            id="MachO.DyldInfo.bindings",
+        ),
+        pytest.param(
+            _ls,
+            lambda fat: fat.at(0).dyld_info,
+            lambda dyld_info: dyld_info.exports,
+            id="MachO.DyldInfo.exports",
+        ),
+        pytest.param(
+            lambda: parse_macho(
+                "MachO/42d4f6b799d5d3ff88c50d4c6966773d269d19793226724b5e893212091bf737_dyld.macho"
+            ),
+            lambda fat: fat.at(0).dyld_exports_trie,
+            lambda trie: trie.exports,
+            id="MachO.DyldExportsTrie.exports",
+        ),
+        pytest.param(
+            _ls,
+            lambda fat: fat.at(0).data_in_code,
+            lambda data_in_code: data_in_code.entries,
+            id="MachO.DataInCode.entries",
+        ),
+        pytest.param(
+            lambda: parse_macho("MachO/IOKit"),
+            lambda fat: fat.at(0).two_level_hints,
+            lambda two_level_hints: two_level_hints.hints,
+            id="MachO.TwoLevelHints.hints",
+        ),
+        pytest.param(
+            lambda: lief.OAT.parse(
+                get_sample("OAT/OAT_124_x86-64_CallDeviceId.oat"),
+                get_sample("VDEX/VDEX_06_x86-64_CallDeviceId.vdex"),
+            ),
+            lambda oat: oat.classes[0],
+            lambda cls: cls.methods,
+            id="OAT.Class.methods",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.get_class("android.databinding.BaseObservable"),
+            lambda cls: cls.methods,
+            id="DEX.Class.methods",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.get_class("android.databinding.BaseObservable"),
+            lambda cls: cls.get_method("addOnPropertyChangedCallback"),
+            id="DEX.Class.get_method",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.get_class("android.databinding.BaseObservable"),
+            lambda cls: cls.fields,
+            id="DEX.Class.fields",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.get_class("android.databinding.BaseObservable"),
+            lambda cls: cls.get_field("mCallbacks"),
+            id="DEX.Class.get_field",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.prototypes[1],
+            lambda prototype: prototype.parameters_type,
+            id="DEX.Prototype.parameters_type",
+        ),
+        pytest.param(
+            _kik,
+            lambda dex: dex.map,
+            lambda map_list: map_list.items,
+            id="DEX.MapList.items",
+        ),
+    ],
+)
+def test_iterator_lifetime(binary_of, owner_of, iterator_of):
+    owner = owner_of(binary_of())
+
+    references = sys.getrefcount(owner)
+    iterator = iterator_of(owner)
+    assert sys.getrefcount(owner) == references + 1
+
+    del iterator
+    assert sys.getrefcount(owner) == references
+
+    count = len(iterator_of(owner))
+    assert len(list(iterator_of(owner_of(binary_of())))) == count
+
+
+def test_stream_slice_lifetime():
+    content = bytes(range(256))
+    stream = lief.VectorStream.from_bytes(content)
+    assert stream is not None
+
+    references = sys.getrefcount(stream)
+    part = stream.slice(16, 32)
+    assert sys.getrefcount(stream) == references + 1
+    tail = stream.slice(16)
+    assert sys.getrefcount(stream) == references + 2
+    assert isinstance(part, lief.SpanStream)
+    assert isinstance(tail, lief.SpanStream)
+
+    del tail
+    assert sys.getrefcount(stream) == references + 1
+
+    references = sys.getrefcount(part)
+    nested = part.slice(8, 16)
+    assert sys.getrefcount(part) == references + 1
+    nested_tail = part.slice(8)
+    assert sys.getrefcount(part) == references + 2
+    assert isinstance(nested, lief.SpanStream)
+    assert isinstance(nested_tail, lief.SpanStream)
+
+    del stream, part
+    assert nested.content == content[24:40]
+    assert nested_tail.content == content[24:48]
+
+
+def test_stream_slice_out_of_bound():
+    stream = lief.VectorStream.from_bytes(bytes(range(256)))
+    assert stream is not None
+    part = stream.slice(16, 32)
+    assert isinstance(part, lief.SpanStream)
+
+    references = sys.getrefcount(stream)
+    assert stream.slice(16, 4096) is None
+    assert stream.slice(4096) is None
+    assert sys.getrefcount(stream) == references
+
+    references = sys.getrefcount(part)
+    assert part.slice(8, 4096) == lief.lief_errors.read_out_of_bound
+    assert part.slice(4096) == lief.lief_errors.read_out_of_bound
+    assert sys.getrefcount(part) == references
+
+
+def test_readinto_buffer_lifetime():
+    class Recorder(io.RawIOBase):
+        def __init__(self, content: bytes):
+            super().__init__()
+            self.content = io.BytesIO(content)
+            self.buffers = []
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            return self.content.seek(offset, whence)
+
+        def tell(self) -> int:
+            return self.content.tell()
+
+        def readinto(self, buffer) -> int:
+            self.buffers.append(buffer)
+            return self.content.readinto(buffer)
+
+    sample = "PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe"
+    content = Path(get_sample(sample)).read_bytes()
+    recorder = Recorder(content)
+
+    pe = lief.PE.parse(recorder)
+    assert pe is not None
+    assert [section.name for section in pe.sections] == [
+        section.name for section in parse_pe(sample).sections
+    ]
+
+    (buffer,) = recorder.buffers
+    assert memoryview(buffer).obj is not None
+    assert bytes(buffer) == content
 
 
 def test_invalid_enum():

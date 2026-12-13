@@ -182,7 +182,8 @@ void create<Symbol>(nb::module_& m) {
 
       .def_prop_ro("auxiliary_symbols",
                    nb::overload_cast<>(&Symbol::auxiliary_symbols),
-                   "Auxiliary symbols associated with this symbol."_doc)
+                   "Auxiliary symbols associated with this symbol."_doc,
+                   nb::keep_alive<0, 1>())
 
       .def_prop_ro("coff_name", nb::overload_cast<>(&Symbol::coff_name),
                    "COFF string used to represents the (long) symbol name"_doc)

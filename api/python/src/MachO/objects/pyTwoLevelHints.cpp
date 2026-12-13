@@ -32,7 +32,8 @@ void create<TwoLevelHints>(nb::module_& m) {
 
   init_ref_iterator<TwoLevelHints::it_hints_t>(cmd, "it_hints_t");
 
-  cmd.def_prop_ro("hints", nb::overload_cast<>(&TwoLevelHints::hints))
+  cmd.def_prop_ro("hints", nb::overload_cast<>(&TwoLevelHints::hints),
+                  nb::keep_alive<0, 1>())
       .def_prop_ro("content",
                    nb::overload_cast<>(&TwoLevelHints::content, nb::const_),
                    "The original content as a bytes stream"_doc)

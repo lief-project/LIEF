@@ -91,7 +91,7 @@ void create<VolatileMetadata>(nb::module_& m) {
 
       .def_prop_ro("info_ranges",
                    nb::overload_cast<>(&VolatileMetadata::info_ranges),
-                   R"doc()doc"_doc, nb::rv_policy::reference_internal)
+                   R"doc()doc"_doc, nb::keep_alive<0, 1>())
       .LIEF_DEFAULT_STR(VolatileMetadata);
 }
 }

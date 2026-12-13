@@ -58,7 +58,7 @@ void create<Header>(nb::module_& m) {
 
       .def(
           "__iter__", [](Header::it_key_values_t& v) { return std::begin(v); },
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def(

@@ -67,8 +67,7 @@ void init_ref_iterator(nanobind::handle& m, const char* it_name) {
       .def("__len__", [](T& v) { return v.size(); })
 
       .def(
-          "__iter__", [](const T& v) { return v; },
-          nb::rv_policy::reference_internal
+          "__iter__", [](const T& v) { return v; }, nb::keep_alive<0, 1>()
       )
 
       .def(

@@ -170,7 +170,7 @@ void create<Binary>(nb::module_& m) {
 
       .def_prop_ro("filesets", nb::overload_cast<>(&Binary::filesets),
                    "Return binary's :class:`~lief.MachO.Filesets`"_doc,
-                   nb::rv_policy::reference_internal)
+                   nb::keep_alive<0, 1>())
 
       .def_prop_ro("has_filesets", &Binary::has_filesets,
                    "Return ``True`` if the binary has filesets"_doc)

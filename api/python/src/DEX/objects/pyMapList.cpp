@@ -33,7 +33,8 @@ void create<MapList>(nb::module_& m) {
 
   map_list
       .def_prop_ro("items", nb::overload_cast<>(&MapList::items),
-                   "Iterator over :class:`~lief.DEX.MapItem`"_doc)
+                   "Iterator over :class:`~lief.DEX.MapItem`"_doc,
+                   nb::keep_alive<0, 1>())
 
       .def("has", &MapList::has,
            "Check if the given :class:`~lief.DEX.MapItem.TYPES` is present"_doc,

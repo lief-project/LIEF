@@ -52,7 +52,7 @@ void create<DataInCode>(nb::module_& m) {
 
       .def_prop_ro("entries", nb::overload_cast<>(&DataInCode::entries),
                    "Iterator over :class:`~lief.MachO.DataCodeEntry`"_doc,
-                   nb::rv_policy::reference_internal)
+                   nb::keep_alive<0, 1>())
 
       .def("add", &DataInCode::add,
            "Add a new :class:`~lief.MachO.DataCodeEntry`"_doc, "entry"_a)

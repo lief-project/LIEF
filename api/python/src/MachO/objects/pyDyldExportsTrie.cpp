@@ -62,7 +62,8 @@ void create<DyldExportsTrie>(nb::module_& m) {
           R"delim(
           Iterator over the :class:`~lief.MachO.ExportInfo` associated with
           this trie.
-          )delim"_doc
+          )delim"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def("show_export_trie", &DyldExportsTrie::show_export_trie,

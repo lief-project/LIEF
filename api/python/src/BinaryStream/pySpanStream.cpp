@@ -19,6 +19,7 @@
 #include <nanobind/stl/unique_ptr.h>
 #include <nanobind/utils.hpp>
 
+#include "pyutils.hpp"
 #include "nanobind/extra/memoryview.hpp"
 #include "nanobind/extra/stl/lief_result.h"
 
@@ -28,10 +29,10 @@ void create<SpanStream>(nb::module_& m) {
   nb::class_<SpanStream, BinaryStream>(m, "SpanStream")
       .def("slice",
            nb::overload_cast<size_t, size_t>(&SpanStream::slice, nb::const_),
-           "offset"_a, "size"_a)
+           "offset"_a, "size"_a, nb::call_policy<returns_result_referencing<1>>())
 
       .def("slice", nb::overload_cast<size_t>(&SpanStream::slice, nb::const_),
-           "offset"_a)
+           "offset"_a, nb::call_policy<returns_result_referencing<1>>())
 
       .def("to_vector", &SpanStream::to_vector)
 

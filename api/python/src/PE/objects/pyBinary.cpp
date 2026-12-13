@@ -300,7 +300,7 @@ void create<Binary>(nb::module_& m) {
 
       .def_prop_ro("debug", nb::overload_cast<>(&Binary::debug),
                    "Return the :class:`~lief.PE.Debug`"_doc,
-                   nb::rv_policy::reference_internal)
+                   nb::keep_alive<0, 1>())
 
       .def("add_debug_info", &Binary::add_debug_info, "Add a new debug entry"_doc,
            "entry"_a, nb::lock_self(), nb::rv_policy::reference_internal)
@@ -390,7 +390,8 @@ void create<Binary>(nb::module_& m) {
 
       .def_prop_ro(
           "delay_imports", nb::overload_cast<>(&Binary::delay_imports),
-          "Return an iterator over the :class:`~lief.PE.DelayImport` "_doc
+          "Return an iterator over the :class:`~lief.PE.DelayImport` "_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_ro(

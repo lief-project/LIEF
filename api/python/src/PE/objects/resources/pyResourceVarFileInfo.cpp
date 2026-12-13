@@ -54,7 +54,8 @@ void create<ResourceVarFileInfo>(nb::module_& m) {
 
       .def_prop_ro(
           "vars", nb::overload_cast<>(&ResourceVarFileInfo::vars),
-          "Iterator over the embedded variables associated to the structure"_doc
+          "Iterator over the embedded variables associated to the structure"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .LIEF_DEFAULT_STR(ResourceVarFileInfo);

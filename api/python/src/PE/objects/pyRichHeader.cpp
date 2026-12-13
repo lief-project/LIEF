@@ -49,7 +49,7 @@ void create<RichHeader>(nb::module_& m) {
       .def_prop_ro(
           "entries", nb::overload_cast<>(&RichHeader::entries),
           "Return an iterator over the :class:`~lief.PE.RichEntry` within the header"_doc,
-          nb::keep_alive<1, 0>()
+          nb::keep_alive<0, 1>()
       )
 
       .def("add_entry", nb::overload_cast<RichEntry>(&RichHeader::add_entry),

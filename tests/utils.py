@@ -146,6 +146,16 @@ def parse_coff(filename: Any, config: Any | None = None) -> lief.COFF.Binary:
     return cast(lief.COFF.Binary, coff)
 
 
+def parse_oat(filename: Any) -> lief.OAT.Binary:
+    target_filename = filename
+    if isinstance(filename, (str, Path)):
+        target_filename = get_sample(str(filename))
+
+    oat = lief.OAT.parse(target_filename)
+
+    return cast(lief.OAT.Binary, oat)
+
+
 def load_dwarf(filename: str) -> lief.dwarf.DebugInfo:
     """Load DWARF debug information from a sample file."""
     return cast(lief.dwarf.DebugInfo, lief.dwarf.load(get_sample(filename)))

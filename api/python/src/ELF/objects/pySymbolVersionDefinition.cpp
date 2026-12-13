@@ -64,7 +64,7 @@ void create<SymbolVersionDefinition>(nb::module_& m) {
 
       .def_prop_ro("auxiliary_symbols",
                    nb::overload_cast<>(&SymbolVersionDefinition::symbols_aux),
-                   nb::rv_policy::reference_internal)
+                   nb::keep_alive<0, 1>())
 
       .LIEF_DEFAULT_STR(SymbolVersionDefinition);
 }

@@ -52,7 +52,7 @@ void create<ResourceStringFileInfo>(nb::module_& m) {
 
       .def_prop_ro("children",
                    nb::overload_cast<>(&ResourceStringFileInfo::children),
-                   "Iterator over the children values"_doc)
+                   "Iterator over the children values"_doc, nb::keep_alive<0, 1>())
 
       .LIEF_DEFAULT_STR(ResourceStringFileInfo);
 }

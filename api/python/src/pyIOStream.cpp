@@ -14,7 +14,8 @@
  */
 #include "pyIOStream.hpp"
 #include "LIEF/logging.hpp"
-#include "nanobind/extra/memoryview.hpp"
+
+#include <algorithm>
 
 static constexpr int PY_SEEK_SET = 0;
 static constexpr int PY_SEEK_END = 2;
@@ -53,8 +54,11 @@ result<PyIOStream> PyIOStream::from_python(nb::object object) {
 
   seek(0, PY_SEEK_SET);
   if (nb::hasattr(object, "readinto")) {
-    auto view = nb::extra::memoryview::from_memory(data.data(), size);
-    object.attr("readinto")(view);
+    nb::bytearray python_owned_buffer(data.data(), size);
+    object.attr("readinto")(python_owned_buffer);
+    std::copy_n(static_cast<const uint8_t*>(python_owned_buffer.data()),
+                std::min(size, python_owned_buffer.size()), data.data());
+
   } else if (nb::hasattr(object, "read")) {
     auto content = nb::cast<nb::bytes>(object.attr("read")(size));
     std::string tmp(content.c_str(), content.size());

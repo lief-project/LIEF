@@ -424,7 +424,8 @@ void create<LoadConfiguration>(nb::module_& m) {
           nb::overload_cast<>(&LoadConfiguration::guard_address_taken_iat_entries),
           R"doc(
           List of RVA pointed by :attr:`~.guard_address_taken_iat_entry_table`
-          )doc"_doc
+          )doc"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw(
@@ -454,7 +455,8 @@ void create<LoadConfiguration>(nb::module_& m) {
       .def_prop_ro(
           "guard_long_jump_targets",
           nb::overload_cast<>(&LoadConfiguration::guard_long_jump_targets),
-          "List of RVA pointed by :attr:`~.guard_long_jump_target_table`"_doc
+          "List of RVA pointed by :attr:`~.guard_long_jump_target_table`"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw("dynamic_value_reloc_table",
@@ -613,7 +615,8 @@ void create<LoadConfiguration>(nb::module_& m) {
       .def_prop_ro(
           "guard_eh_continuation_functions",
           nb::overload_cast<>(&LoadConfiguration::guard_eh_continuation_functions),
-          "List of RVA pointed by :attr:`~.guard_eh_continuation_table`"_doc
+          "List of RVA pointed by :attr:`~.guard_eh_continuation_table`"_doc,
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw(

@@ -57,7 +57,8 @@ void create<Class>(nb::module_& m) {
       )
 
       .def_prop_ro("methods", nb::overload_cast<>(&Class::methods),
-                   "Iterator over :class:`lief.OAT.Method`"_doc)
+                   "Iterator over :class:`lief.OAT.Method`"_doc,
+                   nb::keep_alive<0, 1>())
 
       .def_prop_ro("bitmap", &Class::bitmap,
                    "Bitmap information used to quickly find which methods are "

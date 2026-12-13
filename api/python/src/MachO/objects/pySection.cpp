@@ -139,7 +139,7 @@ void create<Section>(nb::module_& m) {
       .def_prop_ro(
           "relocations", nb::overload_cast<>(&Section::relocations),
           "Iterator over the :class:`~lief.MachO.Relocation` (if any)"_doc,
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def_prop_rw(

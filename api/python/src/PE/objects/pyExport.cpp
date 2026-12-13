@@ -74,7 +74,7 @@ void create<Export>(nb::module_& m) {
 
       .def_prop_ro("entries", nb::overload_cast<>(&Export::entries),
                    "Iterator over the :class:`~lief.PE.ExportEntry`"_doc,
-                   nb::rv_policy::reference_internal)
+                   nb::keep_alive<0, 1>())
 
       .def_prop_ro("name_rva", &Export::name_rva,
                    "Address of the ASCII DLL's name (RVA)"_doc)

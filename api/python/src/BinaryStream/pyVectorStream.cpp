@@ -51,9 +51,9 @@ void create<VectorStream>(nb::module_& m) {
 
       .def("slice",
            nb::overload_cast<uint32_t, size_t>(&VectorStream::slice, nb::const_),
-           "offset", "size")
+           "offset", "size", nb::keep_alive<0, 1>())
 
       .def("slice", nb::overload_cast<uint32_t>(&VectorStream::slice, nb::const_),
-           "offset");
+           "offset", nb::keep_alive<0, 1>());
 }
 }

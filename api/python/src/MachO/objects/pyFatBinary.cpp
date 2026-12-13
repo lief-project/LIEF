@@ -90,7 +90,7 @@ void create<FatBinary>(nb::module_& m) {
            nb::rv_policy::reference_internal)
 
       .def("__iter__", nb::overload_cast<>(&FatBinary::begin),
-           nb::rv_policy::reference_internal)
+           nb::keep_alive<0, 1>())
 
       .LIEF_DEFAULT_STR(FatBinary);
 }

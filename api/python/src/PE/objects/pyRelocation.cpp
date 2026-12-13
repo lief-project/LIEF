@@ -54,7 +54,8 @@ void create<Relocation>(nb::module_& m) {
                    )delim"_doc)
 
       .def_prop_ro("entries", nb::overload_cast<>(&Relocation::entries),
-                   "Iterator over the :class:`~lief.PE.RelocationEntry`"_doc)
+                   "Iterator over the :class:`~lief.PE.RelocationEntry`"_doc,
+                   nb::keep_alive<0, 1>())
 
       .def("add_entry", &Relocation::add_entry,
            "Add a new :class:`~lief.PE.RelocationEntry`"_doc, "new_entry"_a,

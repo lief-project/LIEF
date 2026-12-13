@@ -40,7 +40,8 @@ void create<Prototype>(nb::module_& m) {
 
       .def_prop_ro("parameters_type",
                    nb::overload_cast<>(&Prototype::parameters_type),
-                   "Iterator over parameters  :class:`~lief.DEX.Type`"_doc)
+                   "Iterator over parameters  :class:`~lief.DEX.Type`"_doc,
+                   nb::keep_alive<0, 1>())
 
       .LIEF_DEFAULT_STR(Prototype);
 }
