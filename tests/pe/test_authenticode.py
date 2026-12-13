@@ -21,6 +21,38 @@ def int_from_bytes(x):
     return int.from_bytes(x, byteorder="little")
 
 
+def test_identify_code_signer_and_issuing_ca():
+    KEY_USAGE = lief.PE.x509.KEY_USAGE
+
+    signature = lief.PE.Signature.parse(get_sample("pkcs7/avast.p7b"))
+    assert signature is not None
+
+    (signer,) = signature.signers
+
+    serial = list(signer.serial_number)
+    assert isinstance(signer.issuer, str)
+
+    leaf = signature.find_crt_issuer(signer.issuer, serial)
+    assert leaf is not None
+    assert leaf.subject == (
+        "C=CZ, L=Praha, O=Avast Software s.r.o., OU=RE stapler cistodc, CN=Avast Software s.r.o."
+    )
+    assert not leaf.is_ca
+
+    assert leaf.key_usage == [KEY_USAGE.DIGITAL_SIGNATURE]
+    assert leaf.ext_key_usage == ["1.3.6.1.5.5.7.3.3"]
+    assert set(leaf.certificate_policies) == {"2.16.840.1.114412.3.1", "2.23.140.1.4.1"}
+
+    issuer = signature.find_crt_subject(signer.issuer)
+    assert issuer is not None and issuer.is_ca
+    assert KEY_USAGE.KEY_CERT_SIGN in issuer.key_usage
+
+    root_name = issuer.issuer
+    assert isinstance(root_name, str)
+    assert signature.find_crt_issuer(root_name, serial) is None
+    assert signature.find_crt_subject(root_name) is None
+
+
 def test_api():
     avast = parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
 
