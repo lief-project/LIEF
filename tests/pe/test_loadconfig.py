@@ -365,28 +365,46 @@ def test_dynamic_relocations_3():
     fixups: lief.PE.DynamicFixupARM64X = relocs_0.fixups  # type: ignore
     assert isinstance(fixups, lief.PE.DynamicFixupARM64X)
 
-    assert len(fixups.relocations) == 273
+    assert len(fixups.relocations) == 271
 
     assert fixups.relocations[0].rva == 0x0000010C
     assert fixups.relocations[0].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.VALUE
     assert fixups.relocations[0].size == 2
     assert fixups.relocations[0].raw_bytes == [100, 134]
 
-    assert fixups.relocations[0x2F].rva == 0x4CE0B4
-    assert fixups.relocations[0x2F].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.VALUE
-    assert fixups.relocations[0x2F].size == 4
-    assert fixups.relocations[0x2F].raw_bytes == [208, 69, 0, 144]
+    assert fixups.relocations[0x2E].rva == 0x4CE0B4
+    assert fixups.relocations[0x2E].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.VALUE
+    assert fixups.relocations[0x2E].size == 4
+    assert fixups.relocations[0x2E].raw_bytes == [208, 69, 0, 144]
 
-    assert fixups.relocations[272].rva == 0xD83098
+    assert fixups.relocations[270].rva == 0xD83098
     assert (
-        fixups.relocations[272].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.ZEROFILL
+        fixups.relocations[270].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.ZEROFILL
     )
-    assert fixups.relocations[272].size == 8
+    assert fixups.relocations[270].size == 8
 
-    assert fixups.relocations[262].rva == 0x00D81A70
-    assert fixups.relocations[262].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.DELTA
-    assert fixups.relocations[262].size == 8
-    assert fixups.relocations[262].value == 16
+    assert fixups.relocations[260].rva == 0x00D81A70
+    assert fixups.relocations[260].type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.DELTA
+    assert fixups.relocations[260].size == 8
+    assert fixups.relocations[260].value == 16
+
+
+def test_arm64x_padding():
+    pe = parse_pe("PE/win11_arm64x_Windows.Media.Protection.PlayReady.dll")
+
+    config = pe.load_configuration
+    assert config is not None
+
+    fixups = config.dynamic_relocations[0].fixups
+    assert isinstance(fixups, lief.PE.DynamicFixupARM64X)
+
+    zerofill = [
+        reloc
+        for reloc in fixups.relocations
+        if reloc.type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.ZEROFILL
+    ]
+    assert len(zerofill) == 8
+    assert all(reloc.size == 8 for reloc in zerofill)
 
 
 def test_dynamic_relocations_4():

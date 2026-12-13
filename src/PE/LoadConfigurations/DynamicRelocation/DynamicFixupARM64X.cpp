@@ -32,6 +32,10 @@ struct fixup_record {
   uint16_t offset : 12;
   uint16_t type : 2;
   uint16_t size : 2;
+
+  bool is_padding() const {
+    return offset == 0 && type == 0 && size == 0;
+  }
 };
 
 static_assert(sizeof(fixup_record) == sizeof(uint16_t));
@@ -82,6 +86,10 @@ std::unique_ptr<DynamicFixupARM64X> DynamicFixupARM64X::parse(Parser& ctx,
       auto record = block_strm->read<details::fixup_record>();
       if (!record) {
         break;
+      }
+
+      if (record->is_padding()) {
+        continue;
       }
 
       const uint32_t RVA = *PageRVA + record->offset;
