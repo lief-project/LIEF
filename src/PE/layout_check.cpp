@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "LIEF/PE/Binary.hpp"
+#include "LIEF/PE/LoadConfigurations/CHPEMetadata/MetadataARM64.hpp"
 #include "LIEF/PE/LoadConfigurations/LoadConfiguration.hpp"
 #include "LIEF/PE/Relocation.hpp"
 #include "LIEF/PE/RelocationEntry.hpp"
@@ -25,6 +26,7 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 
@@ -58,6 +60,7 @@ class LayoutChecker {
   bool check_load_config();
   bool check_guard_tables(const LoadConfiguration& config);
   bool check_dynamic_relocation_table(const LoadConfiguration& config);
+  bool check_hybrid_metadata(const CHPEMetadataARM64& metadata);
   bool check_guard_table(const LoadConfiguration& config, const char* name,
                          uint64_t table, uint32_t count);
   bool check_imports();
@@ -670,6 +673,67 @@ bool LayoutChecker::check_dynamic_relocation_table(
   return true;
 }
 
+bool LayoutChecker::check_hybrid_metadata(const CHPEMetadataARM64& metadata) {
+  using range_entry_t = CHPEMetadataARM64::range_entry_t;
+
+  static constexpr uint32_t MAX_CODE_MAP_COUNT = 0x1fffffff;
+  static constexpr uint32_t SIZEOF_RANGE = 2 * sizeof(uint32_t);
+
+  const uint32_t count = metadata.code_map_count();
+
+  if (count == 0 || count > MAX_CODE_MAP_COUNT) {
+    return error("Hybrid metadata: invalid code map count: {}", count);
+  }
+
+  if (metadata.code_map() + uint64_t{count} * SIZEOF_RANGE > mapped_size()) {
+    return error("Hybrid metadata: the code map is beyond the image size");
+  }
+
+  if (metadata.alternate_entry_point() + uint64_t{sizeof(uint32_t)} >
+      mapped_size())
+  {
+    return error("Hybrid metadata: the alternate entry point is beyond the "
+                 "image size");
+  }
+
+  const auto ranges = metadata.code_ranges();
+
+  const bool has_arm64ec_code =
+      std::any_of(ranges.begin(), ranges.end(), [](const range_entry_t& range) {
+        return range.type() == range_entry_t::TYPE::ARM64EC;
+      });
+
+  if (!has_arm64ec_code) {
+    return true;
+  }
+
+  uint64_t previous_end = 0;
+  for (const range_entry_t& range : ranges) {
+    const uint64_t start = align_down(range.start_offset, DEFAULT_PAGE_SIZE);
+    const uint64_t end = start + range.length;
+
+    if (start < previous_end) {
+      return error("Hybrid metadata: the code range {:#x} is not sorted",
+                   range.start());
+    }
+
+    if (range.length == 0) {
+      return error("Hybrid metadata: the code range {:#x} is empty",
+                   range.start());
+    }
+
+    if (end > mapped_size()) {
+      return error("Hybrid metadata: the code range {:#x} is beyond the image "
+                   "size",
+                   range.start());
+    }
+
+    previous_end = end;
+  }
+
+  return true;
+}
+
 bool LayoutChecker::check_load_config() {
   const LoadConfiguration* config = pe.load_configuration();
   if (config == nullptr) {
@@ -690,6 +754,18 @@ bool LayoutChecker::check_load_config() {
     }
 
     if (is_pe64() && !check_dynamic_relocation_table(*config)) {
+      return false;
+    }
+
+    const CHPEMetadata* chpe_metadata = config->chpe_metadata();
+    const CHPEMetadataARM64* hybrid_metadata = nullptr;
+    if (chpe_metadata != nullptr) {
+      hybrid_metadata = chpe_metadata->as<CHPEMetadataARM64>();
+    }
+
+    if (is_pe64() && hybrid_metadata != nullptr &&
+        !check_hybrid_metadata(*hybrid_metadata))
+    {
       return false;
     }
   }

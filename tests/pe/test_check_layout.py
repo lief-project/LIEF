@@ -30,6 +30,18 @@ def _sfape_load_configuration() -> tuple[lief.PE.Binary, lief.PE.LoadConfigurati
     return pe, config
 
 
+def _hybrid_metadata(sample: str) -> tuple[lief.PE.Binary, lief.PE.CHPEMetadataARM64]:
+    pe = parse_pe(sample)
+
+    config = pe.load_configuration
+    assert config is not None
+
+    metadata = config.chpe_metadata
+    assert isinstance(metadata, lief.PE.CHPEMetadataARM64)
+
+    return pe, metadata
+
+
 def test_appcontainer():
     pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
     pe.optional_header.add(DLL_CHARACTERISTICS.APPCONTAINER)
@@ -420,3 +432,64 @@ def test_arm64_relocation_blocks():
     ok, err = lief.PE.check_layout(arm64)
     assert not ok
     assert err == "Relocation block 0xf000 is empty"
+
+
+def test_hybrid_metadata():
+    arm64ec = "PE/win11_arm64ec_Windows_AI_MachineLearning_x64.dll"
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    metadata.code_map_count = 0
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Hybrid metadata: invalid code map count: 0"
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    metadata.code_map = pe.optional_header.sizeof_image
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Hybrid metadata: the code map is beyond the image size"
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    metadata.alternate_entry_point = pe.optional_header.sizeof_image
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Hybrid metadata: the alternate entry point is beyond the image size"
+    )
+
+
+def test_hybrid_code_ranges():
+    arm64ec = "PE/win11_arm64ec_Windows_AI_MachineLearning_x64.dll"
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    assert [r.type for r in metadata.code_ranges] == [
+        lief.PE.CHPEMetadataARM64.range_entry_t.TYPE.ARM64,
+        lief.PE.CHPEMetadataARM64.range_entry_t.TYPE.ARM64EC,
+        lief.PE.CHPEMetadataARM64.range_entry_t.TYPE.AMD64,
+    ]
+
+    metadata.code_ranges[1].length = 0
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Hybrid metadata: the code range 0x3000 is empty"
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    metadata.code_ranges[2].length = pe.optional_header.sizeof_image
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == ("Hybrid metadata: the code range 0x105000 is beyond the image size")
+
+    pe, metadata = _hybrid_metadata(arm64ec)
+    metadata.code_ranges[2].start_offset = metadata.code_ranges[1].start_offset
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Hybrid metadata: the code range 0x3000 is not sorted"
+
+    arm64x = "PE/win11_arm64x_api-ms-win-security-base-l1-1-0.dll"
+    pe, metadata = _hybrid_metadata(arm64x)
+    metadata.code_ranges[1].start_offset = metadata.code_ranges[0].start_offset
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
