@@ -77,7 +77,29 @@ class LayoutChecker {
     return !is_legacy_arch() || pe.is_arm64ec();
   }
 
+  bool has_base_relocations() const {
+    const DataDirectory* reloc_dir = pe.relocation_dir();
+    if (reloc_dir == nullptr) {
+      return false;
+    }
+
+    return reloc_dir->RVA() != 0 || reloc_dir->size() != 0;
+  }
+
+  bool has_code() const {
+    const auto sections = pe.sections();
+    return std::any_of(
+        sections.begin(), sections.end(), [](const Section& section) {
+          return section.has_characteristic(Section::CHARACTERISTICS::MEM_EXECUTE);
+        }
+    );
+  }
+
   bool must_be_relocatable() const {
+    if (!has_base_relocations() && !has_code()) {
+      return false;
+    }
+
     return !is_legacy_arch() ||
            pe.optional_header().has(
                OptionalHeader::DLL_CHARACTERISTICS::APPCONTAINER

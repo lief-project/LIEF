@@ -493,3 +493,28 @@ def test_hybrid_code_ranges():
     metadata.code_ranges[1].start_offset = metadata.code_ranges[0].start_offset
     ok, err = lief.PE.check_layout(pe)
     assert ok, err
+
+
+def test_data_only_image():
+    arm64 = parse_pe("PE/SFAPE.dll")
+
+    relocation_dir = arm64.data_directory(BASE_RELOCATION_TABLE)
+    assert relocation_dir is not None
+
+    arm64.remove_all_relocations()
+    relocation_dir.rva = 0
+    relocation_dir.size = 0
+
+    arm64.dos_header.addressof_new_exeheader += 4
+
+    ok, err = lief.PE.check_layout(arm64)
+    assert not ok
+    assert err == (
+        "OptionalHeader.imagebase can't be relocated: its offset (0x12c) is not aligned"
+    )
+
+    for section in arm64.sections:
+        section.characteristics &= ~int(lief.PE.Section.CHARACTERISTICS.MEM_EXECUTE)
+
+    ok, err = lief.PE.check_layout(arm64)
+    assert ok, err
