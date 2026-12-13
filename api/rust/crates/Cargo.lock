@@ -994,8 +994,15 @@ version = "2.0.0"
 dependencies = [
  "clap",
  "cxx-gen",
- "miette",
  "proc-macro2",
+]
+
+[[package]]
+name = "lief-src"
+version = "2.0.0"
+dependencies = [
+ "cmake",
+ "lief-ffigen",
 ]
 
 [[package]]
