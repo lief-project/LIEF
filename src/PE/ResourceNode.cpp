@@ -76,7 +76,8 @@ class TreeParser {
   uint32_t base_offset_ = 0;
   uint32_t base_rva_ = 0;
   Binary* pe_ = nullptr;
-  std::set<uint32_t> visited_;
+  std::set<uint32_t> visited_directories_;
+  std::set<uint32_t> visited_data_entries_;
 };
 
 std::unique_ptr<ResourceNode> TreeParser::parse_resource_node(
@@ -89,8 +90,8 @@ std::unique_ptr<ResourceNode> TreeParser::parse_resource_node(
     return nullptr;
   }
 
-  if (!visited_.insert(base_offset + current_offset).second) {
-    if (visited_.size() == 1) {
+  if (!visited_directories_.insert(current_offset).second) {
+    if (visited_directories_.size() == 1) {
       // Only print once
       LIEF_WARN("Infinite loop detected in resources");
     }
@@ -149,7 +150,7 @@ std::unique_ptr<ResourceNode> TreeParser::parse_resource_node(
         break;
       }
 
-      if (!visited_.insert(offset).second) {
+      if (!visited_data_entries_.insert(offset).second) {
         break;
       }
 

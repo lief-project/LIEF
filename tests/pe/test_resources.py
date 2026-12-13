@@ -17,6 +17,14 @@ if is_windows():
     ctypes.windll.kernel32.SetErrorMode(SEM_NOGPFAULTERRORBOX)  # type: ignore
 
 
+def _resource_leaves(node: lief.PE.ResourceNode, ids: tuple[int, ...] = ()):
+    if isinstance(node, lief.PE.ResourceData):
+        yield ids, bytes(node.content)
+        return
+    for child in node.childs:
+        yield from _resource_leaves(child, (*ids, child.id))
+
+
 def _dump_icon(icon: lief.PE.ResourceIcon):  # pragma: no cover
     raw = icon.serialize()
     lines = []
@@ -1182,3 +1190,35 @@ def test_truncated_resource_directory():
     assert isinstance(node, lief.PE.ResourceDirectory)
     assert node.numberof_id_entries == 2
     assert len(node.childs) == 0
+
+
+@pytest.mark.private
+def test_resource_data_entries_at_base_offset(tmp_path: Path):
+    """
+    The data entries were dropped by the loop detection.
+    """
+
+    pe = parse_pe("private/PE/vbscript.dll.mui")
+    assert pe.resources is not None
+
+    RT_STRING, RT_VERSION, EN_US = 6, 16, 0x409
+    expected = dict(_resource_leaves(pe.resources))
+    assert len(expected) == 26
+    assert {
+        (RT_STRING, 0x04, EN_US),
+        (RT_STRING, 0x15, EN_US),
+        (RT_STRING, 0x1D, EN_US),
+        (RT_VERSION, 1, EN_US),
+    } <= expected.keys()
+
+    manager = pe.resources_manager
+    assert isinstance(manager, lief.PE.ResourcesManager)
+    assert len(manager.version) == 1
+
+    output = tmp_path / "vbscript.dll.mui"
+    pe.write(output)
+
+    rebuilt = parse_pe(output)
+
+    assert rebuilt.resources is not None
+    assert dict(_resource_leaves(rebuilt.resources)) == expected
