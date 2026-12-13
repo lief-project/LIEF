@@ -459,6 +459,15 @@ ok_error_t Builder::compute_resources_size(const ResourceNode& node,
 ok_error_t Builder::construct_resource(vector_iostream& ios,
                                        ResourceDirectory& dir,
                                        rsrc_build_context_t& ctx) {
+  const auto is_named = [](const ResourceNode& node) {
+    return node.has_name() || !node.name().empty();
+  };
+
+  const ResourceNode::it_childs children = dir.childs();
+  const auto nb_name_entries =
+      uint16_t(std::count_if(children.begin(), children.end(), is_named));
+  const auto nb_id_entries = uint16_t(children.size() - nb_name_entries);
+
   LIEF_DEBUG(
       "[rsrc] writing directory header at {:#06x} (depth={}, id={}, #children={})",
       ctx.offset_header, dir.depth(), dir.id(), dir.childs().size()
@@ -469,8 +478,8 @@ ok_error_t Builder::construct_resource(vector_iostream& ios,
       .write<uint32_t>(dir.time_date_stamp())
       .write<uint16_t>(dir.major_version())
       .write<uint16_t>(dir.minor_version())
-      .write<uint16_t>(dir.numberof_name_entries())
-      .write<uint16_t>(dir.numberof_id_entries());
+      .write<uint16_t>(nb_name_entries)
+      .write<uint16_t>(nb_id_entries);
   ctx.offset_header = ios.tellp();
 
   uint32_t current_offset = ctx.offset_header;
@@ -478,7 +487,7 @@ ok_error_t Builder::construct_resource(vector_iostream& ios,
       dir.childs().size() * sizeof(details::pe_resource_directory_entries);
 
   for (ResourceNode& child : dir.childs()) {
-    if (child.has_name() || !child.name().empty()) {
+    if (is_named(child)) {
       const std::u16string& name = child.name();
       child.id(0x80000000 | ctx.offset_name);
       LIEF_DEBUG("[rsrc] writing name '{}' at {:#06x} (depth={}, id={})",

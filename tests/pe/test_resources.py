@@ -25,6 +25,13 @@ def _resource_leaves(node: lief.PE.ResourceNode, ids: tuple[int, ...] = ()):
         yield from _resource_leaves(child, (*ids, child.id))
 
 
+def _resource_directories(node: lief.PE.ResourceNode):
+    if isinstance(node, lief.PE.ResourceDirectory):
+        yield node
+    for child in node.childs:
+        yield from _resource_directories(child)
+
+
 def _dump_icon(icon: lief.PE.ResourceIcon):  # pragma: no cover
     raw = icon.serialize()
     lines = []
@@ -1221,4 +1228,32 @@ def test_resource_data_entries_at_base_offset(tmp_path: Path):
     rebuilt = parse_pe(output)
 
     assert rebuilt.resources is not None
+    assert dict(_resource_leaves(rebuilt.resources)) == expected
+
+
+def test_resource_directory_entry_counts(tmp_path: Path):
+    pe = parse_pe(
+        "PE/abdce8577b46e4e23346f06ba8b9ab05cf47e92aec7e615c04436301355cd86d.pe"
+    )
+    assert pe.resources is not None
+
+    dropped = [
+        directory
+        for directory in _resource_directories(pe.resources)
+        if directory.numberof_name_entries + directory.numberof_id_entries
+        != len(directory.childs)
+    ]
+    assert len(dropped) == 3
+    expected = dict(_resource_leaves(pe.resources))
+
+    output = tmp_path / "abdce8577b46e4e2.pe"
+    pe.write(output)
+
+    rebuilt = parse_pe(output)
+
+    assert rebuilt.resources is not None
+    for directory in _resource_directories(rebuilt.resources):
+        named = [child.has_name for child in directory.childs]
+        assert directory.numberof_name_entries == named.count(True)
+        assert directory.numberof_id_entries == named.count(False)
     assert dict(_resource_leaves(rebuilt.resources)) == expected
