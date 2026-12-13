@@ -17,6 +17,7 @@
 #include "LIEF/PE/signature/Attribute.hpp"
 #include "LIEF/PE/signature/attributes/GenericType.hpp"
 
+#include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/string.h>
 
@@ -30,13 +31,8 @@ void create<GenericType>(nb::module_& m) {
                                      )delim"_doc)
       .def_prop_ro("oid", &GenericType::oid, "OID of the original attribute"_doc)
 
-      .def_prop_ro(
-          "raw_content",
-          [](const GenericType& type) {
-            return nb::to_memoryview(type.raw_content());
-          },
-          "Original DER blob of the attribute"_doc
-      );
+      .def_prop_ro("raw_content", &GenericType::raw_content,
+                   "Original DER blob of the attribute"_doc);
 }
 
 }

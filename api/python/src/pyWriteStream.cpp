@@ -19,6 +19,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
+#include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 
 #include "LIEF/iostream.hpp"
@@ -67,13 +68,10 @@ void init_writerstream(nb::module_& m) {
       .def("set_endian_swap", &vector_iostream::set_endian_swap, "swap"_a)
       .def_prop_ro("endian_swap", &vector_iostream::endian_swap)
 
-      .def_prop_ro(
-          "raw",
-          [](const vector_iostream& self) {
-            return nb::to_memoryview(self.raw());
-          },
-          nb::keep_alive<0, 1>()
-      )
+      .def_prop_ro("raw",
+                   [](const vector_iostream& self) -> span<const uint8_t> {
+                     return self.raw();
+                   })
 
       .def("__bytes__",
            [](const vector_iostream& self) { return nb::to_bytes(self.raw()); })

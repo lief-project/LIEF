@@ -3,6 +3,7 @@
 #include <nanobind/nanobind.h>
 
 #include "LIEF/span.hpp"
+#include "nanobind/extra/memoryview.hpp"
 
 NAMESPACE_BEGIN(NB_NAMESPACE)
 NAMESPACE_BEGIN(detail)
@@ -21,12 +22,18 @@ struct type_caster<LIEF::span<T>> {
     return false;
   }
 
+  // The view returned by a method keeps the object it comes from alive
   static handle from_cpp(LIEF::span<T> val, rv_policy,
-                         cleanup_list *) noexcept {
+                         cleanup_list *cleanup) noexcept {
     static const uint8_t empty = 0;
     void* mem = (void*)val.data();
     if (val.empty()) {
       mem = (void*)&empty;
+    }
+
+    if (cleanup != nullptr && cleanup->self() != nullptr) {
+      return extra::details::owned_memory::view(mem, val.size(), IsRO,
+                                                cleanup->self());
     }
 
     return PyMemoryView_FromMemory(

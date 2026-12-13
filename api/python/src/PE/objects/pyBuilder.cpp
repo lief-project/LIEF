@@ -18,6 +18,7 @@
 #include "LIEF/PE/Builder.hpp"
 #include "pyErr.hpp"
 
+#include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/function.h>
 #include <nanobind/stl/string.h>
@@ -106,8 +107,8 @@ void create<Builder>(nb::module_& m) {
       .def(nb::init<Binary&, const Builder::config_t&>(), "binary"_a, "config"_a)
 
       .def_prop_ro("rsrc_data",
-                   [](const Builder& self) {
-                     return nb::to_memoryview(self.rsrc_data());
+                   [](const Builder& self) -> span<const uint8_t> {
+                     return self.rsrc_data();
                    })
 
       .def(

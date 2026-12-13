@@ -22,6 +22,7 @@
 #include "typing/StrOrPath.hpp"
 #include "nanobind/extra/memoryview.hpp"
 #include "nanobind/extra/stl/lief_result.h"
+#include "nanobind/extra/stl/lief_span.h"
 
 namespace LIEF::py {
 template<>
@@ -44,8 +45,8 @@ void create<VectorStream>(nb::module_& m) {
       )
 
       .def_prop_ro("content",
-                   [](VectorStream& self) {
-                     return nb::to_memoryview(self.content());
+                   [](const VectorStream& self) -> span<const uint8_t> {
+                     return self.content();
                    })
 
       .def("slice",

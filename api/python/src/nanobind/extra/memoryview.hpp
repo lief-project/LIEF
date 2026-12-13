@@ -6,6 +6,75 @@
 NAMESPACE_BEGIN(NB_NAMESPACE)
 
 namespace extra {
+namespace details {
+
+/* Exports, through the buffer protocol, memory that belongs to a Python object.
+ * A memoryview of this exporter and the views derived from it (slices, casts)
+ * all hold a reference to the exporter, which keeps the owner alive.
+ */
+struct owned_memory {
+  PyObject base;
+  PyObject* owner;
+  void* data;
+  Py_ssize_t size;
+  int readonly;
+
+  static int get_buffer(PyObject* self, Py_buffer* view, int flags) {
+    const auto* memory = reinterpret_cast<const owned_memory*>(self);
+    return PyBuffer_FillInfo(view, self, memory->data, memory->size,
+                             memory->readonly, flags);
+  }
+
+  static void dealloc(PyObject* self) {
+    PyTypeObject* type = Py_TYPE(self);
+    Py_XDECREF(reinterpret_cast<owned_memory*>(self)->owner);
+    reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free))(self);
+    Py_DECREF(type);
+  }
+
+  static PyTypeObject* type() {
+    static PyType_Slot slots[] = {
+        {Py_bf_getbuffer, reinterpret_cast<void*>(get_buffer)},
+        {Py_tp_dealloc, reinterpret_cast<void*>(dealloc)},
+        {0, nullptr},
+    };
+    static PyType_Spec spec = {
+        "lief._lief.owned_memory",
+        sizeof(owned_memory),
+        0,
+        Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
+        slots,
+    };
+    static PyObject* type = PyType_FromSpec(&spec);
+    return reinterpret_cast<PyTypeObject*>(type);
+  }
+
+  /// New memoryview, or nullptr with a Python error set
+  static PyObject* view(void* data, Py_ssize_t size, bool readonly,
+                        PyObject* owner) noexcept {
+    PyTypeObject* exporter_type = type();
+    if (exporter_type == nullptr) {
+      return nullptr;
+    }
+    PyObject* exporter = PyType_GenericAlloc(exporter_type, 0);
+    if (exporter == nullptr) {
+      return nullptr;
+    }
+    auto* memory = reinterpret_cast<owned_memory*>(exporter);
+    Py_INCREF(owner);
+    memory->owner = owner;
+    memory->data = data;
+    memory->size = size;
+    memory->readonly = readonly ? 1 : 0;
+
+    PyObject* memory_view = PyMemoryView_FromObject(exporter);
+    Py_DECREF(exporter);
+    return memory_view;
+  }
+};
+
+}
+
 /* the memoryview wrapper class has been introduced in nanobind with the commit
  * 7206bc2 but it misses important helpers like data().
  *

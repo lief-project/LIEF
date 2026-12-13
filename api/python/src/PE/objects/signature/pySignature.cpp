@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/string.h>
@@ -217,12 +218,8 @@ void create<Signature>(nb::module_& m) {
           "checks"_a = Signature::VERIFICATION_CHECKS::DEFAULT
       )
 
-      .def_prop_ro(
-          "raw_der",
-          [](const Signature& sig) { return nb::to_memoryview(sig.raw_der()); },
-          "Return the raw original signature as a byte object"_doc,
-          nb::rv_policy::reference_internal
-      )
+      .def_prop_ro("raw_der", &Signature::raw_der,
+                   "Return the raw original signature as a byte object"_doc)
 
       .LIEF_DEFAULT_STR(Signature);
 }

@@ -15,6 +15,7 @@
 #include "LIEF/PE/debug/Repro.hpp"
 #include "PE/pyPE.hpp"
 
+#include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/extra/memoryview.hpp>
 #include <nanobind/stl/string.h>
@@ -34,8 +35,7 @@ void create<Repro>(nb::module_& m) {
       )delim"_doc
   )
       .def_prop_rw(
-          "hash",
-          [](const Repro& repro) { return nb::to_memoryview(repro.hash()); },
+          "hash", nb::overload_cast<>(&Repro::hash, nb::const_),
           [](Repro& repro, nb::bytes bytes) { repro.hash(nb::to_vector(bytes)); },
           "The hash associated with the reproducible build"_doc
       )

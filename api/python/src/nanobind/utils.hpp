@@ -37,14 +37,6 @@ inline nanobind::bytes to_bytes(std::string_view str) {
   return nanobind::bytes(str.data(), str.size());
 }
 
-inline nanobind::extra::memoryview to_memoryview(LIEF::span<const uint8_t> sp) {
-  return nanobind::extra::memoryview::from_memory(sp.data(), sp.size());
-}
-
-inline nanobind::extra::memoryview to_memoryview(const std::vector<uint8_t>& vec) {
-  return nanobind::extra::memoryview::from_memory(vec.data(), vec.size());
-}
-
 inline std::vector<uint8_t> to_vector(nanobind::bytes bytes) {
   const auto* ptr = reinterpret_cast<const uint8_t*>(bytes.c_str());
   return {ptr, ptr + bytes.size()};
