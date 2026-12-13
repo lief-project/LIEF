@@ -12,7 +12,6 @@ cxx = { workspace = true }
 
 [build-dependencies]
 lief-build = { workspace = true }
-miette     = { workspace = true }
 
 [features]
 default    = ["rustls-tls"]

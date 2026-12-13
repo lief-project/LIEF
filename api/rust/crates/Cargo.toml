@@ -37,7 +37,6 @@ cmake            = "0.1.58"
 cxx              = { version = "=1.0.206", features = ["c++17"] }
 cxx-gen          = "=0.7.206"
 git-version      = "0.3.9"
-miette           = { version = "7.6.0", features = ["fancy"] }
 num-bigint       = "0.5.1"
 num-traits       = "0.2.19"
 proc-macro2      = "1.0.107"

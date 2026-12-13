@@ -8,7 +8,6 @@ license.workspace      = true
 rust-version.workspace = true
 
 [dependencies]
-miette      = { workspace = true }
 reqwest     = { workspace = true }
 zip         = { workspace = true }
 git-version = { workspace = true }
