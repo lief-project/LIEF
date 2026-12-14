@@ -24,34 +24,37 @@ LIEF rust bindings are not on `docs.rs` because of network restrictions:
 <https://github.com/rust-lang/docs.rs/issues/2563>
 :::
 
-## Precompiled FFI Bindings
+## FFI Bindings
 
 LIEF's Rust bindings are split into two parts:
 
 1. `lief`: the high-level, idiomatic Rust API.
 2. `lief-ffi`: the low-level FFI API based on [cxx](https://cxx.rs/).
 
-Two additional crates support the build process:
+Three additional crates support the build process:
 
 - `lief-build`: build-script helper used by `lief-ffi` to fetch the
   pre-compiled artifacts and emit the `cargo` link directives.
-- `lief-ffigen`: standalone CLI that generates the C++ side of the
-  `cxx` bridge from the `#[cxx::bridge]` modules declared in
-  `lief-ffi`.
+- `lief-src`: build-script helper used by `lief-build` to build the
+  LIEF bindings from source through cargo.
+- `lief-ffigen`: helper generates the C++ side of the `cxx` bridge
+  from the `#[cxx::bridge]` modules declared in `lief-ffi`.
+  Comes with a CLI to generate C++ code with a command.
 
-Building `lief-ffi` requires generating the C++ bridge files with
-`lief-ffigen` and then compiling them alongside `libLIEF`. Both steps
-can take several minutes.
+Building `lief-ffi` requires either using the `build-source` feature or
+manually generating the bindings with `lief-ffigen` and compiling them
+alongside `libLIEF`. Both options can take several minutes.
 
 To save time, LIEF provides pre-compiled versions of these artifacts, which
 are downloaded from GitHub (for releases) or an S3 bucket (for nightly
-builds).
+builds). Using pre-compiled versions can be enabled with the `precompiled`
+feature which is enabled by default.
 
 (lief-rust-precompiled)=
 
 ### `LIEF_RUST_PRECOMPILED`
 
-If you need to avoid downloading these pre-compiled files, set
+If you want to link to a precompiled LIEF on your system, then set
 `LIEF_RUST_PRECOMPILED` to point to the directory that contains these files:
 
 ```text
