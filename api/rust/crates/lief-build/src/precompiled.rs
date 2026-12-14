@@ -14,7 +14,7 @@ const GIT_VERSION: &str = git_version!(
 const GH_URL: &str = "https://github.com/lief-project/LIEF/releases/download";
 const DEFAULT_S3_URL: &str = "https://lief-rs.s3.fr-par.scw.cloud";
 
-const SUPPORTED_TARGETS: &[&str; 16] = &[
+const SUPPORTED_TARGETS: &[&str] = &[
     "aarch64-apple-darwin",
     "aarch64-apple-ios",
     "aarch64-linux-android",

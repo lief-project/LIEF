@@ -3,7 +3,7 @@ use std::{env, error::Error, path::{Path, PathBuf}};
 #[cfg(feature = "precompiled")]
 mod precompiled;
 
-/// Emits the cargo directives neede to link LIEF.
+/// Emits the cargo directives needed to link LIEF.
 fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-link-search=native={}/lib", root.display());
 
@@ -21,7 +21,9 @@ fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
 
 /// Gets the LIEF path, based on the environment variables and enabled features.
 /// See [`build`] for the search order.
-fn get_lief_path() -> Result<PathBuf, Box<dyn Error>> {
+fn get_lief_path(lief_ffi_path: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    #[cfg(not(feature = "build-source"))] {_ = lief_ffi_path;} // Ignore unused warning
+
     // Return path specified in LIEF_RUST_PRECOMPILED
     if let Ok(var) = env::var("LIEF_RUST_PRECOMPILED") {
         return Ok(PathBuf::from(var));
@@ -29,7 +31,7 @@ fn get_lief_path() -> Result<PathBuf, Box<dyn Error>> {
 
     // Build LIEF from source
     #[cfg(feature = "build-source")]
-    return lief_src::build_bindings();
+    return lief_src::build_bindings(lief_ffi_path);
 
     // Download precompiled LIEF
     #[cfg(feature = "precompiled")]
@@ -47,7 +49,7 @@ fn get_lief_path() -> Result<PathBuf, Box<dyn Error>> {
 /// - If the 'build-source' feature is enabled, LIEF is build from source and linked
 /// - If the 'precompiled' feature is enabled, precompiled LIEF is downloaded and linked
 /// - If no of the above options are available, the build panics
-pub fn build() -> Result<(), Box<dyn Error>> {
+pub fn build(lief_ffi_path: &Path) -> Result<(), Box<dyn Error>> {
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH")?;
     let target_os = env::var("CARGO_CFG_TARGET_OS")?;
     let target = env::var("TARGET")?;
@@ -56,7 +58,7 @@ pub fn build() -> Result<(), Box<dyn Error>> {
     println!("Arch:      {}", target_arch);
     println!("OS:        {}", target_os);
 
-    let destination = get_lief_path()?;
+    let destination = get_lief_path(lief_ffi_path)?;
     emit_cargo_directives(&destination)?;
 
     Ok(())
