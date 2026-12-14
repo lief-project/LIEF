@@ -110,8 +110,9 @@ impl BuildVersion<'_> {
         (vec[0], vec[1], vec[2])
     }
 
+    /// Minimum OS version targeted by this binary.
     pub fn minos(&self) -> (u64, u64, u64) {
-        let vec = Vec::from(self.ptr.sdk().as_slice());
+        let vec = Vec::from(self.ptr.minos().as_slice());
         if vec.len() != 3 {
             return (0, 0, 0);
         }

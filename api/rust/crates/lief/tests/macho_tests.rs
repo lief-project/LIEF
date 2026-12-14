@@ -432,6 +432,16 @@ fn test_api() {
 }
 
 #[test]
+fn test_build_version() {
+    let path = utils::get_macho_sample("MachO64_AArch64_binary_all.bin").unwrap();
+    let fat = lief::macho::FatBinary::parse(path).unwrap();
+    let macho = fat.iter().next().unwrap();
+    let version = macho.build_version().unwrap();
+    assert_eq!(version.minos(), (11, 0, 0));
+    assert_eq!(version.sdk(), (11, 1, 0));
+}
+
+#[test]
 fn test_thread_local_variables() {
     use lief::generic::Section as GenericSection;
     use lief::macho::section::Type;
