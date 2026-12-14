@@ -47,6 +47,7 @@ fn file_to_ts(file: &Path) -> TokenStream {
     }
 }
 
+/// Generates the LIEF bindings from the given `lief-ffi` `source_dir` to the given `output_dir`.
 pub fn generate_bindings(source_dir: &Path, output_dir: &Path) -> Result<(), Box<dyn Error>> {
     let ffi_src_dir = source_dir.join("src");
     let files = iter_dir(&ffi_src_dir, true);

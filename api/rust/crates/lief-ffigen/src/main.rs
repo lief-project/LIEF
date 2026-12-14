@@ -6,9 +6,11 @@ use std::path::PathBuf;
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
+    /// The output directory for the generated bindings
     #[arg(short, long)]
     output_dir: String,
 
+    /// The `lief-ffi` source directory, uses path relative to this crate by default
     #[arg(long)]
     source_dir: Option<String>,
 }

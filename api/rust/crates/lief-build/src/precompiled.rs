@@ -167,7 +167,10 @@ fn get_crt_prefix() -> Option<String> {
     Some("MD".to_string())
 }
 
+/// Downloads the precompiled LIEF from git or s3.
 pub fn download_precompiled() -> Result<PathBuf, Box<dyn Error>> {
+    println!("Version:   {}", GIT_VERSION);
+
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let dst_dir = out_dir.join("lief-rs");
     let dst_archive = dst_dir.join("cache.zip");

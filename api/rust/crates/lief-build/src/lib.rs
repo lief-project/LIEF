@@ -3,6 +3,7 @@ use std::{env, error::Error, path::{Path, PathBuf}};
 #[cfg(feature = "precompiled")]
 mod precompiled;
 
+/// Emits the cargo directives neede to link LIEF.
 fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-link-search=native={}/lib", root.display());
 
@@ -18,19 +19,34 @@ fn emit_cargo_directives(root: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Gets the LIEF path, based on the environment variables and enabled features.
+/// See [`build`] for the search order.
 fn get_lief_path() -> Result<PathBuf, Box<dyn Error>> {
+    // Return path specified in LIEF_RUST_PRECOMPILED
+    if let Ok(var) = env::var("LIEF_RUST_PRECOMPILED") {
+        return Ok(PathBuf::from(var));
+    }
+
+    // Build LIEF from source
     #[cfg(feature = "build-source")]
     return lief_src::build_bindings();
 
+    // Download precompiled LIEF
     #[cfg(feature = "precompiled")]
     return precompiled::download_precompiled();
 
     #[cfg(not(any(feature = "build-source", feature = "precompiled")))]
-    compile_error!(
-        "Either 'build-source' or 'precompiled' must be enabled."
+    panic!(
+        "Either 'build-source' or 'precompiled' must be enabled or 'LIEF_RUST_PRECOMPILED' must be set."
     );
 }
 
+/// Builds LIEF and prepares linking
+/// Uses precompiled LIEF or builds from source based on the feature flags:
+/// - If 'LIEF_RUST_PRECOMPILED' is available, the path in that variable is linked
+/// - If the 'build-source' feature is enabled, LIEF is build from source and linked
+/// - If the 'precompiled' feature is enabled, precompiled LIEF is downloaded and linked
+/// - If no of the above options are available, the build panics
 pub fn build() -> Result<(), Box<dyn Error>> {
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH")?;
     let target_os = env::var("CARGO_CFG_TARGET_OS")?;
