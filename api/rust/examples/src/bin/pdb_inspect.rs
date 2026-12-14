@@ -12,7 +12,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let path = std::env::args().last().unwrap();
+    let path = std::env::args().next_back().unwrap();
     let pdb = lief::pdb::load(&path).unwrap_or_else(|| {
         process::exit(1);
     });

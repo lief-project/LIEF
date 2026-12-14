@@ -3,7 +3,7 @@ name    = "lief-examples"
 version = "0.0.0"
 edition = "2024"
 
-rust-version = "1.85.0"
+rust-version = "1.91.1"
 
 [dependencies]
 lief = { path = "../crates/lief" }

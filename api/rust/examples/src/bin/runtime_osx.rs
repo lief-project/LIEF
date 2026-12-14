@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use lief::assembly::{AssemblerConfig, Instruction};
+use lief::assembly::AssemblerConfig;
 use lief::generic::{Binary, Symbol};
 use lief::runtime;
 use lief::runtime::memory::{MmapFlags, Perm};
@@ -59,16 +59,16 @@ fn modules_info() {
             module.imagebase(),
             module.end()
         );
-        if let runtime::Modules::Osx(osx_mod) = module {
-            if osx_mod.name().ends_with("libsystem_c.dylib") {
-                println!(
-                    "libsystem_c.dylib found: {} ([{:#010x}, {:#010x}])",
-                    osx_mod.path(),
-                    osx_mod.imagebase(),
-                    osx_mod.end()
-                );
-                libsystem = Some(osx_mod);
-            }
+        if let runtime::Modules::Osx(osx_mod) = module
+            && osx_mod.name().ends_with("libsystem_c.dylib")
+        {
+            println!(
+                "libsystem_c.dylib found: {} ([{:#010x}, {:#010x}])",
+                osx_mod.path(),
+                osx_mod.imagebase(),
+                osx_mod.end()
+            );
+            libsystem = Some(osx_mod);
         }
     }
     // lief-doc: modules-end
@@ -90,7 +90,7 @@ fn modules_info() {
 
         // Disassemble arc4_init directly from its resolved memory address
         for inst in runtime::disassemble(arc4_init as u64).take(4) {
-            println!("    {}", inst.to_string());
+            println!("    {}", inst);
         }
     }
 
@@ -164,15 +164,18 @@ fn memory_example() {
     let msg_ptr = HELLO.as_ptr() as u64;
     let msg_len = HELLO.len() as u64;
 
-    let mut config = AssemblerConfig::default();
-    config.symbol_resolver = Some(Arc::new(move |name: &str| -> Option<u64> {
+    let resolve_symbol = move |name: &str| -> Option<u64> {
         match name {
             "write" => Some(p_write),
             "var_msg" => Some(msg_ptr),
             "var_msg_len" => Some(msg_len),
             _ => None,
         }
-    }));
+    };
+    let config = AssemblerConfig {
+        symbol_resolver: Some(Arc::new(resolve_symbol)),
+        ..Default::default()
+    };
 
     // Shellcode dynamically compiled and whose referenced symbols are resolved
     // at runtime by the provided config

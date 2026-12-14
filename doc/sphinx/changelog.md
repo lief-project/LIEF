@@ -11,6 +11,7 @@
 - **C API Removal**: The legacy C API has been completely removed.
 - **Logging Level Renaming**: {sub-ref}`lief-logging-level` and its enumerators are now
   written in `CamelCase`
+- The Minimum Supported Rust Version (MSRV) is now ``1.91.1`` (previously ``1.85.0``).
 :::
 
 ```{eval-rst}
@@ -187,6 +188,9 @@
   * Fix the build with a MinGW Python, which tried to set up the MSVC environment
 
 :Rust:
+
+  .. warning::
+
 
   * Fix a use-after-free in the |lief-pe-resource-manager| returned by
     ``resources_manager()``

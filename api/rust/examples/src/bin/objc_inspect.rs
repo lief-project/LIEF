@@ -11,7 +11,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let path = std::env::args().last().unwrap();
+    let path = std::env::args().next_back().unwrap();
 
     let Some(lief::Binary::MachO(fat)) = lief::Binary::parse(&path) else {
         process::exit(1);

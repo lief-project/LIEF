@@ -51,16 +51,16 @@ fn modules_info() {
             module.imagebase(),
             module.end()
         );
-        if let runtime::Modules::Linux(linux_mod) = module {
-            if linux_mod.name().starts_with("libc.so") {
-                println!(
-                    "libc.so found: {} ([{:#010x}, {:#010x}])",
-                    linux_mod.path(),
-                    linux_mod.imagebase(),
-                    linux_mod.end()
-                );
-                libc = Some(linux_mod);
-            }
+        if let runtime::Modules::Linux(linux_mod) = module
+            && linux_mod.name().starts_with("libc.so")
+        {
+            println!(
+                "libc.so found: {} ([{:#010x}, {:#010x}])",
+                linux_mod.path(),
+                linux_mod.imagebase(),
+                linux_mod.end()
+            );
+            libc = Some(linux_mod);
         }
     }
     // lief-doc: modules-end

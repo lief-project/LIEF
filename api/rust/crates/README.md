@@ -8,10 +8,10 @@ These are the official Rust bindings for LIEF.
 
 ```toml
 [dependencies]
-lief = "1.0.0"
+lief = "2.0.0"
 ```
 
-The bindings require Rust edition 2024 and `rustc >= 1.85.0`
+The bindings use the Rust 2024 edition and require Rust 1.91.1 or later.
 
 ```rust
 use lief;

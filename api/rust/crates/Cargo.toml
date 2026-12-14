@@ -1,7 +1,6 @@
 [workspace.package]
 authors     = ["Romain Thomas <me@romainthomas.fr>"]
 license     = "Apache-2.0"
-description = "Official Rust bindings for LIEF."
 readme      = "README.md"
 version     = "2.0.0"
 edition     = "2024"
@@ -16,7 +15,7 @@ categories  = [
   "parsing"
 ]
 
-rust-version = "1.85.0"
+rust-version = "1.91.1"
 
 [workspace]
 members = [
@@ -38,16 +37,12 @@ cxx-gen          = "=0.7.198"
 git-version      = "0.3.9"
 miette           = { version = "7.6.0", features = ["fancy"] }
 num-bigint       = "0.5.1"
-num-derive       = "0.5.1"
 num-traits       = "0.2.19"
 proc-macro2      = "1.0.107"
 reqwest          = { version = "0.13.5", default-features = false, features = ["blocking"] }
 semver           = "1.0.28"
-serde            = "1.0.229"
 tempfile         = "3.27.0"
-thiserror        = "2.0.21"
-zip              = { version = "7.3.0", default-features = false, features = ["deflate", "time"] }
+zip              = { version = "9.0.5", default-features = false, features = ["deflate", "time"] }
 
-lief             = { version = "2.0.0", path = "lief" }
 lief-ffi         = { version = "2.0.0", path = "lief-ffi" }
 lief-build       = { version = "2.0.0", path = "lief-build" }

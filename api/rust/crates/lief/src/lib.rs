@@ -8,15 +8,26 @@
 //! - PE
 //! - Mach-O
 //!
-//! The bindings require at least Rust version **1.85.0** with the 2024 edition and support:
-//! - Windows x86-64 (support `/MT` and `/MD` linking)
-//! - Windows arm64 (support `/MT` and `/MD` linking)
-//! - Linux x86-64 (+gnu/musl): Ubuntu 21.10+, Debian 12+, Fedora 35+, CentOS/RHEL 9+
-//! - Linux i686 (+gnu/musl): Ubuntu 19.10+, Debian 10+
-//! - Linux aarch64 (+gnu/musl): Ubuntu 21.10+, Debian 12+
-//! - Android: API 30+
-//! - macOS (`x86-64` and `aarch64` with at least OSX Big Sur: 11.0)
-//! - iOS (`aarch64`): 12+
+//! ## Supported platforms
+//!
+//! The bindings use the Rust 2024 edition and require **Rust 1.91.1** or later.
+//!
+//! LIEF builds its precompiled native libraries for the following targets.
+//!
+//! | Platform | Architectures | Requirements and linking options |
+//! | --- | --- | --- |
+//! | Linux (GNU) | `x86_64`, `aarch64` | glibc 2.34+ |
+//! | Linux (GNU) | `i686` | glibc 2.28+ and SSE2 |
+//! | Linux (GNU) | `riscv64a23` | glibc 2.39+ |
+//! | Linux (musl) | `x86_64`, `aarch64`, `i686`, `riscv64gc` | Static linking, SSE2 on `i686` |
+//! | Android | `aarch64`, `armv7`, `x86_64` | API level 30+ |
+//! | macOS | `x86_64`, `aarch64` | macOS 11.0+ |
+//! | iOS | `aarch64` | iOS 15.6+ |
+//! | Windows (MSVC) | `x86_64`, `aarch64` | Static (`/MT`) or dynamic (`/MD`) C runtime |
+//!
+//! A Linux distribution can meet the glibc requirement and still ship an older
+//! Rust compiler. For example, on Debian 13 use rustup or install Rust and Cargo
+//! from backports.
 //!
 //! ## Getting Started
 //!
@@ -28,9 +39,9 @@
 //!
 //! [dependencies]
 //! # For nightly
-//! lief = { git = "https://github.com/lief-project/LIEF", branch = "main" }
+//! # lief = { git = "https://github.com/lief-project/LIEF", branch = "main" }
 //! # For releases
-//! lief = 2.0.0
+//! lief = "2.0.0"
 //! ```
 //!
 //! ```rust

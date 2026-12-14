@@ -3,7 +3,7 @@ authors      = ["Romain Thomas <me@romainthomas.fr>"]
 license      = "Apache-2.0"
 version      = "2.0.0"
 edition      = "2024"
-rust-version = "1.85.0"
+rust-version = "1.91.1"
 homepage     = "https://lief.re"
 repository   = "https://github.com/lief-project/LIEF"
 

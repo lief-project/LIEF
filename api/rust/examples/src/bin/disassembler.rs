@@ -19,7 +19,8 @@ fn main() -> ExitCode {
     if args.len() != 3 {
         println!("Usage: {} <binary> <address>", args[0]);
         // Disassemble the disassemble() itself
-        for inst in lief::runtime::disassemble((disassemble as usize).try_into().unwrap()) {
+        let address = disassemble as *const () as usize;
+        for inst in lief::runtime::disassemble(address.try_into().unwrap()) {
             println!("{inst}");
             if inst.is_return() {
                 break;

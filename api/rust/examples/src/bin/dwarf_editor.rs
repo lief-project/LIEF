@@ -12,7 +12,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let path = std::env::args().last().unwrap();
+    let path = std::env::args().next_back().unwrap();
 
     let mut bin = lief::pe::Binary::parse(&path).unwrap();
     let mut editor = lief::dwarf::Editor::from_binary(&mut bin).unwrap();

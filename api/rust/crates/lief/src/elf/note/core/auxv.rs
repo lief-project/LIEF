@@ -52,11 +52,11 @@ pub struct Auxv<'a> {
 impl Auxv<'_> {
     /// Return the auxiliary values as a map of (Type, value)
     pub fn values(&self) -> HashMap<Type, u64> {
-        self.ptr
-            .values()
-            .as_slice()
-            .chunks_exact(2)
-            .map(|c| (Type::from(c[0]), c[1]))
+        let values = self.ptr.values();
+        let (pairs, _) = values.as_slice().as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|&[ty, value]| (Type::from(ty), value))
             .collect()
     }
 }

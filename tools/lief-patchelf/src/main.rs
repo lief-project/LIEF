@@ -545,13 +545,13 @@ impl PatchContext {
                     continue;
                 }
 
-                if let Some(mut version) = sym.symbol_version() {
-                    if version.value() != 1 {
-                        debug(&format!("clearing symbol version for {name}"));
-                        cleared.insert(version.version());
-                        version.as_global();
-                        self.modified = true;
-                    }
+                if let Some(mut version) = sym.symbol_version()
+                    && version.value() != 1
+                {
+                    debug(&format!("clearing symbol version for {name}"));
+                    cleared.insert(version.version());
+                    version.as_global();
+                    self.modified = true;
                 }
             }
             self.remove_unused_version_requirements(&cleared);
@@ -571,10 +571,10 @@ impl PatchContext {
                 };
 
                 for sym in self.elf.dynamic_symbols() {
-                    if let Some(mut sym_version) = sym.symbol_version() {
-                        if sym_version.version() == index {
-                            sym_version.as_global();
-                        }
+                    if let Some(mut sym_version) = sym.symbol_version()
+                        && sym_version.version() == index
+                    {
+                        sym_version.as_global();
                     }
                 }
                 req.remove_aux_requirement_by_name(version);

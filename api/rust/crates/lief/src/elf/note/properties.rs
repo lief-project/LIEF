@@ -328,11 +328,11 @@ pub struct X86Features<'a> {
 impl X86Features<'_> {
     /// Return pairs of (flag, feature)
     pub fn features(&self) -> Vec<(X86FeatureFlag, X86Feature)> {
-        self.ptr
-            .features()
-            .as_slice()
-            .chunks_exact(2)
-            .map(|c| (X86FeatureFlag::from(c[0]), X86Feature::from(c[1])))
+        let features = self.ptr.features();
+        let (pairs, _) = features.as_slice().as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|&[flag, feature]| (X86FeatureFlag::from(flag), X86Feature::from(feature)))
             .collect()
     }
 }
@@ -458,11 +458,11 @@ pub struct X86ISA<'a> {
 impl X86ISA<'_> {
     /// Return pairs of (flag, isa)
     pub fn values(&self) -> Vec<(X86ISAFlag, X86ISAValue)> {
-        self.ptr
-            .values()
-            .as_slice()
-            .chunks_exact(2)
-            .map(|c| (X86ISAFlag::from(c[0]), X86ISAValue::from(c[1])))
+        let values = self.ptr.values();
+        let (pairs, _) = values.as_slice().as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|&[flag, isa]| (X86ISAFlag::from(flag), X86ISAValue::from(isa)))
             .collect()
     }
 }

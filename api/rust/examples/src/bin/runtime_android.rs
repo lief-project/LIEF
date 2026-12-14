@@ -68,16 +68,16 @@ fn modules_info() {
             module.imagebase(),
             module.end()
         );
-        if let runtime::Modules::Android(android_mod) = module {
-            if android_mod.name().ends_with("libc.so") {
-                println!(
-                    "libc.so found: {} ([{:#010x}, {:#010x}])",
-                    android_mod.path(),
-                    android_mod.imagebase(),
-                    android_mod.end()
-                );
-                libc = Some(android_mod);
-            }
+        if let runtime::Modules::Android(android_mod) = module
+            && android_mod.name().ends_with("libc.so")
+        {
+            println!(
+                "libc.so found: {} ([{:#010x}, {:#010x}])",
+                android_mod.path(),
+                android_mod.imagebase(),
+                android_mod.end()
+            );
+            libc = Some(android_mod);
         }
     }
     // lief-doc: modules-end
@@ -144,8 +144,7 @@ fn memory_example() {
         None => return,
     };
 
-    let mut config = AssemblerConfig::default();
-    config.symbol_resolver = Some(Arc::new(|name: &str| -> Option<u64> {
+    let resolve_symbol = |name: &str| -> Option<u64> {
         let libc = match runtime::android::dlopen("libc.so") {
             Some(lib) => lib,
             None => {
@@ -158,7 +157,11 @@ fn memory_example() {
             return Some(libc.dlsym("write".to_string()) as usize as u64);
         }
         None
-    }));
+    };
+    let config = AssemblerConfig {
+        symbol_resolver: Some(Arc::new(resolve_symbol)),
+        ..Default::default()
+    };
 
     let raw_inst = runtime::assemble_with_config(
         chunk.addr(),

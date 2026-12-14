@@ -2,7 +2,7 @@
 
 pub mod instruction;
 #[allow(
-    unknown_lints, // Clippy on Rust 1.85 predates this lint name.
+    unknown_lints, // Clippy at the MSRV predates this lint name.
     clippy::large_unopt_stack_frames,
     reason = "Clippy counts temporaries across all arms of the derived opcode formatter"
 )]

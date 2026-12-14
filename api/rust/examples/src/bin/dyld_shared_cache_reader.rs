@@ -11,9 +11,9 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let path = std::env::args().last().unwrap();
+    let path = std::env::args().next_back().unwrap();
 
-    let cache = lief::dsc::load_from_path(&path.as_str(), "").unwrap_or_else(|| {
+    let cache = lief::dsc::load_from_path(path.as_str(), "").unwrap_or_else(|| {
         process::exit(1);
     });
 

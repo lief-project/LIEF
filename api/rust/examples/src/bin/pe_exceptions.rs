@@ -9,7 +9,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let path = std::env::args().last().unwrap();
+    let path = std::env::args().next_back().unwrap();
     let mut file = std::fs::File::open(&path).expect("Can't open the file");
     if let Some(lief::Binary::PE(pe)) = lief::Binary::from(&mut file) {
         let entries = pe.exceptions();

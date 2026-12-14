@@ -9,8 +9,6 @@ rust-version.workspace = true
 
 [dependencies]
 cxx-gen     = { workspace = true }
-serde       = { workspace = true }
-thiserror   = { workspace = true }
 proc-macro2 = { workspace = true }
 miette      = { workspace = true }
 clap        = { workspace = true }

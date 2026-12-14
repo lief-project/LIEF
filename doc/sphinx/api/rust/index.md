@@ -2,6 +2,8 @@
 
 # {fa}`brands fa-rust` Rust
 
+LIEF's Rust bindings use the Rust 2024 edition and require Rust **1.91.1** or later.
+
 :::{note}
 The API is documented here {sub-ref}`lief-rust-doc` and the nightly doc is
 here: {sub-ref}`lief-rust-doc-nightly`.
@@ -66,25 +68,34 @@ LIEF_RUST_PRECOMPILED=/home/romain/out cargo build [...]
 This variable can also be used when building in **offline** mode
 (e.g., `cargo --offline`).
 
-As of now, the following targets are supported with pre-compilation:
+### Supported targets
 
-| Target                        | Description                                           |
-| ----------------------------- | ----------------------------------------------------- |
-| `x86_64-unknown-linux-gnu`    | Regular Linux x86-64 (Ubuntu 21.10+, Debian 12+, ...) |
-| `i686-unknown-linux-gnu`      | Regular Linux i686 (Ubuntu 19.10, Debian 10, ...)     |
-| `x86_64-unknown-linux-musl`   | Musl target that allows full static build             |
-| `i686-unknown-linux-musl`     | Linux i686 with Musl                                  |
-| `aarch64-unknown-linux-gnu`   | Linux aarch64 (Debian 12+)                            |
-| `aarch64-unknown-linux-musl`  | Linux aarch64 with Musl                               |
-| `aarch64-linux-android`       | Android aarch64 (API 30+)                             |
-| `x86_64-linux-android`        | Android x86_64 (API 30+)                              |
-| `x86_64-apple-darwin`         | macOS 11+ x86-64                                      |
-| `aarch64-apple-darwin`        | macOS 11+ arm64 (Apple Silicon)                       |
-| `aarch64-apple-ios`           | iOS 12+                                               |
-| `x86_64-pc-windows-msvc[MT]`  | Regular Windows x86-64 (static UCRT runtime)          |
-| `x86_64-pc-windows-msvc[MD]`  | Regular Windows x86-64 (dynamic UCRT runtime `.dll`)  |
-| `aarch64-pc-windows-msvc[MT]` | Regular Windows arm64 (static UCRT runtime)           |
-| `aarch64-pc-windows-msvc[MD]` | Regular Windows arm64 (dynamic UCRT runtime `.dll`)   |
+LIEF builds precompiled FFI libraries for the Rust targets below. Nightly builds
+cover a subset of the release targets. If an archive is unavailable, follow the
+{ref}`build instructions <lief-rust-precompilation>` and set
+`LIEF_RUST_PRECOMPILED`.
+
+| Rust target                      | Platform and deployment requirements              |
+| -------------------------------- | ------------------------------------------------- |
+| `x86_64-unknown-linux-gnu`       | Linux with glibc 2.34+                            |
+| `aarch64-unknown-linux-gnu`      | Linux with glibc 2.34+                            |
+| `i686-unknown-linux-gnu`         | Linux with glibc 2.28+ and `SSE2`                 |
+| `riscv64a23-unknown-linux-gnu`   | Linux with glibc 2.39+                            |
+| `x86_64-unknown-linux-musl`      | Linux with `musl`, static linking                 |
+| `aarch64-unknown-linux-musl`     | Linux with `musl`, static linking                 |
+| `i686-unknown-linux-musl`        | Linux with `musl` and `SSE2`, static linking      |
+| `riscv64gc-unknown-linux-musl`   | Linux with `musl`, static linking                 |
+| `aarch64-linux-android`          | Android API level 30+                             |
+| `armv7-linux-androideabi`        | Android API level 30+                             |
+| `x86_64-linux-android`           | Android API level 30+                             |
+| `x86_64-apple-darwin`            | macOS 11.0+ (Intel)                               |
+| `aarch64-apple-darwin`           | macOS 11.0+ (Apple Silicon)                       |
+| `aarch64-apple-ios`              | iOS 15.6+                                         |
+| `x86_64-pc-windows-msvc`         | Windows MSVC with `/MT` or `/MD`                  |
+| `aarch64-pc-windows-msvc`        | Windows MSVC with `/MT` or `/MD`                  |
+
+
+(lief-rust-precompilation)=
 
 ### Precompilation
 
