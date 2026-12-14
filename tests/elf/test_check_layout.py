@@ -59,6 +59,41 @@ def test_dynamic_relasz():
         )  # depending on which check hits first
 
 
+def test_android_packed_symbol_index(tmp_path: Path):
+    elf = parse_elf("ELF/libnl.so")
+    check_layout(elf)
+
+    elf.remove_dynamic_symbol("nl_socket_modify_err_cb")
+    valid, error = lief.ELF.check_layout(elf)
+    assert not valid
+    assert "Android packed relocation" in error
+    assert "does not match dynamic symbol index" in error
+
+    elf.write(tmp_path / "libnl.so")
+    check_layout(elf)
+
+
+def test_android_packed_symbol_index_out_of_bounds(tmp_path: Path):
+    elf = parse_elf("ELF/libnl.so")
+    bss = elf.get_section(".bss")
+    assert bss is not None
+
+    relocation = lief.ELF.Relocation(
+        bss.virtual_address,
+        lief.ELF.Relocation.TYPE.AARCH64_ABS64,
+        lief.ELF.Relocation.ENCODING.ANDROID_SLEB,
+    )
+
+    relocation.info = len(elf.dynamic_symbols)
+    elf.add_dynamic_relocation(relocation)
+
+    output = tmp_path / "libnl.so"
+    elf.write(output)
+    valid, error = lief.ELF.check_layout(parse_elf(output))
+    assert not valid
+    assert "outside the dynamic symbol table" in error
+
+
 def test_page_sharing():
     # This binary has a layout for 64KB pages: two PT_LOAD segments that end up
     # in the same 64KB page can't be mapped independently (cf. issue #1366)

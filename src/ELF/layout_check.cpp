@@ -17,6 +17,7 @@
 #include "LIEF/ELF/DynamicEntry.hpp"
 #include "LIEF/ELF/Header.hpp"
 #include "LIEF/ELF/Note.hpp"
+#include "LIEF/ELF/Relocation.hpp"
 #include "LIEF/ELF/Section.hpp"
 #include "LIEF/ELF/Segment.hpp"
 #include "LIEF/ELF/Symbol.hpp"
@@ -495,9 +496,12 @@ bool LayoutChecker::check_dynamic() {
   uint64_t strsz = 0;
   uint64_t strtab = 0;
   uint64_t symtab = 0;
+  bool has_android_relocs = false;
 
   for (const DynamicEntry& entry : elf.dynamic_entries()) {
     switch (entry.tag()) {
+      case DynamicEntry::TAG::ANDROID_REL:
+      case DynamicEntry::TAG::ANDROID_RELA: has_android_relocs = true; break;
       case DynamicEntry::TAG::RELAENT: relaent = entry.value(); break;
       case DynamicEntry::TAG::RELENT: relent = entry.value(); break;
       case DynamicEntry::TAG::RELASZ: relasz = entry.value(); break;
@@ -574,6 +578,27 @@ bool LayoutChecker::check_dynamic() {
                    "the location of the dynamic symbol table: section VA {:#x} "
                    "vs dynamic VA {:#x}",
                    dynsym->virtual_address(), symtab);
+    }
+  }
+
+  const auto symbols = elf.dynamic_symbols();
+  if (has_android_relocs && !symbols.empty()) {
+    for (const Relocation& reloc : elf.relocations()) {
+      if (!reloc.is_android_packed()) {
+        continue;
+      }
+
+      const uint32_t index = reloc.info();
+      if (index >= symbols.size()) {
+        return error("Android packed relocation at {:#x} has symbol index {} "
+                     "outside the dynamic symbol table ({} entries)",
+                     reloc.address(), index, symbols.size());
+      }
+      if (reloc.has_symbol() && reloc.symbol() != &symbols[index]) {
+        return error("Android packed relocation at {:#x} has a symbol that "
+                     "does not match dynamic symbol index {}",
+                     reloc.address(), index);
+      }
     }
   }
 
