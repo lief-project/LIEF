@@ -546,6 +546,15 @@ ok_error_t Builder::build_exe_lib() {
                                  binary_->has(DynamicEntry::TAG::ANDROID_REL)) &&
                                 config_.android_rela;
 
+  RelocationIndexer indexer(binary_->dynamic_symbols_);
+  if (has_android_rela) {
+    for (Relocation& relocation : binary_->relocations()) {
+      if (relocation.is_android_packed()) {
+        indexer.update(relocation);
+      }
+    }
+  }
+
   // Size the RELR and Android packed relocation once the number of segments to
   // add is stable: if we compute the RELR size once and then, shift the
   // addresses to allocate new segments, in-cache RELR size is no longer correct
@@ -657,7 +666,6 @@ ok_error_t Builder::build_exe_lib() {
     }
   }
 
-  RelocationIndexer indexer(binary_->dynamic_symbols_);
   if (config_.rela) {
     build_dynamic_relocations<ELF_T>(indexer);
   }

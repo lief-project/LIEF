@@ -18,6 +18,91 @@ def _packed_relocations(
     ]
 
 
+@pytest.mark.parametrize(
+    ("sample", "unused_symbol"),
+    [
+        ("ELF/libnl.so", "nl_socket_modify_err_cb"),
+        pytest.param(
+            "ELF/libmonochrome-armv7.so", "Java_J_N_MXN5q0Tw", marks=pytest.mark.slow
+        ),
+    ],
+    ids=["aarch64", "armv7"],
+)
+@pytest.mark.parametrize("edit", ["export", "add", "remove"])
+def test_packed_symbol_indices(
+    tmp_path: Path, sample: str, unused_symbol: str, edit: str
+):
+    elf = parse_elf(sample)
+    expected = [
+        (r.type, r.symbol.name, r.info)
+        for r in elf.dynamic_relocations
+        if r.is_android_packed and r.symbol is not None
+    ]
+
+    match edit:
+        case "export":
+            elf.export_symbol("lief_added_symbol", 0x1000)
+        case "add":
+            symbol = lief.ELF.Symbol()
+            symbol.name = "lief_import"
+            symbol.binding = lief.ELF.Symbol.BINDING.GLOBAL
+            symbol.type = lief.ELF.Symbol.TYPE.FUNC
+            elf.add_dynamic_symbol(symbol)
+        case "remove":
+            assert elf.get_relocation(unused_symbol) is None
+            elf.remove_dynamic_symbol(unused_symbol)
+
+    output = tmp_path / Path(sample).name
+    elf.write(output)
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    packed = (r for r in new.dynamic_relocations if r.is_android_packed)
+    moved = False
+    for (kind, name, index), r in zip(expected, packed, strict=True):
+        assert r.symbol is not None
+        assert (r.type, r.symbol.name) == (kind, name)
+        moved |= r.info != index
+    assert moved
+
+
+def test_packed_symbol_index_grows(tmp_path: Path):
+    elf = parse_elf("ELF/libnl.so")
+
+    relasz = elf.get(lief.ELF.DynamicEntry.TAG.ANDROID_RELASZ)
+    assert relasz is not None
+
+    size = relasz.value
+
+    # From index 512 the SLEB128 encoding of r_info needs one more byte.
+    relocation = elf.get_relocation("nl_debug_dp")
+    assert relocation is not None and relocation.is_android_packed
+
+    symbol = lief.ELF.Symbol()
+    symbol.binding = lief.ELF.Symbol.BINDING.GLOBAL
+
+    for i in range(512 - relocation.info):
+        symbol.name = f"lief_import_{i}"
+        elf.add_dynamic_symbol(symbol)
+
+    output = tmp_path / "libnl.so"
+    elf.write(output)
+
+    assert elf.dynamic_symbols[relocation.info] is relocation.symbol
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    new_relasz = new.get(lief.ELF.DynamicEntry.TAG.ANDROID_RELASZ)
+    assert new_relasz is not None
+    assert new_relasz.value == size + 1
+
+    new_relocation = new.get_relocation("nl_debug_dp")
+    assert new_relocation is not None
+    assert new_relocation.info == 512
+
+
 @pytest.mark.slow
 def test_chrome_arm64(tmp_path: Path):
     chrome_sample = Path(get_sample("ELF/libmonochrome-arm64.so"))
