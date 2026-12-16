@@ -643,27 +643,30 @@ result<SignatureParser::x509_certificates_t>
 
 
 result<SignatureParser::signer_infos_t>
-    SignatureParser::parse_signer_infos(BinaryStream& stream) {
-  const uintptr_t end_set = stream.size();
+    SignatureParser::parse_signer_infos(BinaryStream& input,
+                                        span<x509> timestamp_certificates) {
+  constexpr int ASN1_CONSTRUCTED_SEQ =
+      MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE;
 
   signer_infos_t infos;
+  ASN1Reader outer(input);
 
-  ASN1Reader asn1r(stream);
-
-  while (stream.pos() < end_set) {
+  while (input.pos() < input.size()) {
     SignerInfo signer;
-    const size_t current_p = stream.pos();
+    auto tag = outer.read_tag(/* SignerInfo */ ASN1_CONSTRUCTED_SEQ);
 
-    auto tag = asn1r.read_tag(/* SignerInfo */
-                              MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE
-    );
     if (!tag) {
       LIEF_INFO(
           "Wrong tag: {} for pkcs7-signed-data.signer-infos SEQUENCE (pos: {:d})",
-          asn1r.get_str_tag(), stream.pos()
+          outer.get_str_tag(), input.pos()
       );
-      break;
+      return make_error_code(tag.error());
     }
+
+    SpanStream stream(input.p(), *tag);
+    input.increment_pos(*tag);
+
+    ASN1Reader asn1r(stream);
 
     // =======================================================
     // version Version
@@ -674,66 +677,86 @@ result<SignatureParser::signer_infos_t>
           "Failed to parse pkcs7-signed-data.signer-info.version (pos: {:d})",
           stream.pos()
       );
-      break;
+      return make_error_code(version.error());
     }
 
-    int32_t version_val = version.value();
-    LIEF_DEBUG("PKCS7 signed data signer info version: {}", version_val);
-    if (version_val != 1) {
-      LIEF_DEBUG("PKCS7 signed data signer info version: Bad version ({:d})",
-                 version_val);
-      break;
+    signer.version_ = *version;
+    if (*version == 1) {
+      // =======================================================
+      // IssuerAndSerialNumber ::= SEQUENCE {
+      //   issuer       Name,
+      //   serialNumber CertificateSerialNumber
+      // }
+      //
+      // For Name see:
+      // https://github.com/ARMmbed/mbedtls/blob/9e4d4387f07326fff227a40f76c25e5181b1b1e2/library/x509_crt.c#L1180
+      // =======================================================
+      tag = asn1r.read_tag(/* Name */ ASN1_CONSTRUCTED_SEQ);
+
+      if (!tag) {
+        LIEF_INFO("Wrong tag: {} for "
+                  "pkcs7-signed-data.signer-infos.issuer-and-serial-number.issuer "
+                  "(pos: {:d})",
+                  asn1r.get_str_tag(), stream.pos());
+        return make_error_code(tag.error());
+      }
+
+      auto issuer = asn1r.x509_read_names();
+      if (!issuer) {
+        LIEF_INFO("Failed to parse "
+                  "pkcs7-signed-data.signer-infos.issuer-and-serial-number.issuer "
+                  "(pos: {:d})",
+                  stream.pos());
+        return make_error_code(issuer.error());
+      }
+
+      LIEF_DEBUG("PKCS7 signed data signer infos issuer and serial number issuer: "
+                 "{} (pos: {:d})",
+                 issuer.value(), stream.pos());
+      signer.issuer_ = std::move(issuer.value());
+
+      auto sn = asn1r.x509_read_serial();
+      if (!sn) {
+        LIEF_INFO("Failed to parse "
+                  "pkcs7-signed-data.signer-infos.issuer-and-serial-number.serial-"
+                  "number (pos: {:d})",
+                  stream.pos());
+        return make_error_code(sn.error());
+      }
+
+      LIEF_DEBUG("pkcs7-signed-data.signer-infos.issuer-and-serial-number.serial-"
+                 "number {}",
+                 hex_dump(sn.value()));
+      signer.serialno_ = std::move(sn.value());
+    } else if (*version == 3 && !timestamp_certificates.empty()) {
+      // CMS encodes subjectKeyIdentifier as an IMPLICIT [0] OCTET STRING.
+      tag = asn1r.read_tag(MBEDTLS_ASN1_CONTEXT_SPECIFIC);
+      if (!tag || *tag == 0) {
+        return make_error_code(lief_errors::corrupted);
+      }
+
+      const span<const uint8_t> key_id(stream.p(), *tag);
+      stream.increment_pos(*tag);
+
+      const auto same_key_id = [key_id](const x509& cert) {
+        const auto& id = cert.x509_cert_->subject_key_id;
+        return id.len == key_id.size() &&
+               std::equal(key_id.begin(), key_id.end(), id.p);
+      };
+
+      const auto certificate =
+          std::find_if(timestamp_certificates.begin(),
+                       timestamp_certificates.end(), same_key_id);
+
+      if (certificate != timestamp_certificates.end()) {
+        signer.cert_ = std::make_unique<x509>(*certificate);
+        signer.issuer_ = certificate->issuer();
+        signer.serialno_ = certificate->serial_number();
+      }
+    } else {
+      LIEF_DEBUG("Unsupported signer info version {}", *version);
+      return make_error_code(lief_errors::corrupted);
     }
-    signer.version_ = version_val;
-
-    // =======================================================
-    // IssuerAndSerialNumber ::= SEQUENCE {
-    //   issuer       Name,
-    //   serialNumber CertificateSerialNumber
-    // }
-    //
-    // For Name see:
-    // https://github.com/ARMmbed/mbedtls/blob/9e4d4387f07326fff227a40f76c25e5181b1b1e2/library/x509_crt.c#L1180
-    // =======================================================
-    tag = asn1r.read_tag(/* Name */
-                         MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE
-    );
-    if (!tag) {
-      LIEF_INFO("Wrong tag: {} for "
-                "pkcs7-signed-data.signer-infos.issuer-and-serial-number.issuer "
-                "(pos: {:d})",
-                asn1r.get_str_tag(), stream.pos());
-      break;
-    }
-
-    auto issuer = asn1r.x509_read_names();
-    if (!issuer) {
-      LIEF_INFO("Failed to parse "
-                "pkcs7-signed-data.signer-infos.issuer-and-serial-number.issuer "
-                "(pos: {:d})",
-                stream.pos());
-      break;
-    }
-
-    LIEF_DEBUG("PKCS7 signed data signer infos issuer and serial number issuer: "
-               "{} (pos: {:d})",
-               issuer.value(), stream.pos());
-    signer.issuer_ = std::move(issuer.value());
-
-    auto sn = asn1r.x509_read_serial();
-    if (!sn) {
-      LIEF_INFO("Failed to parse "
-                "pkcs7-signed-data.signer-infos.issuer-and-serial-number.serial-"
-                "number (pos: {:d})",
-                stream.pos());
-      break;
-    }
-
-    LIEF_DEBUG(
-        "pkcs7-signed-data.signer-infos.issuer-and-serial-number.serial-number {}",
-        hex_dump(sn.value())
-    );
-    signer.serialno_ = std::move(sn.value());
 
     // =======================================================
     // Digest Encryption Algorithm
@@ -1333,7 +1356,9 @@ result<std::unique_ptr<Attribute>>
       const size_t raw_content_size = tag.value();
       SpanStream signers_stream{stream.p(), raw_content_size};
       stream.increment_pos(raw_content_size);
-      if (auto signer_info = parse_signer_infos(signers_stream)) {
+      if (auto signer_info =
+              parse_signer_infos(signers_stream, counter_sig->certificates_))
+      {
         counter_sig->signers_ = std::move(signer_info.value());
       } else {
         LIEF_INFO("Failed to parse ms_counter_sig.pkcs7-signed-data.signer-infos");

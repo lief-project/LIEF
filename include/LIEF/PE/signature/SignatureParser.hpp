@@ -21,6 +21,7 @@
 
 #include "LIEF/errors.hpp"
 #include "LIEF/path.hpp"
+#include "LIEF/span.hpp"
 
 #include "LIEF/PE/signature/Signature.hpp"
 
@@ -89,7 +90,9 @@ class LIEF_API SignatureParser {
   static result<ContentInfo> parse_content_info(BinaryStream& stream,
                                                 range_t& range);
   static result<x509_certificates_t> parse_certificates(BinaryStream& stream);
-  static result<signer_infos_t> parse_signer_infos(BinaryStream& stream);
+  static result<signer_infos_t>
+      parse_signer_infos(BinaryStream& input,
+                         LIEF::span<x509> timestamp_certificates = {});
   static result<attributes_t> parse_attributes(BinaryStream& stream);
   static result<std::unique_ptr<Attribute>>
       parse_content_type(BinaryStream& stream);
