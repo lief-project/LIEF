@@ -144,6 +144,21 @@ def test_resource_string_table():
     assert string_table[1].id == 109
 
 
+def test_resource_string_table_last_entry():
+    root = lief.PE.ResourceDirectory()
+    strings = root.add_child(
+        lief.PE.ResourceDirectory(lief.PE.ResourcesManager.TYPE.STRING.value)
+    )
+    block = strings.add_child(lief.PE.ResourceDirectory(1))
+
+    data = lief.PE.ResourceData()
+    data.content = b"\0\0" * 15 + struct.pack("<H", 4) + "last".encode("utf-16le")
+    block.add_child(data)
+
+    table = lief.PE.ResourcesManager(root).string_table
+    assert [(entry.id, entry.string) for entry in table] == [(15, "last")]
+
+
 def test_resource_accelerator():
     sample_path = get_sample("PE/PE64_x86-64_binary_mfc-application.exe")
     mfc = lief.PE.parse(sample_path)

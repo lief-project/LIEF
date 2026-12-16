@@ -119,6 +119,39 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
     CHECK(content.size() == fstream->size());
   }
 
+  SECTION("BinaryStream-can_read") {
+    std::vector<uint8_t> buffer = {0, 1, 2};
+    SpanStream ss(buffer);
+    CHECK(ss.can_read(1, 2));
+    CHECK_FALSE(ss.can_read(1, 3));
+    CHECK_FALSE(ss.can_read(-1, 1));
+    CHECK_FALSE(ss.can_read(1, -1));
+    CHECK(ss.can_read(3, 0));
+    CHECK_FALSE(ss.can_read(4, 0));
+    CHECK(ss.can_read<uint16_t>(1));
+    CHECK_FALSE(ss.can_read<uint16_t>(2));
+    ss.setpos(1);
+    CHECK(ss.can_read<uint16_t>());
+    ss.setpos(2);
+    CHECK_FALSE(ss.can_read<uint16_t>());
+  }
+
+  SECTION("BinaryStream-read_objects at the end of the stream") {
+    std::vector<uint8_t> buffer = {0, 1, 2};
+    SpanStream ss(buffer);
+    std::vector<uint8_t> bytes;
+    CHECK(ss.peek_objects_at(1, bytes, 2));
+    CHECK(bytes == std::vector<uint8_t>{1, 2});
+    CHECK(ss.pos() == 0);
+
+    ss.setpos(1);
+    CHECK_FALSE(ss.read_objects(bytes, 3));
+    CHECK(ss.pos() == 1);
+    REQUIRE(ss.read_objects(bytes, 2));
+    CHECK(ss.pos() == ss.size());
+    CHECK_FALSE(ss.can_read<uint8_t>());
+  }
+
   SECTION("BinaryStream-read_string") {
     std::vector<uint8_t> buffer = {'H', 'e', 'l', 'l', 'o', '\0', 'W'};
     SpanStream ss(buffer);

@@ -279,8 +279,12 @@ class LIEF_API BinaryStream {
   bool can_read(size_t offset) const;
 
   bool can_read(int64_t offset, int64_t size) const {
-    return offset < (int64_t)this->size() &&
-           size < ((int64_t)this->size() - offset);
+    if (offset < 0 || size < 0) {
+      return false;
+    }
+    const uint64_t stream_size = this->size();
+    return uint64_t(offset) <= stream_size &&
+           uint64_t(size) <= stream_size - uint64_t(offset);
   }
 
   size_t align(size_t align_on) const;
@@ -508,17 +512,13 @@ const T* BinaryStream::peek_array(size_t offset, size_t size) const {
 
 template<typename T>
 bool BinaryStream::can_read() const {
-  // Even though pos_ + sizeof(T) < ... => pos_ < ...
-  // the addition could overflow so it's worth checking both
-  return pos_ < size() && (pos_ + sizeof(T)) < size();
+  return can_read<T>(pos());
 }
 
 
 template<typename T>
 bool BinaryStream::can_read(size_t offset) const {
-  // Even though offset + sizeof(T) < ... => offset < ...
-  // the addition could overflow so it's worth checking both
-  return offset < size() && (offset + sizeof(T)) < size();
+  return can_read(offset, sizeof(T));
 }
 
 

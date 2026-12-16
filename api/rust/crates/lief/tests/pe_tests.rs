@@ -542,7 +542,7 @@ fn test_resources_manager() {
     assert_eq!(manager.icons().len(), 34);
     assert_eq!(manager.accelerator().len(), 14);
     assert_eq!(manager.version().len(), 1);
-    assert_eq!(manager.string_table().len(), 82);
+    assert_eq!(manager.string_table().len(), 84);
 }
 
 #[test]
