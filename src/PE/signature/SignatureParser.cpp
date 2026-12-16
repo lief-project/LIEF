@@ -346,11 +346,14 @@ result<Signature> SignatureParser::parse_signature(BinaryStream& stream) {
       LIEF_INFO("Failed to find x509 certificate associated with signer '{}'",
                 signer.issuer());
     }
-    const auto* cs = static_cast<const PKCS9CounterSignature*>(
-        signer.get_attribute(Attribute::TYPE::PKCS9_COUNTER_SIGNATURE)
-    );
-    if (cs != nullptr) {
-      SignerInfo& cs_signer = const_cast<PKCS9CounterSignature*>(cs)->signer_;
+
+    for (std::unique_ptr<Attribute>& attr : signer.unauthenticated_attributes_) {
+      auto* counter = attr->cast<PKCS9CounterSignature>();
+      if (counter == nullptr) {
+        continue;
+      }
+
+      SignerInfo& cs_signer = counter->signer_;
       const x509* crt =
           signature.find_crt_issuer(cs_signer.issuer(),
                                     as_vector(cs_signer.serial_number()));
@@ -358,7 +361,7 @@ result<Signature> SignatureParser::parse_signature(BinaryStream& stream) {
         cs_signer.cert_ = std::make_unique<x509>(*crt);
       } else {
         LIEF_INFO("Failed to find x509 certificate associated with signer '{}'",
-                  signer.issuer());
+                  cs_signer.issuer());
       }
     }
   }
@@ -927,16 +930,9 @@ result<SignatureParser::attributes_t>
         if (!res) {
           LIEF_INFO("Failed to parse pkcs9-counter-sign attribute");
         } else {
-          const std::vector<SignerInfo>& signers = res.value();
-          if (signers.empty()) {
-            LIEF_INFO("No signer info in pkcs9-counter-sign");
-          } else if (signers.size() > 1) {
-            LIEF_INFO(
-                "More than one signer info associated with the pkcs9-counter-sign"
-            );
-          } else {
+          for (SignerInfo& signer : *res) {
             attributes.push_back(
-                std::make_unique<PKCS9CounterSignature>(signers.back())
+                std::make_unique<PKCS9CounterSignature>(std::move(signer))
             );
           }
         }
