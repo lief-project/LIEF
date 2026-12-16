@@ -913,7 +913,10 @@ result<SignatureParser::attributes_t>
               std::move(info.program_name), std::move(info.more_info)
           ));
         }
-      } else if (oid_str == /* Ms-CounterSign */ "1.3.6.1.4.1.311.3.3.1") {
+      } else if (oid_str == /* Ms-CounterSign */ "1.3.6.1.4.1.311.3.3.1" ||
+                 oid_str == /* id-aa-signatureTimeStampToken */ "1.2.840.113549.1."
+                                                                "9.16.2.14")
+      {
         if (auto res = parse_ms_counter_sign(value_stream)) {
           attributes.push_back(std::move(*res));
         } else {
