@@ -251,65 +251,13 @@ x509::certificates_t x509::parse(const std::vector<uint8_t>& content) {
   return crts;
 }
 
-
-bool x509::check_time(const date_t& before, const date_t& after) {
-  // Implementation taken from
-  // https://github.com/ARMmbed/mbedtls/blob/1c54b5410fd48d6bcada97e30cac417c5c7eea67/library/x509.c#L926-L962
-  if (before[0] > after[0]) {
-    LIEF_DEBUG("{} > {}", before[0], after[0]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] > after[1]) {
-    LIEF_DEBUG("{} > {}", before[1], after[1]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] == after[1] && before[2] > after[2]) {
-    LIEF_DEBUG("{} > {}", before[2], after[2]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] == after[1] && before[2] == after[2] &&
-      before[3] > after[3])
-  {
-    LIEF_DEBUG("{} > {}", before[3], after[3]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] == after[1] && before[2] == after[2] &&
-      before[3] == after[3] && before[4] > after[4])
-  {
-    LIEF_DEBUG("{} > {}", before[4], after[4]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] == after[1] && before[2] == after[2] &&
-      before[3] == after[3] && before[4] == after[4] && before[5] > after[5])
-  {
-    LIEF_DEBUG("{} > {}", before[5], after[5]);
-    return false;
-  }
-
-  if (before[0] == after[0] && before[1] == after[1] && before[2] == after[2] &&
-      before[3] == after[3] && before[4] == after[4] && before[5] == after[5] &&
-      before[6] > after[6])
-  {
-    LIEF_DEBUG("{} > {}", before[6], after[6]);
-    return false;
-  }
-
-  return true;
-}
-
 bool x509::time_is_past(const date_t& to) {
   mbedtls_x509_time now;
-
   if (x509_get_current_time(&now) != 0) {
     return true;
   }
-  // check_time(): true if now < to else false
-  return !check_time(from_mbedtls(now), to);
+
+  return to < from_mbedtls(now);
 }
 
 bool x509::time_is_future(const date_t& from) {
@@ -318,7 +266,7 @@ bool x509::time_is_future(const date_t& from) {
   if (x509_get_current_time(&now) != 0) {
     return true;
   }
-  return check_time(from_mbedtls(now), from);
+  return from_mbedtls(now) < from;
 }
 
 x509::x509() = default;

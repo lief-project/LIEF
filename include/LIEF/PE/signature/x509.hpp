@@ -57,8 +57,10 @@ class LIEF_API x509 : public Object {
   /// Parse x509 certificate(s) from raw blob
   static certificates_t parse(const std::vector<uint8_t>& content);
 
-  /// Return True if ``before`` is *before* than ``after``. False otherwise
-  static bool check_time(const date_t& before, const date_t& after);
+  /// Return true if ``before`` is at or before ``after``.
+  static bool check_time(const date_t& before, const date_t& after) {
+    return before <= after;
+  }
 
   /// True if the given time is in the **past** according to the clock's system
   static bool time_is_past(const date_t& to);
