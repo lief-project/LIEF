@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -1568,192 +1569,142 @@ result<std::unique_ptr<Attribute>>
   return make_error_code(res.error());
 }
 
+result<SignatureParser::generalized_time_t>
+    SignatureParser::parse_generalized_time(BinaryStream& stream) {
+  // See: https://tools.ietf.org/html/rfc3161#section-2.4.2
+  // GeneralizedTime: YYYYMMDDhhmmss[.s...]Z
+  ASN1Reader asn1r(stream);
+  auto tag = asn1r.read_tag(MBEDTLS_ASN1_GENERALIZED_TIME);
+  constexpr size_t WHOLE_SECONDS = 14; // YYYYMMDDhhmmss
+
+  if (!tag || *tag < WHOLE_SECONDS + 1) {
+    return make_error_code(lief_errors::corrupted);
+  }
+
+  span<const uint8_t> time_bytes(stream.p(), *tag);
+  stream.increment_pos(*tag);
+  if (time_bytes.back() != 'Z') {
+    return make_error_code(lief_errors::corrupted);
+  }
+
+  // RFC 3161 permits fractional seconds. Validate the whole-second component
+  // with the X.509 time reader and retain whether it has a fractional part.
+  const bool fractional = time_bytes.size() > WHOLE_SECONDS + 1;
+  if (fractional) {
+    const auto first = time_bytes.begin() + WHOLE_SECONDS;
+    const auto last = time_bytes.end() - 1;
+    if (*first != '.' || last - first < 2 || last[-1] == '0' ||
+        !std::all_of(
+            first + 1, last, [](uint8_t c) { return c >= '0' && c <= '9'; }
+        ))
+    {
+      return make_error_code(lief_errors::corrupted);
+    }
+  }
+
+  std::array<uint8_t, WHOLE_SECONDS + 3> encoded_time{
+      MBEDTLS_ASN1_GENERALIZED_TIME,
+      WHOLE_SECONDS + 1,
+  };
+  std::copy_n(time_bytes.begin(), WHOLE_SECONDS, encoded_time.begin() + 2);
+  encoded_time.back() = 'Z';
+
+  SpanStream time_stream(encoded_time.data(), encoded_time.size());
+  ASN1Reader time_reader(time_stream);
+  auto time = time_reader.x509_read_time();
+  if (!time) {
+    return make_error_code(time.error());
+  }
+
+  const mbedtls_x509_time& value = **time;
+  return generalized_time_t{
+      {value.year, value.mon, value.day, value.hour, value.min, value.sec},
+      fractional,
+  };
+}
+
 result<std::unique_ptr<PKCS9TSTInfo>>
     SignatureParser::parse_pkcs9_tstinfo(BinaryStream& stream) {
-  // TODO(romain): Expose an API for this structure
-  auto tstinfo = std::make_unique<PKCS9TSTInfo>();
+  constexpr int ASN1_SEQUENCE = MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE;
+  constexpr int ASN1_CONTEXT_SPECIFIC =
+      MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_CONTEXT_SPECIFIC;
 
   ASN1Reader asn1r(stream);
-  {
-    auto tag =
-        asn1r.read_tag(/* [0] EXPLICIT ANY DEFINED BY contentType OPTIONAL */
-                       MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_ASN1_CONSTRUCTED
-        );
 
-    if (!tag) {
-      LIEF_INFO("Wrong tag for pkcs9-tstinfo: {} (pos: {:d})", asn1r.get_str_tag(),
-                stream.pos());
-      return make_error_code(tag.error());
-    }
+  auto tag = asn1r.read_tag(ASN1_CONTEXT_SPECIFIC);
+  if (!tag || *tag != stream.size() - stream.pos()) {
+    return make_error_code(lief_errors::corrupted);
   }
 
   auto raw = asn1r.read_octet_string();
-  if (!raw) {
-    LIEF_INFO("Failed to read pkcs9-tstinfo encapsulated content");
-    return make_error_code(raw.error());
+  if (!raw || stream.pos() != stream.size()) {
+    return make_error_code(lief_errors::corrupted);
   }
+
   SpanStream substream(*raw);
   ASN1Reader reader(substream);
 
-  auto tag = reader.read_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE);
+  tag = reader.read_tag(ASN1_SEQUENCE);
+  if (!tag || *tag != substream.size() - substream.pos()) {
+    return make_error_code(lief_errors::corrupted);
+  }
 
+  auto version = reader.read_int();
+  auto policy = reader.read_oid();
+  if (!version || *version != 1 || !policy) {
+    return make_error_code(lief_errors::corrupted);
+  }
+
+  // Read MessageImprint within its own SEQUENCE.
+  tag = reader.read_tag(ASN1_SEQUENCE);
   if (!tag) {
-    LIEF_INFO("Wrong tag for pkcs9-tstinfo: {} (pos: {:d})", reader.get_str_tag(),
-              substream.pos());
     return make_error_code(tag.error());
   }
-  /* version INTEGER  { v1(1) } */ {
-    if (auto res = reader.read_int()) {
-      uint32_t version = *res;
-      LIEF_DEBUG("PKCS9 TST info version: {}", version);
-    } else {
-      LIEF_INFO("Failed to read pkcs9-tstinfo.version (pos: {})", substream.pos());
-      return make_error_code(res.error());
+
+  SpanStream imprint_stream(substream.p(), *tag);
+  substream.increment_pos(*tag);
+  ASN1Reader imprint_reader(imprint_stream);
+
+  auto algorithm = imprint_reader.read_alg();
+  auto imprint = imprint_reader.read_octet_string();
+  if (!algorithm || !imprint || imprint_stream.pos() != imprint_stream.size()) {
+    return make_error_code(lief_errors::corrupted);
+  }
+
+  if (!reader.read_large_int()) {
+    return make_error_code(lief_errors::corrupted);
+  }
+
+  // At this point we are at: TSTInfo.genTime (GeneralizedTime)
+  auto gen_time = parse_generalized_time(substream);
+  if (!gen_time) {
+    return make_error_code(gen_time.error());
+  }
+
+  // Optional fields occur in this order. Their values do not participate in
+  // the verification checks, but the original encoding is hashed as a whole.
+  constexpr int OPTIONAL_TAGS[] = {
+      ASN1_SEQUENCE,         MBEDTLS_ASN1_BOOLEAN,      MBEDTLS_ASN1_INTEGER,
+      ASN1_CONTEXT_SPECIFIC, ASN1_CONTEXT_SPECIFIC | 1,
+  };
+
+  for (int optional_tag : OPTIONAL_TAGS) {
+    if (auto len = reader.read_tag(optional_tag)) {
+      substream.increment_pos(*len);
     }
   }
 
-  /* policy TSAPolicyId */ {
-    if (auto res = reader.read_oid()) {
-      LIEF_DEBUG("PKCS9 TST info policy: {}", *res);
-    } else {
-      LIEF_INFO("Failed to read pkcs9-tstinfo.policy (pos: {})", substream.pos());
-      return make_error_code(res.error());
-    }
+  if (substream.pos() != substream.size()) {
+    return make_error_code(lief_errors::corrupted);
   }
 
-  /* messageImprint MessageImprint */ {
-    auto tag = reader.read_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE);
-    if (!tag) {
-      LIEF_INFO("Wrong tag for pkcs9-tstinfo.message_imprint: {} (pos: {:d})",
-                reader.get_str_tag(), substream.pos());
-      return make_error_code(tag.error());
-    }
-
-    if (auto res = reader.read_alg()) {
-      LIEF_DEBUG("PKCS9 TST info message imprint hash algorithm: {}", *res);
-      // TODO
-    } else {
-      LIEF_INFO(
-          "Failed to read pkcs9-tstinfo.message_imprint.hash_algorithm (pos: {})",
-          substream.pos()
-      );
-      return make_error_code(res.error());
-    }
-
-    if (auto res = reader.read_octet_string()) {
-      LIEF_DEBUG("PKCS9 TST info message imprint hash message: {}",
-                 hex_dump(*res));
-      // TODO
-    } else {
-      LIEF_INFO(
-          "Failed to read pkcs9-tstinfo.message_imprint.hash_message (pos: {})",
-          substream.pos()
-      );
-      return make_error_code(res.error());
-    }
-  }
-
-  /* serial_number INTEGER */ {
-    if (auto res = reader.read_large_int()) {
-      LIEF_DEBUG("PKCS9 TST info serial number: {}", hex_dump(*res));
-      // TODO
-    } else {
-      LIEF_INFO("Failed to read pkcs9-tstinfo.serial_number (pos: {} {} {})",
-                substream.pos(), to_string(get_error(res)), substream.size());
-      return make_error_code(res.error());
-    }
-  }
-
-  /* genTime GeneralizedTime */ {
-    if (auto tag = reader.read_tag(MBEDTLS_ASN1_GENERALIZED_TIME)) {
-      substream.increment_pos(*tag);
-      // std::unique_ptr<mbedtls_x509_time> time = std::move(*res);
-      // LIEF_DEBUG("pkcs9-tstinfo.gen_time {}/{}/{}",
-      //            time->day, time->mon, time->year);
-      //  TODO
-    } else {
-      LIEF_INFO("Failed to read pkcs9-tstinfo.gen_time (pos: {})",
-                substream.pos());
-      return make_error_code(tag.error());
-    }
-  }
-
-  if (substream.pos() >= substream.size()) {
-    return tstinfo;
-  }
-
-
-  /* accuracy Accuracy (OPTIONAL) */ {
-    auto res = reader.is_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE);
-    if (res && *res) {
-      if (auto tag =
-              reader.read_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE))
-      {
-        substream.increment_pos(*tag);
-        // TODO(romain): Read accuracy
-      } else {
-        LIEF_INFO("Failed to read pkcs9-tstinfo.accuracy (pos: {})",
-                  substream.pos());
-        return make_error_code(tag.error());
-      }
-    }
-  }
-
-  /* ordering BOOLEAN (OPTIONAL) */ {
-    auto res = reader.is_tag(MBEDTLS_ASN1_BOOLEAN);
-    if (res && *res) {
-      if (auto ordering = reader.read_bool()) {
-        LIEF_DEBUG("PKCS9 TST info ordering: {}", *ordering);
-        // TODO(romain): add field
-      } else {
-        LIEF_INFO("Failed to read pkcs9-tstinfo.ordering (pos: {})",
-                  substream.pos());
-        return make_error_code(ordering.error());
-      }
-    }
-  }
-
-  /* nonce INTEGER (OPTIONAL) */ {
-    auto res = reader.is_tag(MBEDTLS_ASN1_INTEGER);
-    if (res && *res) {
-      if (auto nonce = reader.read_int64()) {
-        LIEF_DEBUG("PKCS9 TST info nonce: {}", *nonce);
-        // TODO(romain): add field
-      } else {
-        LIEF_INFO("Failed to read pkcs9-tstinfo.nonce (pos: {})", substream.pos());
-        return make_error_code(nonce.error());
-      }
-    }
-  }
-
-  /* tsa [0] GeneralName (OPTIONAL) */ {
-    static constexpr auto CTX_SPEC_0 =
-        MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_CONTEXT_SPECIFIC | 0;
-    auto res = reader.is_tag(CTX_SPEC_0);
-    if (/* optional check */ res && *res) {
-      if (auto ctx = reader.read_tag(CTX_SPEC_0)) {
-        // LIEF_ERR("LEN: {} ({} / {})", *ctx, substream.pos(), substream.size());
-        // LIEF_ERR("pos: {} {:b}", substream.pos(), *substream.peek<uint8_t>());
-        // LIEF_ERR("foo: {:b}", MBEDTLS_ASN1_CONSTRUCTED |
-        // MBEDTLS_ASN1_CONTEXT_SPECIFIC | 4);
-        if (auto choice = asn1r.read_tag(MBEDTLS_ASN1_CONSTRUCTED |
-                                         MBEDTLS_ASN1_CONTEXT_SPECIFIC | 4))
-        {
-
-        } else {
-          LIEF_INFO("Error: {}", to_string(get_error(choice)));
-        }
-        substream.increment_pos(*ctx);
-        // TODO
-      } else {
-        LIEF_INFO("Failed to read pkcs9-tstinfo.tsa (pos: {})", substream.pos());
-        return make_error_code(ctx.error());
-      }
-    }
-  }
-
-  LIEF_DEBUG("PKCS9 TST info remaining bytes: {}",
-             substream.size() - substream.pos());
+  auto tstinfo = std::make_unique<PKCS9TSTInfo>();
+  tstinfo->version_ = *version;
+  tstinfo->imprint_algorithm_ = algo_from_oid(*algorithm);
+  tstinfo->message_imprint_ = std::move(*imprint);
+  tstinfo->encoded_content_ = std::move(*raw);
+  tstinfo->gen_time_ = gen_time->time;
+  tstinfo->has_fractional_seconds_ = gen_time->has_fractional_seconds;
   return tstinfo;
 }
 

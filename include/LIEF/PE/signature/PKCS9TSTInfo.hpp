@@ -18,6 +18,7 @@
 #include <ostream>
 
 #include "LIEF/PE/signature/ContentInfo.hpp"
+#include "LIEF/PE/signature/x509.hpp"
 #include "LIEF/Visitor.hpp"
 #include "LIEF/visibility.h"
 
@@ -45,6 +46,7 @@ namespace LIEF::PE {
 /// }
 ///
 /// TSAPolicyId    ::= OBJECT IDENTIFIER
+///
 /// MessageImprint ::= SEQUENCE {
 ///   hashAlgorithm  AlgorithmIdentifier,
 ///   hashedMessage  OCTET STRING
@@ -84,6 +86,11 @@ class LIEF_API PKCS9TSTInfo : public ContentInfo::Content {
 
   private:
   uint32_t version_ = 0;
+  ALGORITHMS imprint_algorithm_ = ALGORITHMS::UNKNOWN;
+  std::vector<uint8_t> message_imprint_;
+  std::vector<uint8_t> encoded_content_;
+  x509::date_t gen_time_{};
+  bool has_fractional_seconds_ = false;
 };
 }
 

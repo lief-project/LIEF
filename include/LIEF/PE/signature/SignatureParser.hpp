@@ -50,6 +50,11 @@ class LIEF_API SignatureParser {
     uint64_t end = 0;
   };
 
+  struct generalized_time_t {
+    x509::date_t time{};
+    bool has_fractional_seconds = false;
+  };
+
   public:
   using attributes_t = std::vector<std::unique_ptr<Attribute>>;
   using signer_infos_t = std::vector<SignerInfo>;
@@ -96,6 +101,7 @@ class LIEF_API SignatureParser {
   static result<time_t> parse_pkcs9_signing_time(BinaryStream& stream);
   static result<std::unique_ptr<PKCS9TSTInfo>>
       parse_pkcs9_tstinfo(BinaryStream& stream);
+  static result<generalized_time_t> parse_generalized_time(BinaryStream& stream);
 
   static result<std::unique_ptr<Attribute>>
       parse_ms_counter_sign(BinaryStream& input);
