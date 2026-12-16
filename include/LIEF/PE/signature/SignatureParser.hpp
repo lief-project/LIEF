@@ -98,7 +98,7 @@ class LIEF_API SignatureParser {
       parse_pkcs9_tstinfo(BinaryStream& stream);
 
   static result<std::unique_ptr<Attribute>>
-      parse_ms_counter_sign(BinaryStream& stream);
+      parse_ms_counter_sign(BinaryStream& input);
   static result<Signature> parse_ms_spc_nested_signature(BinaryStream& stream);
   static result<oid_t> parse_ms_spc_statement_type(BinaryStream& stream);
   static result<SpcSpOpusInfo> parse_spc_sp_opus_info(BinaryStream& stream);

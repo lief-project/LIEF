@@ -1098,29 +1098,50 @@ result<SignatureParser::SpcSpOpusInfo>
 }
 
 result<std::unique_ptr<Attribute>>
-    SignatureParser::parse_ms_counter_sign(BinaryStream& stream) {
+    SignatureParser::parse_ms_counter_sign(BinaryStream& input) {
   /*
-   *
-   * SignedData ::= SEQUENCE {
-   *   version          Version,
-   *   digestAlgorithms DigestAlgorithmIdentifiers,
-   *   contentInfo      ContentInfo,
-   *   certificates     [0] IMPLICIT ExtendedCertificatesAndCertificates OPTIONAL,
-   *   crls             [1] IMPLICIT CertificateRevocationLists OPTIONAL,
-   *   signerInfos      SignerInfos
+   * ```text
+   * TSTInfo ::= SEQUENCE {
+   *     version         INTEGER { v1(1) },
+   *     policy          TSAPolicyId,
+   *     messageImprint  MessageImprint,
+   *         -- hash of the SignerInfo.signature octet string
+   *     serialNumber    INTEGER,
+   *     genTime         GeneralizedTime,
+   *     accuracy        Accuracy                OPTIONAL,
+   *     ordering        BOOLEAN                 DEFAULT FALSE,
+   *     nonce           INTEGER                 OPTIONAL,
+   *     tsa             [0] GeneralName         OPTIONAL, -- EXPLICIT (CHOICE)
+   *     extensions      [1] IMPLICIT Extensions OPTIONAL
    * }
    *
-   * Version ::= INTEGER
-   * DigestAlgorithmIdentifiers ::= SET OF DigestAlgorithmIdentifier
+   * TSAPolicyId ::= OBJECT IDENTIFIER
    *
+   * MessageImprint ::= SEQUENCE {
+   *     hashAlgorithm   AlgorithmIdentifier,
+   *     hashedMessage   OCTET STRING
+   * }
+   *
+   * Accuracy ::= SEQUENCE {
+   *     seconds         INTEGER                 OPTIONAL,
+   *     millis      [0] INTEGER (1..999)        OPTIONAL, -- IMPLICIT
+   *     micros      [1] INTEGER (1..999)        OPTIONAL  -- IMPLICIT
+   * }
+   * ```
    */
-  auto counter_sig = std::make_unique<MsCounterSign>();
-  ASN1Reader asn1r(stream);
-  auto tag = asn1r.read_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE);
+  constexpr int ASN1_SEQUENCE = MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE;
+  constexpr int ASN1_EXPLICIT_CONTENT =
+      MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_ASN1_CONSTRUCTED;
+
+  ASN1Reader outer(input);
+  auto tag = outer.read_tag(ASN1_SEQUENCE);
   if (!tag) {
-    LIEF_INFO("Wrong tag: {} (pos: {:d})", asn1r.get_str_tag(), stream.pos());
     return make_error_code(tag.error());
   }
+
+  SpanStream stream{input.p(), *tag};
+  input.increment_pos(*tag);
+  ASN1Reader asn1r(stream);
 
   auto oid = asn1r.read_oid();
   if (!oid) {
@@ -1135,17 +1156,18 @@ result<std::unique_ptr<Attribute>>
     return make_error_code(lief_errors::read_error);
   }
 
-  tag =
-      asn1r.read_tag(MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_ASN1_CONSTRUCTED | 0);
-  if (!tag) {
-    LIEF_INFO("Wrong tag: {} (pos: {:d})", asn1r.get_str_tag(), stream.pos());
-    return make_error_code(tag.error());
+  tag = asn1r.read_tag(ASN1_EXPLICIT_CONTENT);
+  if (!tag || *tag != stream.size() - stream.pos()) {
+    return make_error_code(lief_errors::corrupted);
   }
-  tag = asn1r.read_tag(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE);
-  if (!tag) {
-    LIEF_INFO("Wrong tag: {} (pos: {:d})", asn1r.get_str_tag(), stream.pos());
-    return make_error_code(tag.error());
+
+  tag = asn1r.read_tag(ASN1_SEQUENCE);
+  if (!tag || *tag != stream.size() - stream.pos()) {
+    return make_error_code(lief_errors::corrupted);
   }
+
+  auto counter_sig = std::make_unique<MsCounterSign>();
+
   /* ===========================================================================
    * SEQUENCE {
    *  version Version
@@ -1324,6 +1346,22 @@ result<std::unique_ptr<Attribute>>
 
   if (stream.pos() != stream.size()) {
     return make_error_code(lief_errors::corrupted);
+  }
+
+  for (SignerInfo& signer : counter_sig->signers_) {
+    if (signer.version() != 1) {
+      continue;
+    }
+    const auto certificate =
+        std::find_if(counter_sig->certificates_.begin(),
+                     counter_sig->certificates_.end(),
+                     [&signer](const x509& cert) {
+                       return cert.issuer() == signer.issuer() &&
+                              cert.serial_number() == signer.serialno_;
+                     });
+    if (certificate != counter_sig->certificates_.end()) {
+      signer.cert_ = std::make_unique<x509>(*certificate);
+    }
   }
 
   return counter_sig;
