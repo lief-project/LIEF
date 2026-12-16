@@ -741,7 +741,7 @@ result<SignatureParser::signer_infos_t>
         LIEF_INFO("Failed to parse "
                   "pkcs7-signed-data.signer-infos.digest-algorithm (pos: {:d})",
                   stream.pos());
-        break;
+        return make_error_code(digest_alg.error());
       }
       LIEF_DEBUG("PKCS7 signed data signer infos digest algorithm: {}",
                  oid_to_string(digest_alg.value()));
@@ -842,11 +842,12 @@ result<SignatureParser::signer_infos_t>
         }
       }
     }
-    infos.push_back(std::move(signer));
 
-    if (stream.pos() <= current_p) {
-      break;
+    if (stream.pos() != stream.size()) {
+      return make_error_code(lief_errors::corrupted);
     }
+
+    infos.push_back(std::move(signer));
   }
   return infos;
 }
@@ -1318,8 +1319,10 @@ result<std::unique_ptr<Attribute>>
     }
   }
 
-  LIEF_DEBUG("Ms-CounterSignature remaining bytes: {}",
-             stream.size() - stream.pos());
+  if (stream.pos() != stream.size()) {
+    return make_error_code(lief_errors::corrupted);
+  }
+
   return counter_sig;
 }
 
