@@ -185,6 +185,15 @@ void Type::parse(std::string_view type) {
 
     case '[': // ARRAY
     {
+      static constexpr size_t MAX_ARRAY_DIMS = 255;
+      const size_t pos = type.find_first_not_of('[');
+      const size_t dims = (pos == std::string_view::npos) ? type.size() : pos;
+      if (dims > MAX_ARRAY_DIMS) {
+        LIEF_WARN("Array type with too many dimensions (limit: {})",
+                  MAX_ARRAY_DIMS);
+        type_ = Type::TYPES::UNKNOWN;
+        break;
+      }
       if (array_ == nullptr) {
         array_ = new array_t{};
       }
