@@ -579,6 +579,7 @@ ok_error_t Binary::shift_linkedit(size_t width) {
       section->virtual_address(section->virtual_address() + width);
     }
   }
+  original_size(original_size() + width);
   refresh_seg_offset();
   return ok();
 }
@@ -1038,13 +1039,9 @@ ok_error_t Binary::shift(size_t value) {
     }
   }
 
+  original_size(original_size() + value);
   refresh_seg_offset();
   available_command_space_ += value;
-  // The insertion above grows the file by `value` bytes and moves the
-  // following segments (including __LINKEDIT) forward. Keep the original
-  // size in sync so that layout checks run on the in-memory binary match
-  // the layout that will be written.
-  original_size(original_size() + value);
   return ok();
 }
 
@@ -1346,6 +1343,8 @@ bool Binary::extend_segment(const SegmentCommand& segment, size_t size) {
   target_segment->virtual_size(target_segment->virtual_size() + size_aligned);
   target_segment->file_size(target_segment->file_size() + size_aligned);
   target_segment->content_resize(target_segment->file_size());
+
+  original_size(original_size() + size_aligned);
   refresh_seg_offset();
   return true;
 }
@@ -1740,6 +1739,10 @@ LoadCommand* Binary::add(const SegmentCommand& segment) {
         current_offset += section.size();
       }
     }
+
+    const uint64_t segment_end =
+        segment_added->file_offset() + segment_added->file_size();
+    original_size(std::max(original_size(), segment_end));
     refresh_seg_offset();
     return segment_added;
   }
