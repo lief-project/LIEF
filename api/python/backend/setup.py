@@ -64,6 +64,9 @@ def _get_vc_env(vc_arch: str) -> dict[str, str]:
 
 def _fix_env():
     config = get_config()
+    if config is None:
+        raise RuntimeError("Can't get the configuration")
+
     is_msvc_python = sysconfig.get_platform().startswith("win")
     if is_msvc_python:
         if config.build.ninja:

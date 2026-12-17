@@ -276,12 +276,17 @@ class ConfigT(BaseModel):
         ]
 
 
+class _ConfigFile(BaseModel):
+    lief: ConfigT
+
+
 def pretty_error(err: ErrorDetails, file: Path):
     loc = ".".join([str(e) for e in err["loc"]])
-    if err["type"] == "value_error.missing":
-        rich_print(f"[red]'{loc}' is missing in {file}")
+    if err["type"] == "missing":
+        message = f"'{loc}' is missing in {file}"
     else:
-        rich_print(f"[red]Error with '{loc}' in {file} ({err['msg']})")
+        message = f"Error with '{loc}' in {file} ({err['msg']})"
+    rich_print("{red}{message}", message=message)
 
 
 class Config:
@@ -296,7 +301,7 @@ class Config:
             toml_config = tomli.load(f)
 
         try:
-            return cls(ConfigT.model_validate(toml_config["lief"]))
+            return cls(_ConfigFile.model_validate(toml_config).lief)
         except ValidationError as e:
             for err in e.errors():
                 pretty_error(err, file)
