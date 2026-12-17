@@ -6,7 +6,7 @@ use crate::pdb::types::attribute::Attributes;
 use crate::pdb::types::method::Methods;
 use std::marker::PhantomData;
 
-/// Trait shared by [`Structure`], [`Class`], [`Union`] and [`Interface`]
+/// Trait shared by [`Structure`], [`Class`], [`Union`](super::Union) and [`Interface`]
 pub trait ClassLike {
     #[doc(hidden)]
     fn get_classlike(&self) -> &ffi::PDB_types_ClassLike;
