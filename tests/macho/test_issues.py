@@ -1,6 +1,7 @@
 import struct
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
 
@@ -8,6 +9,12 @@ import lief
 import pytest
 
 from utils import address_space_limiter, get_sample, needs_linux, parse_macho
+
+
+def _extend_segment(binary: lief.MachO.Binary, name: str) -> bool:
+    segment = binary.get_segment(name)
+    assert segment is not None
+    return binary.extend_segment(segment, 0x1000)
 
 
 def test_945():
@@ -122,6 +129,91 @@ def test_1144(tmp_path: Path, cpu: lief.MachO.Header.CPU_TYPE, alignment: int):
     new_section = new.get_section("__much_aligned")
     assert new_section is not None
     assert new_section.offset % (1 << alignment) == 0
+
+
+def test_1151_extend_linkedit():
+    """
+    The extension of __LINKEDIT must be tracked by the original size.
+    """
+    binary = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert binary is not None
+    assert _extend_segment(binary, "__LINKEDIT")
+
+    linkedit = binary.get_segment("__LINKEDIT")
+    assert linkedit is not None
+    assert binary.original_size == linkedit.file_offset + linkedit.file_size
+
+    checked, err = lief.MachO.check_layout(binary)
+    assert checked or "does not wrap the end of the binary" not in err
+
+
+@pytest.mark.parametrize(
+    "modify",
+    [
+        pytest.param(
+            lambda b: isinstance(b.shift(0x4000), lief.ok_t),
+            id="shift",
+        ),
+        pytest.param(
+            lambda b: isinstance(b.shift_linkedit(0x4000), lief.ok_t),
+            id="shift_linkedit",
+        ),
+        pytest.param(
+            lambda b: (
+                b.add(lief.MachO.SegmentCommand("__LIEF", [0xCC] * 0x100)) is not None
+            ),
+            id="add_segment",
+        ),
+        pytest.param(lambda b: _extend_segment(b, "__DATA"), id="extend_data"),
+    ],
+)
+def test_1151(tmp_path: Path, modify: Callable[[lief.MachO.Binary], bool]):
+    """
+    The operations that move or grow __LINKEDIT must keep the original size in
+    sync so that check_layout() accepts the modified binary before it is
+    written.
+    """
+    binary = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert binary is not None
+    assert modify(binary)
+
+    linkedit = binary.get_segment("__LINKEDIT")
+    assert linkedit is not None
+
+    assert binary.original_size == linkedit.file_offset + linkedit.file_size
+
+    checked, err = lief.MachO.check_layout(binary)
+    assert checked, err
+
+    output = tmp_path / "issue_1151.bin"
+    binary.write(output)
+
+    new = parse_macho(output).at(0)
+    assert new is not None
+
+    checked, err = lief.MachO.check_layout(new)
+    assert checked, err
+
+
+def test_1151_object_add_segment(tmp_path: Path):
+    """
+    Without __LINKEDIT, a new segment is placed at the end of the file which
+    must be reflected by the original size.
+    """
+    binary = parse_macho("MachO/MachO64_x86-64_object_HelloWorld64.o").at(0)
+    assert binary is not None
+
+    assert binary.get_segment("__LINKEDIT") is None
+
+    added = binary.add(lief.MachO.SegmentCommand("__LIEF", [0xCC] * 0x100))
+    assert isinstance(added, lief.MachO.SegmentCommand)
+
+    segment_end = added.file_offset + added.file_size
+    assert binary.original_size == segment_end
+
+    output = tmp_path / "issue_1151.o"
+    binary.write(output)
+    assert output.stat().st_size == segment_end
 
 
 @pytest.mark.private
