@@ -504,6 +504,20 @@ fn test_contains_sections() {
 }
 
 #[test]
+fn test_executable_or_shared_library() {
+    let kind = |name: &str| {
+        let elf = lief::elf::Binary::parse(utils::get_elf_sample(name).unwrap()).unwrap();
+        (elf.is_executable(), elf.is_shared_library())
+    };
+
+    assert_eq!(kind("ELF64_x86-64_binary_ls.bin"), (true, false));
+    assert_eq!(kind("elf64_static_pie.bin"), (true, false));
+    assert_eq!(kind("ELF32_ARM_binary_ls.bin"), (true, false));
+    assert_eq!(kind("s390x-linux-gnu-libc.so"), (false, true));
+    assert_eq!(kind("ELF64_x86-64_object_builder.o"), (false, false));
+}
+
+#[test]
 fn test_add_library_at_before() {
     let needed = |elf: &lief::elf::Binary| -> Vec<String> {
         elf.dynamic_entries()

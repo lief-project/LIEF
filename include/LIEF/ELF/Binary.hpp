@@ -1166,6 +1166,14 @@ class LIEF_API Binary : public LIEF::Binary {
   /// Check if the binary is flagged with `DT_SYMBOLIC` or `DF_SYMBOLIC`
   bool is_symbolic() const;
 
+  /// Check if the binary is an executable
+  bool is_executable() const;
+
+  /// Check if the binary is a shared library (see is_executable())
+  bool is_shared_library() const {
+    return header().file_type() == Header::FILE_TYPE::DYN && !is_executable();
+  }
+
   static bool classof(const LIEF::Binary* bin) {
     return bin->format() == Binary::FORMATS::ELF ||
            bin->format() == Binary::FORMATS::OAT;

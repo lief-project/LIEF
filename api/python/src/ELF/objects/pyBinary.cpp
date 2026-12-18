@@ -880,6 +880,12 @@ void create<Binary>(nb::module_& m) {
           "True if the binary is flagged with ``DT_SYMBOLIC`` or ``DF_SYMBOLIC``"_doc
       )
 
+      .def_prop_ro("is_executable", &Binary::is_executable,
+                   "True if the binary is an executable."_doc)
+
+      .def_prop_ro("is_shared_library", &Binary::is_shared_library,
+                   "True if the binary is a shared library"_doc)
+
       .def(
           "get_section_idx",
           [](const Binary& self, const Section& sec) {

@@ -4280,6 +4280,23 @@ bool Binary::is_symbolic() const {
   return flags != nullptr && flags->has(DynamicEntryFlags::FLAG::SYMBOLIC);
 }
 
+bool Binary::is_executable() const {
+  switch (header().file_type()) {
+    case Header::FILE_TYPE::EXEC: return true;
+    case Header::FILE_TYPE::DYN:
+    {
+      if (const DynamicEntry* entry = get(DynamicEntry::TAG::FLAGS_1)) {
+        const auto* flags = entry->cast<DynamicEntryFlags>();
+        if (flags != nullptr && flags->has(DynamicEntryFlags::FLAG::PIE)) {
+          return true;
+        }
+      }
+      return has(Segment::TYPE::INTERP) && !has(DynamicEntry::TAG::SONAME);
+    }
+    default: return false;
+  }
+}
+
 bool Binary::contains_sections(uint64_t start, uint64_t end) const {
   const Header& hdr = header();
   const uint64_t shdr_start = hdr.section_headers_offset();

@@ -582,6 +582,14 @@ class ELF_Binary : public AbstractBinary {
     return impl().is_symbolic();
   }
 
+  auto is_executable() const {
+    return impl().is_executable();
+  }
+
+  auto is_shared_library() const {
+    return impl().is_shared_library();
+  }
+
   auto add_library(const std::string& library) {
     return std::make_unique<ELF_DynamicEntryLibrary>(impl().add_library(library));
   }

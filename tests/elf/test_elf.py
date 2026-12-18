@@ -676,3 +676,51 @@ def test_add_library_before_missing_reference():
 
     assert _needed_libraries(elf) == [*original, "libfoo.so"]
     assert _dynamic_tags(elf)[len(original) + 1] == lief.ELF.DynamicEntry.TAG.RPATH
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        # ET_EXEC
+        "ELF/ELF64_x86-64_binary_ls.bin",
+        # ET_DYN with DF_1_PIE and PT_INTERP
+        "ELF/batch-x86-64/test.go.pie.bin",
+        # ET_DYN with DF_1_PIE and no PT_INTERP: a static PIE
+        "ELF/elf64_static_pie.bin",
+        # ET_DYN with PT_INTERP, no DF_1_PIE and no DT_SONAME: an older linker
+        "ELF/ELF32_ARM_binary_ls.bin",
+    ],
+)
+def test_executable(sample: str):
+    elf = parse_elf(get_sample(sample))
+
+    assert elf.is_executable
+    assert not elf.is_shared_library
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "ELF/ELF32_x86_library_libshellx.so",
+        "ELF/ld-linux-x86-64.so.2",
+        "ELF/s390x-linux-gnu-libc.so",
+    ],
+)
+def test_shared_library(sample: str):
+    elf = parse_elf(get_sample(sample))
+    assert elf.is_shared_library
+    assert not elf.is_executable
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "ELF/ELF64_x86-64_object_builder.o",
+        "ELF/ELF64_x86-64_core_hello.core",
+    ],
+)
+def test_neither(sample: str):
+    elf = parse_elf(get_sample(sample))
+
+    assert not elf.is_executable
+    assert not elf.is_shared_library

@@ -386,6 +386,16 @@ impl Binary {
         self.ptr.is_symbolic()
     }
 
+    /// True if the binary is an executable
+    pub fn is_executable(&self) -> bool {
+        self.ptr.is_executable()
+    }
+
+    /// True if the binary is a shared library (see [`Binary::is_executable`])
+    pub fn is_shared_library(&self) -> bool {
+        self.ptr.is_shared_library()
+    }
+
     /// Get the integer value at the given virtual address
     pub fn get_int_from_virtual_address<T>(&self, addr: u64) -> Result<T, Error>
     where

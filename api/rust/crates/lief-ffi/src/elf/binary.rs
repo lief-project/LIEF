@@ -130,6 +130,8 @@ pub mod ffi {
         fn get_relocated_dynamic_array(self: &ELF_Binary, tag: u64) -> UniquePtr<CxxVector<u64>>;
         fn is_targeting_android(self: &ELF_Binary) -> bool;
         fn is_symbolic(self: &ELF_Binary) -> bool;
+        fn is_executable(self: &ELF_Binary) -> bool;
+        fn is_shared_library(self: &ELF_Binary) -> bool;
         fn add_library(
             self: Pin<&mut ELF_Binary>,
             library: &CxxString,
