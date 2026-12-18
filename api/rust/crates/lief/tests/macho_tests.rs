@@ -43,6 +43,13 @@ fn explore_macho(_: &str, macho: &lief::macho::Binary) {
     format!("{macho:?}");
     format!("{}", macho.entrypoint());
     format!("{:?}", macho.header());
+    assert_eq!(
+        macho.has_nx_heap(),
+        macho
+            .header()
+            .flags()
+            .contains(lief::macho::header::Flags::NO_HEAP_EXECUTION)
+    );
     format!("{}{}", macho.header().is_32bit(), macho.header().is_64bit());
     println!(
         "{:?}:{}:{}",

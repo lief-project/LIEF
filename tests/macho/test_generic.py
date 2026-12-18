@@ -667,6 +667,12 @@ def test_header_flags():
     assert not header.has(lief.MachO.Header.FLAGS.ROOT_SAFE)
     assert hash(header) != 0
 
+    header.add(lief.MachO.Header.FLAGS.NO_HEAP_EXECUTION)
+    assert macho.has_nx_heap
+
+    header.remove(lief.MachO.Header.FLAGS.NO_HEAP_EXECUTION)
+    assert not macho.has_nx_heap
+
 
 def test_dylinker_str():
     macho = parse_macho("MachO/MachO64_x86-64_binary_all.bin").at(0)

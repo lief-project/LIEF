@@ -70,6 +70,7 @@ pub mod ffi {
         #[Self = "MachO_Binary"]
         fn is_exported(symbol: &MachO_Symbol) -> bool;
         fn header(self: &MachO_Binary) -> UniquePtr<MachO_Header>;
+        fn has_nx_heap(self: &MachO_Binary) -> bool;
         fn commands(self: &MachO_Binary) -> UniquePtr<MachO_Binary_it_commands>;
         fn symbols(self: &MachO_Binary) -> UniquePtr<MachO_Binary_it_symbols>;
         fn exported_symbols(self: &MachO_Binary) -> UniquePtr<MachO_Binary_it_exported_symbols>;

@@ -299,6 +299,10 @@ class MachO_Binary : public AbstractBinary {
     return std::make_unique<MachO_Header>(impl().header());
   }
 
+  bool has_nx_heap() const {
+    return impl().has_nx_heap();
+  }
+
   auto commands() const {
     return std::make_unique<it_commands>(impl());
   }

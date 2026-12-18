@@ -83,6 +83,11 @@ impl Binary {
         Header::from_ffi(self.ptr.header())
     }
 
+    /// True if the Mach-O header sets `MH_NO_HEAP_EXECUTION`.
+    pub fn has_nx_heap(&self) -> bool {
+        self.ptr.has_nx_heap()
+    }
+
     /// Return an iterator over the different [`crate::macho::Commands`] used by the
     /// Mach-O binary
     pub fn commands(&self) -> CommandsIter<'_> {

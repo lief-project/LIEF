@@ -700,7 +700,7 @@ class LIEF_API Binary : public LIEF::Binary {
 
   /// Return True if the **heap** is flagged as non-executable. False otherwise
   bool has_nx_heap() const {
-    return !header().has(Header::FLAGS::NO_HEAP_EXECUTION);
+    return header().has(Header::FLAGS::NO_HEAP_EXECUTION);
   }
 
   /// `true` if the binary has an entrypoint.
