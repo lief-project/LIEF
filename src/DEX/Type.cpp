@@ -24,8 +24,26 @@ namespace LIEF::DEX {
 
 Type::Type() = default;
 
-Type::Type(std::string_view mangled) {
-  parse(mangled);
+Type::Type(std::string_view mangled) :
+  Type{} {
+  static constexpr size_t MAX_ARRAY_DIMS = 255;
+
+  const std::string_view prefix = mangled.substr(0, MAX_ARRAY_DIMS + 1);
+  const size_t pos = prefix.find_first_not_of('[');
+  const size_t dims = (pos == std::string_view::npos) ? prefix.size() : pos;
+
+  if (dims > MAX_ARRAY_DIMS) {
+    LIEF_WARN("Array type with too many dimensions (limit: {})", MAX_ARRAY_DIMS);
+    return;
+  }
+
+  Type* element = this;
+  for (size_t i = 0; i < dims; ++i) {
+    element->array_ = new array_t(1);
+    element->type_ = TYPES::ARRAY;
+    element = &element->array_->front();
+  }
+  element->parse(mangled.substr(dims));
 }
 
 
@@ -180,25 +198,6 @@ void Type::parse(std::string_view type) {
     case 'L': // CLASS
     {
       type_ = Type::TYPES::CLASS;
-      break;
-    }
-
-    case '[': // ARRAY
-    {
-      static constexpr size_t MAX_ARRAY_DIMS = 255;
-      const size_t pos = type.find_first_not_of('[');
-      const size_t dims = (pos == std::string_view::npos) ? type.size() : pos;
-      if (dims > MAX_ARRAY_DIMS) {
-        LIEF_WARN("Array type with too many dimensions (limit: {})",
-                  MAX_ARRAY_DIMS);
-        type_ = Type::TYPES::UNKNOWN;
-        break;
-      }
-      if (array_ == nullptr) {
-        array_ = new array_t{};
-      }
-      type_ = Type::TYPES::ARRAY;
-      array_->emplace_back(type.substr(1));
       break;
     }
 
