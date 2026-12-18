@@ -1,3 +1,4 @@
+import ctypes
 import struct
 import subprocess
 import sys
@@ -710,3 +711,94 @@ def test_relocations_iterator_lifetime():
         ],
         timeout=30.0,
     )
+
+
+@pytest.mark.private
+def test_issue_1412():
+    sample = get_sample("private/MachO/issue_1412.macho")
+    raw = Path(sample).read_bytes()
+
+    macho = parse_macho(sample).at(0)
+    assert macho is not None
+
+    assert len(macho.segments) == 800
+    assert all(s.file_offset == 0 and s.file_size == len(raw) for s in macho.segments)
+
+    assert bytes(macho.segments[0].content) == raw
+    assert all(len(s.content) == 0 for s in list(macho.segments)[1:])
+
+
+@pytest.mark.private
+def test_issue_1412_overlap():
+    """
+    The content of a segment is read only if it doesn't overlap the content of
+    a segment already read
+    """
+
+    ranges = [
+        (0x1000, 0x1000, True),
+        (0x2000, 0x1000, True),   # right after the first segment
+        (0x0000, 0x1000, True),   # right before the first segment
+        (0x2FFF, 0x1000, False),  # overlaps the end of the second segment
+        (0x0800, 0x2000, False),  # covers the first segment
+        (0x1800, 0x0100, False),  # inside the first segment
+        (0x3000, 0x1000, True),   # only overlaps segments that are not read
+    ]  # fmt: off
+
+    sample = get_sample("private/MachO/issue_1412_overlap.macho")
+    raw = Path(sample).read_bytes()
+
+    macho = parse_macho(sample).at(0)
+    assert macho is not None
+
+    for segment, (fileoff, filesize, read) in zip(macho.segments, ranges, strict=True):
+        assert (segment.file_offset, segment.file_size) == (fileoff, filesize)
+        expected = raw[fileoff : fileoff + filesize] if read else b""
+        assert bytes(segment.content) == expected, segment.name
+
+
+@pytest.mark.private
+def test_issue_1412_memory():
+    """
+    In memory, the content of the segments is read at their virtual address:
+    the overlaps are checked there
+    """
+
+    IMAGEBASE = 0x100000000
+    ranges = [
+        ("__TEXT", 0x0000, 0x1000, True),
+        ("__S1",   0x2000, 0x1000, True),
+        ("__S2",   0x1800, 0x1000, False),  # overlaps the start of __S1
+        ("__S3",   0x1000, 0x1000, True),   # between __TEXT and __S1
+    ]  # fmt: off
+
+    image = bytearray(
+        Path(get_sample("private/MachO/issue_1412_memory.macho")).read_bytes()
+    )
+    buffer = (ctypes.c_uint8 * len(image)).from_buffer(image)
+    fat = lief.MachO.parse_from_memory(
+        ctypes.addressof(buffer), lief.MachO.ParserConfig.quick
+    )
+    assert fat is not None
+    macho = fat.at(0)
+    assert macho is not None
+
+    for segment, (name, offset, size, read) in zip(macho.segments, ranges, strict=True):
+        assert segment.name == name
+        assert segment.virtual_address == IMAGEBASE + offset
+        assert segment.file_size == size
+        expected = image[offset : offset + size] if read else b""
+        assert bytes(segment.content) == expected, segment.name
+
+
+@pytest.mark.private
+def test_issue_1412_fileset():
+    sample = get_sample("private/MachO/issue_1412_fileset.macho")
+    raw = Path(sample).read_bytes()
+
+    fileset = parse_macho(sample).at(0)
+    assert fileset is not None
+
+    assert len(fileset.filesets) == 4
+    for entry in fileset.filesets:
+        assert bytes(entry.segments[0].content) == raw

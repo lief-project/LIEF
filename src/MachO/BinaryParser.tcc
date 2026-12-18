@@ -15,6 +15,8 @@
 
 #include <unordered_set>
 #include <cstddef>
+#include <iterator>
+#include <map>
 #include <memory>
 
 #include "logging.hpp"
@@ -103,6 +105,21 @@ inline uint64_t next_opcode_offset(const BinaryStream& stream, uint64_t start) {
     return 0;
   }
   return pos - start + 1;
+}
+
+// Check if [start, start + size] overlaps with the ranges registered in \p ranges
+bool overlaps(std::map<uint64_t, uint64_t>& ranges, uint64_t start,
+              uint64_t size) {
+
+  const uint64_t end =
+      start + std::min(size, std::numeric_limits<uint64_t>::max() - start);
+
+  auto it = ranges.lower_bound(end);
+  if (it == ranges.begin() || std::prev(it)->second <= start) {
+    return false;
+  }
+
+  return true;
 }
 
 template<class MACHO_T>
@@ -266,6 +283,9 @@ ok_error_t BinaryParser::parse_load_commands() {
 
   uint64_t twolevel_cnt_hint = stream_->size() / sizeof(details::twolevel_hint);
 
+  // Keep track of segment ranges already read to check for any overlapping.
+  std::map<uint64_t, uint64_t> ranges;
+
   for (size_t i = 0; i < nbcmds; ++i) {
     const auto command = stream_->peek<details::load_command>(loadcommands_offset);
     if (!command) {
@@ -346,18 +366,32 @@ ok_error_t BinaryParser::parse_load_commands() {
               } else {
                 const uint64_t avail = msize - segment_va;
                 const uint64_t n = std::min<uint64_t>(segment->file_size(), avail);
-                uintptr_t address = memstream->base_address() + segment_va;
-                const auto* p = reinterpret_cast<const uint8_t*>(address);
-                segment->data_ = {p, p + n};
+
+                if (!overlaps(ranges, segment_va, n)) {
+                  uintptr_t address = memstream->base_address() + segment_va;
+                  const auto* p = reinterpret_cast<const uint8_t*>(address);
+                  segment->data_ = {p, p + n};
+                  ranges.emplace(segment_va, segment_va + n);
+                } else {
+                  LIEF_WARN("Segment {} overlaps another segment",
+                            segment->name());
+                }
               }
             }
-          } else {
-            if (!stream_->peek_data(segment->data_, segment->file_offset(),
-                                    segment->file_size(),
-                                    segment->virtual_address()))
+          } else if (!overlaps(ranges, segment->file_offset(),
+                               segment->file_size()))
+          {
+            if (stream_->peek_data(segment->data_, segment->file_offset(),
+                                   segment->file_size(),
+                                   segment->virtual_address()))
             {
+              ranges.emplace(segment->file_offset(),
+                             segment->file_offset() + segment->file_size());
+            } else {
               LIEF_ERR("Segment {}: content corrupted", segment->name());
             }
+          } else {
+            LIEF_WARN("Segment {} overlaps another segment", segment->name());
           }
         }
 
