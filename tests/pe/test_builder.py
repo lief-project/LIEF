@@ -290,3 +290,33 @@ def test_issue_1284(tmp_path: Path):
     new_pe = lief.PE.parse(out_path)
     assert new_pe is not None
     assert new_pe.relocations[0].virtual_address == 0xDEADC0DE
+
+
+@pytest.mark.private
+@pytest.mark.parametrize("layout", ["content", "padding"])
+def test_write_overlapping_sections(layout: str):
+    """
+    The sections of these samples overlap.
+    """
+    pe = parse_pe(f"private/PE/issue_1412_{layout}.pe")
+    for section in list(pe.sections)[1:]:
+        section.content = []
+
+    assert len(pe.write_to_bytes()) == 0x10000
+
+
+@pytest.mark.private
+def test_write_section_out_of_file():
+    """
+    The '.reloc' section of this sample references raw data beyond the end of the
+    file: writing the binary must not create it.
+    """
+    pe = parse_pe("private/PE/section_content_offset_wrap.pe")
+
+    reloc = pe.get_section(".reloc")
+    assert reloc is not None
+
+    assert reloc.offset > pe.original_size
+    assert len(reloc.content) == 0
+
+    assert len(pe.write_to_bytes()) <= pe.original_size

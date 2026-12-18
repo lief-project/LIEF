@@ -221,16 +221,24 @@ ok_error_t Builder::build(const DataDirectory& data_directory) {
 ok_error_t Builder::build(const Section& section) {
   section.serialize(ios_);
 
-  size_t pad_length = 0;
   if (section.content().size() > section.size()) {
     LIEF_WARN("{} content size exceeds section header size", section.name());
-  } else {
-    pad_length = section.size() - section.content().size();
   }
 
-  {
-    ScopeOStream scoped(ios_, section.offset());
-    (*scoped).write(section.content()).pad(pad_length);
+  ScopeOStream scoped(ios_, section.offset());
+  (*scoped).write(section.content());
+
+  uint64_t end = section.offset() + section.size();
+  if (section.content().empty()) {
+    end = std::min(end, binary_->original_size());
+  }
+
+  std::vector<uint8_t>& raw = ios_.raw();
+  if (end > raw.size()) {
+    if (end > raw.max_size()) {
+      return make_error_code(lief_errors::data_too_large);
+    }
+    raw.resize(end);
   }
 
   return ok();
