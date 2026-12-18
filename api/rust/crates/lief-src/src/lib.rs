@@ -23,6 +23,20 @@ fn get_bindings_source_path() -> PathBuf {
     get_lief_source_path().join("api/rust/cmake-ffi")
 }
 
+/// Checks if LIEF should be compiled with a static crt.
+/// Only affects Windows MSVC builds.
+fn use_static_crt() -> Option<bool> {
+    let os = env::var("CARGO_CFG_TARGET_OS").expect("Can't access 'CARGO_CFG_TARGET_OS");
+    if os.to_lowercase() == "windows" {
+        let target_features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+        let use_static_crt = target_features.split(',').any(|f| f == "crt-static");
+
+        return Some(use_static_crt);
+    }
+
+    None
+}
+
 /// Builds the LIEF source using cmake.
 fn build_lief_source(out_dir: &Path) -> Result<(), Box<dyn Error>> {
     let lief_source_dir = get_lief_source_path();
@@ -36,16 +50,23 @@ fn build_lief_source(out_dir: &Path) -> Result<(), Box<dyn Error>> {
         }
     }
 
-    cmake::Config::new(lief_source_dir)
-        .define("BUILD_SHARED_LIBS", "off")
+    // Create cmake configuration
+    let mut cmake = cmake::Config::new(lief_source_dir);
+    cmake.define("BUILD_SHARED_LIBS", "off")
         .define("LIEF_PYTHON_API", "off")
         .define("LIEF_RUST_API", "on")
         .define("LIEF_EXAMPLES", "off")
         .define("LIEF_USE_MELKOR", "off")
         .define("LIEF_DISABLE_PACKAGE", "on")
         .profile("Release")
-        .out_dir(out_dir)
-        .build();
+        .out_dir(out_dir);
+
+    // Check static crt    
+    if let Some(use_static_crt) = use_static_crt() {
+        cmake.static_crt(use_static_crt);
+    }
+
+    cmake.build();
 
     Ok(())
 }
@@ -60,11 +81,18 @@ fn build_lief_sys(out_dir: &Path, lief_build_dir: &Path, ffi_bindings_dir: &Path
         panic!("Cannot find expected bindings source path '{}'", bindings_source_dir.display());
     }
 
-    cmake::Config::new(bindings_source_dir)
-        .define("LIEF_DIR", lief_dir.display().to_string())
+    // Create cmake configuration
+    let mut cmake = cmake::Config::new(bindings_source_dir);
+    cmake.define("LIEF_DIR", lief_dir.display().to_string())
         .define("LIEF_RUST_FFI_SRC", ffi_bindings_dir.display().to_string())
-        .out_dir(out_dir)
-        .build();
+        .out_dir(out_dir);
+
+    // Check static crt    
+    if let Some(use_static_crt) = use_static_crt() {
+        cmake.static_crt(use_static_crt);
+    }
+
+    cmake.build();
 
     Ok(())
 }
