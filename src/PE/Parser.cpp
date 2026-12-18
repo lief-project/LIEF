@@ -198,8 +198,8 @@ ok_error_t Parser::parse_rich_header() {
 }
 
 
-ok_error_t Parser::read_section_content(const details::pe_section& raw_sec,
-                                        uint32_t index, Section& section) {
+result<uint64_t> Parser::read_section_content(const details::pe_section& raw_sec,
+                                              uint32_t index, Section& section) {
   uint32_t numberof_sections = binary_->header().numberof_sections();
   uint32_t size_to_read = 0;
   const uint32_t offset = raw_sec.PointerToRawData;
@@ -216,7 +216,7 @@ ok_error_t Parser::read_section_content(const details::pe_section& raw_sec,
   }
 
   if (size_to_read == 0) {
-    return ok();
+    return 0;
   }
 
   const uint64_t peek_target =
@@ -280,10 +280,11 @@ ok_error_t Parser::read_section_content(const details::pe_section& raw_sec,
     LIEF_ERR("Failed to read padding of section '{}'", section.name());
   }
 
-  return ok();
+  return section.content_.size() + section.padding_.size();
 }
 
 ok_error_t Parser::parse_sections() {
+  constexpr uint64_t MAX_STREAM_SIZE = std::numeric_limits<uint64_t>::max() / 2;
   static constexpr size_t NB_MAX_SECTIONS = 1000;
   static constexpr uint32_t SENTINEL = std::numeric_limits<uint32_t>::max();
   LIEF_DEBUG("Parsing sections");
@@ -303,6 +304,8 @@ ok_error_t Parser::parse_sections() {
     numberof_sections = NB_MAX_SECTIONS;
   }
 
+  uint64_t max_cumulated_size = 2 * std::min(stream_->size(), MAX_STREAM_SIZE);
+
   stream_->setpos(sections_offset);
   for (size_t i = 0; i < numberof_sections; ++i) {
     details::pe_section raw_sec{};
@@ -318,7 +321,11 @@ ok_error_t Parser::parse_sections() {
       first_section_offset = std::min(first_section_offset, offset);
     }
 
-    read_section_content(raw_sec, i, *section);
+    if (max_cumulated_size > 0) {
+      if (auto size = read_section_content(raw_sec, i, *section)) {
+        max_cumulated_size -= std::min(*size, max_cumulated_size);
+      }
+    }
 
     if (std::string_view name = section->name(); name.size() > 1 && name[0] == '/')
     {

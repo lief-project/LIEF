@@ -217,8 +217,8 @@ class LIEF_API Parser : public LIEF::Parser {
   ok_error_t parse_exports();
   ok_error_t parse_sections();
 
-  ok_error_t read_section_content(const details::pe_section& raw_sec,
-                                  uint32_t index, Section& section);
+  result<uint64_t> read_section_content(const details::pe_section& raw_sec,
+                                        uint32_t index, Section& section);
 
   template<typename PE_T>
   ok_error_t parse_headers();
