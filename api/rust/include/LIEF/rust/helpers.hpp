@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <iterator>
 
 template<class T>
 using unique_vector = std::unique_ptr<std::vector<T>>;

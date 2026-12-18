@@ -83,8 +83,9 @@ fn build_lief_sys(out_dir: &Path, lief_build_dir: &Path, ffi_bindings_dir: &Path
 
     // Create cmake configuration
     let mut cmake = cmake::Config::new(bindings_source_dir);
-    cmake.define("LIEF_DIR", lief_dir.display().to_string())
-        .define("LIEF_RUST_FFI_SRC", ffi_bindings_dir.display().to_string())
+    cmake.define("LIEF_DIR", &lief_dir)
+        .define("LIEF_RUST_FFI_SRC", &ffi_bindings_dir)
+        .profile("Release")
         .out_dir(out_dir);
 
     // Check static crt    
