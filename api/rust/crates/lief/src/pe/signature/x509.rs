@@ -221,6 +221,19 @@ impl X509<'_> {
         VerificationFlags::from(self.ptr.verify(ca.ptr.as_ref().unwrap()))
     }
 
+    /// Verify this certificate against a list of trusted certificate authorities.
+    ///
+    /// An empty list returns [`VerificationFlags::BADCERT_MISSING`].
+    pub fn is_trusted_by(&self, ca: &[X509<'_>]) -> VerificationFlags {
+        let mut certs = cxx::CxxVector::new();
+        certs.pin_mut().reserve(ca.len());
+
+        for cert in ca {
+            cert.ptr.append_to(certs.pin_mut());
+        }
+        VerificationFlags::from(self.ptr.is_trusted_by(&certs))
+    }
+
     /// Return the key usage extensions of this certificate
     pub fn key_usage(&self) -> Vec<KeyUsage> {
         self.ptr

@@ -489,6 +489,28 @@ fn test_api() {
 }
 
 #[test]
+fn test_x509_is_trusted_by() {
+    use signature::CertVerificationFlags as Flags;
+
+    let path = utils::get_pe_sample("PE32_x86-64_binary_self-signed.exe").unwrap();
+    let pe = lief::pe::Binary::parse(path).unwrap();
+    let sig = pe.signatures().next().unwrap();
+    let mut certs = sig.certificates();
+    let ca = certs.next().unwrap();
+    let signer = certs.next().unwrap();
+
+    let path = utils::get_pkcs7_sample("avast.p7b").unwrap();
+    let other = Signature::from_file(path.to_str().unwrap()).unwrap();
+    let authorities = [other.certificates().next().unwrap(), ca];
+    assert_eq!(signer.is_trusted_by(&[]), Flags::BADCERT_MISSING);
+    assert_eq!(
+        signer.is_trusted_by(&authorities[..1]),
+        Flags::BADCERT_NOT_TRUSTED
+    );
+    assert_eq!(signer.is_trusted_by(&authorities), Flags::OK);
+}
+
+#[test]
 fn test_offset_to_rva() {
     let path = utils::get_pe_sample("pe_reader.exe").unwrap();
     let pe = match Binary::parse(path.to_str().unwrap()) {

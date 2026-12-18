@@ -14,11 +14,14 @@
  */
 #pragma once
 #include <cstdint>
+#include <vector>
 
 #include "LIEF/PE/signature/x509.hpp"
 #include "LIEF/rust/Mirror.hpp"
 #include "LIEF/rust/PE/signature/RsaInfo.hpp"
 #include "LIEF/rust/helpers.hpp"
+
+using PE_x509_cert = LIEF::PE::x509;
 
 class PE_x509 : private Mirror<LIEF::PE::x509> {
   public:
@@ -82,6 +85,14 @@ class PE_x509 : private Mirror<LIEF::PE::x509> {
 
   auto verify(const PE_x509& ca) const {
     return as_u32(get().verify(ca.get()));
+  }
+
+  void append_to(std::vector<lief_t>& ca) const {
+    ca.push_back(get());
+  }
+
+  auto is_trusted_by(const std::vector<lief_t>& ca) const {
+    return as_u32(get().is_trusted_by(ca));
   }
 
   auto key_usage() const {
