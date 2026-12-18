@@ -72,6 +72,10 @@ def test_sectionless(tmp_path: Path):
 
     new = lief.ELF.parse(out)
     assert new is not None
+
+    assert new.header.section_header_offset == 0
+    assert new.header.numberof_sections == 0
+
     assert (
         len(new.dynamic_entries) == 27
     )  # Make sure our modifications has been committed

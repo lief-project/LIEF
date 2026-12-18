@@ -1205,9 +1205,11 @@ Segment* Binary::replace(const Segment& new_segment,
 
   // Patch shdr
   Header& header = this->header();
-  const uint64_t new_section_hdr_offset =
-      new_segment_ptr->file_offset() + new_segment_ptr->physical_size();
-  header.section_headers_offset(new_section_hdr_offset);
+  if (header.section_headers_offset() != 0) {
+    const uint64_t new_section_hdr_offset =
+        new_segment_ptr->file_offset() + new_segment_ptr->physical_size();
+    header.section_headers_offset(new_section_hdr_offset);
+  }
 
   return segments_.emplace_back(std::move(new_segment_ptr)).get();
 }
@@ -1337,7 +1339,9 @@ Section* Binary::extend(const Section& section, uint64_t size) {
   section_to_extend->content(content);
 
 
-  header().section_headers_offset(header().section_headers_offset() + shift);
+  if (header().section_headers_offset() != 0) {
+    header().section_headers_offset(header().section_headers_offset() + shift);
+  }
 
   if (section_loaded) {
     shift_dynamic_entries(from_address, shift);
@@ -3201,7 +3205,9 @@ uint64_t Binary::relocate_phdr_table_pie() {
     return 0;
   }
 
-  header().section_headers_offset(header().section_headers_offset() + shift);
+  if (header().section_headers_offset() != 0) {
+    header().section_headers_offset(header().section_headers_offset() + shift);
+  }
 
   shift_sections(from, shift);
   shift_segments(from, shift);
@@ -3625,7 +3631,9 @@ uint64_t Binary::relocate_phdr_table_v3() {
   const uint64_t delta = last_off_aligned - last_off + new_segtbl_sz;
   shift_sections(last_off, delta, /*shift_address=*/false);
 
-  if (header.section_headers_offset() >= last_off) {
+  if (header.section_headers_offset() != 0 &&
+      header.section_headers_offset() >= last_off)
+  {
     header.section_headers_offset(header.section_headers_offset() + delta);
   }
 
@@ -3878,8 +3886,10 @@ uint64_t Binary::relocate_phdr_table_v2() {
   // Shift components that come after the bss offset
   uint64_t from = bss_segment->file_offset() + original_psize;
   uint64_t shift = delta_pa + nb_segments * phdr_size;
-  this->header().section_headers_offset(this->header().section_headers_offset() +
-                                        shift);
+  if (this->header().section_headers_offset() != 0) {
+    this->header().section_headers_offset(this->header().section_headers_offset() +
+                                          shift);
+  }
 
   // Shift sections
   for (const std::unique_ptr<Section>& section : sections_) {

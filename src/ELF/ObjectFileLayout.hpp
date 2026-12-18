@@ -97,7 +97,9 @@ class LIEF_LOCAL ObjectFileLayout : public Layout {
       sec.offset(last_offset_sections);
       sec.size(needed_size);
 
-      hdr.section_headers_offset(hdr.section_headers_offset() + needed_size);
+      if (hdr.section_headers_offset() != 0) {
+        hdr.section_headers_offset(hdr.section_headers_offset() + needed_size);
+      }
       last_offset_sections += needed_size;
     }
 

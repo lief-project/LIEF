@@ -562,8 +562,9 @@ Segment* Binary::add_segment<Header::FILE_TYPE::EXEC>(const Segment& segment,
   }
   new_segment->content(content);
 
-  if (header.section_headers_offset() <=
-      new_segment->file_offset() + new_segment->physical_size())
+  if (header.section_headers_offset() != 0 &&
+      header.section_headers_offset() <=
+          new_segment->file_offset() + new_segment->physical_size())
   {
     header.section_headers_offset(align(
         new_segment->file_offset() + new_segment->physical_size(), ptr_size()
@@ -671,7 +672,9 @@ Segment* Binary::add_segment<Header::FILE_TYPE::DYN>(const Segment& segment,
 
   // Patch SHDR
   Header& header = this->header();
-  if (header.section_headers_offset() >= last_offset) {
+  if (header.section_headers_offset() != 0 &&
+      header.section_headers_offset() >= last_offset)
+  {
     header.section_headers_offset(align(header.section_headers_offset() + delta,
                                         ptr_size));
   }
@@ -759,8 +762,11 @@ Segment* Binary::extend_segment<Segment::TYPE::LOAD>(const Segment& segment,
   segment_to_extend->content(segment_content);
 
   // Patches
-  header().section_headers_offset(align(header().section_headers_offset() + shift,
-                                        ptr_size()));
+  if (header().section_headers_offset() != 0) {
+    header().section_headers_offset(
+        align(header().section_headers_offset() + shift, ptr_size())
+    );
+  }
 
   shift_dynamic_entries(from_address, shift);
   shift_symbols(from_address, shift);
@@ -883,8 +889,11 @@ Section* Binary::add_section</*loaded=*/false>(const Section& section,
 
   Header& header = this->header();
   header.numberof_sections(header.numberof_sections() + 1);
-  const uint64_t new_section_hdr_offset = header.section_headers_offset() + delta;
-  header.section_headers_offset(align(new_section_hdr_offset, ptr_size()));
+  if (header.section_headers_offset() != 0) {
+    const uint64_t new_section_hdr_offset =
+        header.section_headers_offset() + delta;
+    header.section_headers_offset(align(new_section_hdr_offset, ptr_size()));
+  }
   return add_section(std::move(new_section));
 }
 
