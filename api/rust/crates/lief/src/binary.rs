@@ -4,7 +4,7 @@ use super::coff;
 use super::elf;
 use super::macho;
 use super::pe;
-use crate::common::FromFFI;
+use crate::common::into_optional;
 use std::io::{Read, Seek};
 use std::path::Path;
 
@@ -84,25 +84,16 @@ impl Binary {
         buffer.clear();
 
         if ffi_stream.is_elf() {
-            return Some(Binary::ELF(elf::Binary::from_ffi(
-                ffi_stream.pin_mut().as_elf(),
-            )));
+            return into_optional(ffi_stream.pin_mut().as_elf()).map(Binary::ELF);
         }
         if ffi_stream.is_macho() {
-            return Some(Binary::MachO(macho::FatBinary::from_ffi(
-                ffi_stream.pin_mut().as_macho(),
-            )));
+            return into_optional(ffi_stream.pin_mut().as_macho()).map(Binary::MachO);
         }
         if ffi_stream.is_pe() {
-            return Some(Binary::PE(pe::Binary::from_ffi(
-                ffi_stream.pin_mut().as_pe(),
-            )));
+            return into_optional(ffi_stream.pin_mut().as_pe()).map(Binary::PE);
         }
-
         if ffi_stream.is_coff() {
-            return Some(Binary::COFF(coff::Binary::from_ffi(
-                ffi_stream.pin_mut().as_coff(),
-            )));
+            return into_optional(ffi_stream.pin_mut().as_coff()).map(Binary::COFF);
         }
         None
     }
