@@ -78,7 +78,8 @@ class LIEF_API SignerInfo : public Object {
 
   void swap(SignerInfo& other);
 
-  /// Should be 1
+  /// Version 1 uses issuer and serial number. RFC 3161 timestamp signers can
+  /// also use version 3 with a subject key identifier.
   uint32_t version() const {
     return version_;
   }

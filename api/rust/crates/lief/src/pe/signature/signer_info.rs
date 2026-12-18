@@ -55,7 +55,7 @@ impl<'a> FromFFI<ffi::PE_SignerInfo> for SignerInfo<'a> {
 }
 
 impl<'a> SignerInfo<'a> {
-    /// Should be 1
+    /// Should be 1 or 3 when used with RFC 3161 timestamps.
     pub fn version(&self) -> u32 {
         self.ptr.version()
     }

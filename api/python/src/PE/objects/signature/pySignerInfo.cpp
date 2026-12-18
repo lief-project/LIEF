@@ -52,7 +52,9 @@ void create<SignerInfo>(nb::module_& m) {
   init_ref_iterator<SignerInfo::it_const_attributes_t>(signer,
                                                        "it_const_attributes_t");
 
-  signer.def_prop_ro("version", &SignerInfo::version, "Should be 1"_doc)
+  signer
+      .def_prop_ro("version", &SignerInfo::version,
+                   "Should be 1 or 3 when used with RFC 3161 timestamps."_doc)
 
       .def_prop_ro(
           "serial_number",
