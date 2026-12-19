@@ -382,14 +382,14 @@ impl Binary {
 
     /// Write back the current MachO binary into the file specified in parameter
     pub fn write<P: AsRef<Path>>(&mut self, output: P) {
-        cxx::let_cxx_string!(__cxx_s = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = output.as_ref().as_os_str().as_encoded_bytes());
         self.ptr.as_mut().unwrap().write(&__cxx_s);
     }
 
     /// Write back the current MachO binary into the file specified in parameter with the
     /// configuration provided in the second parameter.
     pub fn write_with_config<P: AsRef<Path>>(&mut self, output: P, config: Config) {
-        cxx::let_cxx_string!(__cxx_out = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_out = output.as_ref().as_os_str().as_encoded_bytes());
         let cfg = config.to_ffi();
         self.ptr
             .as_mut()

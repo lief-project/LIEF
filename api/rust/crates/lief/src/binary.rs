@@ -33,7 +33,7 @@ impl Binary {
     /// }
     /// ```
     pub fn parse<P: AsRef<Path>>(path: P) -> Option<Binary> {
-        let path_str = path.as_ref().to_str().unwrap();
+        let path_str = path.as_ref().as_os_str().as_encoded_bytes();
         cxx::let_cxx_string!(__cxx_s = path_str);
         if ffi::ELF_Utils::is_elf(&__cxx_s) {
             if let Some(elf) = elf::Binary::parse(path) {

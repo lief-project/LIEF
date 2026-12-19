@@ -73,7 +73,7 @@ pub use caching::enable_cache_from_dir;
 /// let cache = LIEF::dsc::load("macos-12.6/", /*arch=*/"x86_64h");
 /// ```
 pub fn load_from_path<P: AsRef<Path>>(path: P, arch: &str) -> Option<DyldSharedCache> {
-    cxx::let_cxx_string!(__cxx_path = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_path = path.as_ref().as_os_str().as_encoded_bytes());
     cxx::let_cxx_string!(__cxx_arch = arch);
     into_optional(ffi::dsc_DyldSharedCache::from_path(
         &__cxx_path,
@@ -85,7 +85,7 @@ pub fn load_from_files<P: AsRef<Path>>(files: &[P]) -> Option<DyldSharedCache> {
     let mut c_strings = Vec::new();
     let mut c_ptrs = Vec::new();
     for file in files.iter() {
-        let c_str = CString::new(file.as_ref().to_str().unwrap()).unwrap();
+        let c_str = CString::new(file.as_ref().as_os_str().as_encoded_bytes()).unwrap();
         c_strings.push(c_str);
         let c_ptr = c_strings.last().unwrap().as_ptr() as *const c_char;
         c_ptrs.push(c_ptr);
@@ -101,6 +101,6 @@ pub fn load_from_files<P: AsRef<Path>>(files: &[P]) -> Option<DyldSharedCache> {
 
 /// Check if the given file is a dyld shared cache
 pub fn is_shared_cache<P: AsRef<Path>>(path: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     ffi::dsc_Utils::is_shared_cache(&__cxx_s)
 }

@@ -43,6 +43,6 @@ pub fn parse<P: AsRef<Path>>(path: P) -> Option<Binary> {
 }
 
 pub fn is_coff<P: AsRef<Path>>(path: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     lief_ffi::COFF_Utils::is_coff(&__cxx_s)
 }

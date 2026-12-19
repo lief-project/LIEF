@@ -145,7 +145,7 @@ pub fn module_from_name(name: &str) -> Option<Modules> {
 
 /// Find the module with the given name
 pub fn module_from_path<P: AsRef<Path>>(path: P) -> Option<Modules> {
-    cxx::let_cxx_string!(s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(s = path.as_ref().as_os_str().as_encoded_bytes());
     into_optional(ffi::runtime_module_from_path(&s))
 }
 

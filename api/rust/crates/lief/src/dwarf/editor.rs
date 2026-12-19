@@ -72,7 +72,7 @@ impl<'a> Editor<'a> {
 
     /// Write the DWARF file to the specified output
     pub fn write<P: AsRef<Path>>(&mut self, output: P) {
-        cxx::let_cxx_string!(__cxx_s = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = output.as_ref().as_os_str().as_encoded_bytes());
         self.ptr.pin_mut().write(&__cxx_s)
     }
 }

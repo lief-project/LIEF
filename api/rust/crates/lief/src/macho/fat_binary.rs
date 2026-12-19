@@ -39,7 +39,7 @@ pub struct FatBinaryIterator<'a> {
 impl FatBinary {
     /// Create a FatBinary from the given Mach-O path.
     pub fn parse<P: AsRef<Path>>(path: P) -> Option<Self> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::MachO_FatBinary::parse(&__cxx_s);
         if ffi.is_null() {
             return None;
@@ -54,7 +54,7 @@ impl FatBinary {
         config: &super::parser_config::Config,
     ) -> Option<Self> {
         let ffi_config = config.to_ffi();
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::MachO_FatBinary::parse_with_config(&__cxx_s, &ffi_config);
         if ffi.is_null() {
             return None;
@@ -65,7 +65,7 @@ impl FatBinary {
     /// Parse a Mach-O binary from a memory dump located at `path` that was
     /// mapped at the virtual address `addr`
     pub fn parse_from_dump<P: AsRef<Path>>(path: P, addr: u64) -> Option<Self> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::MachO_FatBinary::parse_from_dump(&__cxx_s, addr);
         if ffi.is_null() {
             return None;
@@ -80,7 +80,7 @@ impl FatBinary {
         config: &super::parser_config::Config,
     ) -> Option<Self> {
         let ffi_config = config.to_ffi();
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::MachO_FatBinary::parse_from_dump_with_config(&__cxx_s, addr, &ffi_config);
         if ffi.is_null() {
             return None;
@@ -110,7 +110,7 @@ impl FatBinary {
 
     /// Reconstruct the FAT binary object and write it to the given path
     pub fn write<P: AsRef<Path>>(&mut self, output: P) {
-        cxx::let_cxx_string!(__cxx_s = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = output.as_ref().as_os_str().as_encoded_bytes());
         self.ptr.as_mut().unwrap().write(&__cxx_s);
     }
 }

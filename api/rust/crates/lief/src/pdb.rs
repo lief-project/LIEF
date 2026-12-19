@@ -48,12 +48,12 @@ pub use build_metadata::BuildMetadata;
 
 /// Load a PDB from its filepath
 pub fn load<P: AsRef<Path>>(path: P) -> Option<DebugInfo<'static>> {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     into_optional(ffi::PDB_DebugInfo::from_file(&__cxx_s))
 }
 
 /// Check if the given file is a `PDB`
 pub fn is_pdb<P: AsRef<Path>>(path: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     ffi::PDB_Utils::is_pdb(&__cxx_s)
 }

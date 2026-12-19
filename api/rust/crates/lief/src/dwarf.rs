@@ -71,6 +71,6 @@ pub use location::{Location, LocationEntry};
 
 /// Load a DWARF from its file path
 pub fn load<P: AsRef<Path>>(path: P) -> Option<DebugInfo<'static>> {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     into_optional(ffi::DWARF_DebugInfo::from_file(&__cxx_s))
 }

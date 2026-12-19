@@ -19,7 +19,7 @@ impl FromFFI<ffi::COFF_Binary> for Binary {
 impl Binary {
     /// Parse from a file path given as a string
     pub fn parse<P: AsRef<Path>>(path: P) -> Option<Self> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::COFF_Binary::parse(&__cxx_s);
         if ffi.is_null() {
             return None;

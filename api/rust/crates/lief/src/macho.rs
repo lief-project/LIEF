@@ -126,13 +126,13 @@ pub fn check_fat_layout(fat: &FatBinary) -> Result<(), String> {
 
 /// Check if the given file is a FAT Mach-O
 pub fn is_fat<P: AsRef<Path>>(path: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap().to_string());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     ffi::MachO_Utils::is_fat(&__cxx_s)
 }
 
 /// Check if the given file is a 64-bit Mach-O
 pub fn is_64<P: AsRef<Path>>(path: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap().to_string());
+    cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
     ffi::MachO_Utils::is_64(&__cxx_s)
 }
 

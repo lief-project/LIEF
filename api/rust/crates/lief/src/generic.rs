@@ -354,7 +354,7 @@ pub trait Binary {
     /// identifier (e.g., build ID, GUID).
     /// </div>
     fn load_debug_info(&mut self, path: &std::path::Path) -> Option<crate::DebugInfo<'_>> {
-        cxx::let_cxx_string!(__cxx_s = path.to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_os_str().as_encoded_bytes());
         into_optional(self.as_pin_mut_generic().load_debug_info(&__cxx_s))
     }
 }

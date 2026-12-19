@@ -31,7 +31,7 @@ impl FromFFI<ffi::PDB_DebugInfo> for DebugInfo<'_> {
 impl DebugInfo<'_> {
     /// Create a DebugInfo from a PDB file path
     pub fn from<P: AsRef<Path>>(path: P) -> Option<DebugInfo<'static>> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         into_optional(ffi::PDB_DebugInfo::from_file(&__cxx_s))
     }
 

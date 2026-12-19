@@ -130,7 +130,7 @@ impl DyldSharedCache {
 
     /// Find the [`Dylib`] whose [`Dylib::path`] matches the provided path.
     pub fn find_lib_from_path<P: AsRef<Path>>(&self, path: P) -> Option<Dylib<'_>> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         into_optional(self.ptr.find_lib_from_path(&__cxx_s))
     }
 
@@ -226,7 +226,7 @@ impl DyldSharedCache {
     /// function: [`crate::dsc::enable_cache`] or by setting the environment variable
     /// `DYLDSC_ENABLE_CACHE` to 1.
     pub fn enable_caching<P: AsRef<Path>>(&self, target_cache_dir: P) {
-        cxx::let_cxx_string!(__cxx_s = target_cache_dir.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = target_cache_dir.as_ref().as_os_str().as_encoded_bytes());
         self.ptr.enable_caching(&__cxx_s)
     }
 

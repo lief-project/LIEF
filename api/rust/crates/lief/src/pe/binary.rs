@@ -66,7 +66,7 @@ impl Binary {
 
     /// Parse from a filepath given as a string
     pub fn parse<P: AsRef<Path>>(path: P) -> Option<Self> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::PE_Binary::parse(&__cxx_s);
         if ffi.is_null() {
             return None;
@@ -77,7 +77,7 @@ impl Binary {
     /// Parse from a string file path and with a provided configuration
     pub fn parse_with_config<P: AsRef<Path>>(path: P, config: &ParserConfig) -> Option<Self> {
         let ffi_config = config.to_ffi();
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::PE_Binary::parse_with_config(&__cxx_s, &ffi_config);
         if ffi.is_null() {
             return None;
@@ -88,7 +88,7 @@ impl Binary {
     /// Parse a PE binary from a memory dump located at `path` that was mapped
     /// at the virtual address `addr`
     pub fn parse_from_dump<P: AsRef<Path>>(path: P, addr: u64) -> Option<Self> {
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::PE_Binary::parse_from_dump(&__cxx_s, addr);
         if ffi.is_null() {
             return None;
@@ -103,7 +103,7 @@ impl Binary {
         config: &ParserConfig,
     ) -> Option<Self> {
         let ffi_config = config.to_ffi();
-        cxx::let_cxx_string!(__cxx_s = path.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = path.as_ref().as_os_str().as_encoded_bytes());
         let ffi = ffi::PE_Binary::parse_from_dump_with_config(&__cxx_s, addr, &ffi_config);
         if ffi.is_null() {
             return None;
@@ -496,7 +496,7 @@ impl Binary {
 
     /// Write back the current PE binary into the file specified in parameter
     pub fn write<P: AsRef<Path>>(&mut self, output: P) {
-        cxx::let_cxx_string!(__cxx_s = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = output.as_ref().as_os_str().as_encoded_bytes());
         self.ptr.as_mut().unwrap().write(&__cxx_s);
     }
 
@@ -504,7 +504,7 @@ impl Binary {
     /// configuration provided in the second parameter.
     pub fn write_with_config<P: AsRef<Path>>(&mut self, output: P, config: Config) {
         let ffi_config = config.to_ffi();
-        cxx::let_cxx_string!(__cxx_s = output.as_ref().to_str().unwrap());
+        cxx::let_cxx_string!(__cxx_s = output.as_ref().as_os_str().as_encoded_bytes());
         self.ptr
             .as_mut()
             .unwrap()

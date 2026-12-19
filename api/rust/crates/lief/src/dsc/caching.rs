@@ -29,6 +29,6 @@ pub fn enable_cache() -> bool {
 
 /// Same behavior as [`enable_cache`] but with a user-provided cache directory
 pub fn enable_cache_from_dir<P: AsRef<Path>>(target_dir: P) -> bool {
-    cxx::let_cxx_string!(__cxx_s = target_dir.as_ref().to_str().unwrap());
+    cxx::let_cxx_string!(__cxx_s = target_dir.as_ref().as_os_str().as_encoded_bytes());
     ffi::dsc_enable_cache_from_dir(&__cxx_s)
 }

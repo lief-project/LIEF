@@ -503,6 +503,30 @@ fn test_contains_sections() {
     assert!(!elf.contains_sections(0, 1));
 }
 
+#[cfg(unix)]
+#[test]
+fn test_parse_path_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(std::ffi::OsStr::from_bytes(b"ls-\xff"));
+
+    if cfg!(target_os = "macos") {
+        assert!(lief::elf::Binary::parse(&path).is_none());
+        assert!(lief::Binary::parse(&path).is_none());
+        return;
+    }
+
+    std::fs::copy(
+        utils::get_elf_sample("ELF64_x86-64_binary_ls.bin").unwrap(),
+        &path,
+    )
+    .unwrap();
+
+    assert!(lief::elf::Binary::parse(&path).is_some());
+    assert!(matches!(lief::Binary::parse(&path), Some(Binary::ELF(_))));
+}
+
 #[test]
 fn test_executable_or_shared_library() {
     let kind = |name: &str| {
