@@ -702,8 +702,8 @@ void Parser::parse_code_info(uint32_t offset, Method& method) {
       /* offset */ offset + sizeof(details::code_item),
       /* size   */ codeitem->insns_size * sizeof(uint16_t)
   );
-  method.code_offset_ = offset + sizeof(details::code_item);
   if (bytecode != nullptr) {
+    method.code_offset_ = offset + sizeof(details::code_item);
     method.bytecode_ = {bytecode,
                         bytecode + codeitem->insns_size * sizeof(uint16_t)};
   }
