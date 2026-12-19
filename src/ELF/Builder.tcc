@@ -998,6 +998,10 @@ ok_error_t Builder::build_sections() {
 
       span<uint8_t> content = segment->writable_content();
       uint64_t rel_offset = section_headers_offset - segment->file_offset();
+      if (rel_offset >= content.size()) {
+        continue;
+      }
+
       LIEF_DEBUG("SHT found in {} - {:#010x} - [{:#010x}, {:#010x}]",
                  to_string(segment->type()), segment->virtual_address(),
                  segment->file_offset(), segment->file_offset() + content.size());

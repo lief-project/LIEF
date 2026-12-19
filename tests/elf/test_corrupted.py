@@ -188,6 +188,25 @@ def test_write_unreadable_content():
     assert 0 < len(built) < 0x10000
 
 
+def test_write_unreadable_segment():
+    """GHSA-fg6v-7w69-xjxm"""
+    elf = parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+    names = [section.name for section in elf.sections]
+    offset = elf.header.section_header_offset
+
+    # Stretch the last PT_LOAD over the section table and past the end of the
+    # file, so that its content can't be read
+    segment = elf.segments[3]
+    assert segment.type == lief.ELF.Segment.TYPE.LOAD
+    segment.physical_size = 0x1000
+    assert segment.file_offset < offset < segment.file_offset + segment.physical_size
+    assert len(segment.content) == 0
+
+    new = lief.ELF.parse(elf.write_to_bytes())
+    assert new is not None
+    assert [section.name for section in new.sections] == names
+
+
 @needs_linux
 @pytest.mark.private
 def test_corrupted_section_offset(tmp_path: Path):
