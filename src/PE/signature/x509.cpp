@@ -36,6 +36,7 @@
 #include "LIEF/PE/signature/OIDToString.hpp"
 #include "LIEF/PE/signature/RsaInfo.hpp"
 #include "LIEF/PE/signature/x509.hpp"
+#include "LIEF/PE/utils.hpp"
 
 #include "mbedtls_wraps.h"
 
@@ -374,68 +375,45 @@ std::unique_ptr<RsaInfo> x509::rsa_info() const {
   return nullptr;
 }
 
-std::vector<uint8_t> pkcs1_15_unpad(const std::vector<uint8_t>& input) {
-  // EB = 00 || BT || PS || 00 || D
-  if (input.size() < 10) {
-    return {};
+static bool check_pkcs1_15_digest(const std::vector<uint8_t>& input,
+                                  const std::vector<uint8_t>& hash,
+                                  ALGORITHMS algo) {
+  // EMSA-PKCS1-v1_5: 00 || 01 || at least eight FF bytes || 00 || digest.
+  if (input.size() < 11 || input[0] != 0 || input[1] != 1) {
+    return false;
   }
+  const auto separator = std::find_if(input.begin() + 2, input.end(),
+                                      [](uint8_t byte) { return byte != 0xff; });
 
-  // According to the RFC, the leading byte must be 0:
-  if (input[0] != 0x00) {
-    return {};
-  }
-  const uint8_t BT = input[1];
-  if (BT != 0 && BT != 1 && BT != 2) {
-    return {};
-  }
-
-  // We only support "1" type (signature)
-  if (BT != 1) {
-    return {};
-  }
-
-  auto padding_start = input.begin() + 2;
-  auto padding_end = std::find_if(padding_start, input.end(),
-                                  [](uint8_t x) { return x != 0xFF; });
-  if (padding_end == input.end()) {
-    return {};
-  }
-
-  auto content_start = padding_end + 1;
-  size_t content_size = input.size() - (content_start - input.begin());
-  if (content_start == input.end()) {
-    return {};
-  }
-
-  SpanStream stream(&*content_start, content_size);
-  ASN1Reader asn1r(stream);
-
+  if (separator == input.end() || *separator != 0 ||
+      separator - input.begin() < 10)
   {
-    auto res = asn1r.read_tag(MBEDTLS_ASN1_SEQUENCE | MBEDTLS_ASN1_CONSTRUCTED);
-    if (!res) {
-      return stream.content();
-    }
+    return false;
   }
 
-  /* digestAlgorithm DigestAlgorithmIdentifier */ {
-    auto res = asn1r.read_alg();
-    if (!res) {
-      return stream.content();
-    }
-
-    LIEF_DEBUG("PKCS1 1.5 padding - Algo: {}", *res);
+  const auto digest_start = separator + 1;
+  if (std::equal(digest_start, input.end(), hash.begin(), hash.end())) {
+    // Some historical Authenticode signatures contain the raw digest.
+    return true;
   }
 
-  /* digest Digest */ {
-    auto res = asn1r.read_octet_string();
-    if (!res) {
-      return stream.content();
-    }
-    LIEF_DEBUG("PKCS1 1.5 padding - Digest: {}", hex_dump(*res));
-    return *res;
+  if (digest_start == input.end()) {
+    return false;
   }
 
-  return stream.content();
+  SpanStream stream(&*digest_start, input.end() - digest_start);
+  ASN1Reader reader(stream);
+  auto sequence =
+      reader.read_tag(MBEDTLS_ASN1_SEQUENCE | MBEDTLS_ASN1_CONSTRUCTED);
+  if (!sequence || *sequence != stream.size() - stream.pos()) {
+    return false;
+  }
+  auto digest_algorithm = reader.read_alg();
+  if (!digest_algorithm || algo_from_oid(*digest_algorithm) != algo) {
+    return false;
+  }
+  auto digest = reader.read_octet_string();
+  return digest && *digest == hash && stream.pos() == stream.size();
 }
 
 bool x509::check_signature(const std::vector<uint8_t>& hash,
@@ -454,65 +432,38 @@ bool x509::check_signature(const std::vector<uint8_t>& hash,
   };
 
   auto it_md = LIEF2MBED_MD.find(algo);
-  if (it_md == LIEF2MBED_MD.end()) {
-    LIEF_ERR("Unsupported algorithm {}", to_string(algo));
+  if (it_md == LIEF2MBED_MD.end() || hash.empty() || signature.empty()) {
     return false;
   }
   mbedtls_pk_context& ctx = x509_cert_->pk;
-  int ret = mbedtls_pk_verify(&ctx,
-                              /* MD_HASH_ALGO       */ it_md->second,
-                              /* Input Hash         */ hash.data(), hash.size(),
-                              /* Signature provided */ signature.data(),
-                              signature.size());
-
-  /* If the verification failed with mbedtls_pk_verify it
-   * does not necessarily mean that the signatures don't match.
-   *
-   * For RSA public-key scheme, mbedtls encodes the hash with
-   * rsa_rsassa_pkcs1_v15_encode() so that it expands the hash value with encoded
-   * data. On some samples, this encoding failed.
-   *
-   * In the approach below, we manually decrypt and unpad the output of the
-   * DEC(signature) as defined in the RFC #2313
-   */
-  if (ret != 0) {
-    if (mbedtls_pk_get_type(&ctx) == MBEDTLS_PK_RSA) {
-      size_t bitlen = mbedtls_pk_get_bitlen(&ctx);
-      if ((bitlen * 8) < 100 || (bitlen * 8) > 2048llu * 10) {
-        LIEF_INFO("Invalid RSA key length ({} bits)", bitlen * 8);
-        return false;
-      }
-      std::vector<uint8_t> decrypted(bitlen);
-      mbedtls_rsa_context ctx_rsa;
-      rsa_from_pk(&ctx, &ctx_rsa);
-
-      int ret_rsa_public =
-          mbedtls_rsa_public(&ctx_rsa, signature.data(), decrypted.data());
-      mbedtls_rsa_free(&ctx_rsa);
-
-      if (ret_rsa_public != 0) {
-        std::string strerr(1024, 0);
-        mbedtls_strerror(ret_rsa_public, const_cast<char*>(strerr.data()),
-                         strerr.size());
-        LIEF_INFO("RSA public key operation failed: '{}'", strerr);
-        return false;
-      }
-
-      std::vector<uint8_t> unpadded = pkcs1_15_unpad(decrypted);
-
-      if (unpadded == hash) {
-        return true;
-      }
-    }
-    if (ret != 0) {
-      std::string strerr(1024, 0);
-      mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-      LIEF_INFO("decrypt() failed with error: '{}'", strerr);
-      return false;
-    }
+  const int ret = mbedtls_pk_verify(&ctx, it_md->second, hash.data(), hash.size(),
+                                    signature.data(), signature.size());
+  if (ret == 0) {
     return true;
   }
-  return true;
+
+  // Accept the historical raw digest and DigestInfo with omitted parameters.
+  // The RSA primitive reads exactly the modulus width from the input buffer.
+  if (mbedtls_pk_get_type(&ctx) == MBEDTLS_PK_RSA) {
+    const size_t key_size = (mbedtls_pk_get_bitlen(&ctx) + 7) / 8;
+    if (signature.size() != key_size) {
+      return false;
+    }
+    std::vector<uint8_t> decrypted(key_size);
+    mbedtls_rsa_context rsa;
+    const int init = rsa_from_pk(&ctx, &rsa);
+    const bool verified = init == 0 && mbedtls_rsa_public(&rsa, signature.data(),
+                                                          decrypted.data()) == 0;
+    mbedtls_rsa_free(&rsa);
+    if (verified && check_pkcs1_15_digest(decrypted, hash, algo)) {
+      return true;
+    }
+  }
+
+  std::array<char, 256> error{};
+  mbedtls_strerror(ret, error.data(), error.size());
+  LIEF_INFO("Signature verification failed: '{}'", error.data());
+  return false;
 }
 
 
