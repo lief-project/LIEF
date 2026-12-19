@@ -638,6 +638,7 @@ def test_ms_counter_signature():
     assert len(signers) == 1
 
     signer = signers[0]
+    assert signer.cert is not None
     assert signer.version == 1
     assert signer.digest_algorithm == lief.PE.ALGORITHMS.SHA_256
     assert signer.encryption_algorithm == lief.PE.ALGORITHMS.SHA_256_RSA
@@ -659,6 +660,101 @@ def test_ms_counter_signature():
 
     unauth_attrs = signer.unauthenticated_attributes
     assert len(unauth_attrs) == 0
+
+
+@pytest.mark.parametrize(
+    ("sample", "attribute_type"),
+    [
+        ("PE/AppVClient.exe", lief.PE.Attribute.TYPE.MS_COUNTER_SIGN),
+        ("PE/jar.exe", lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE),
+        (
+            # The countersignature holds the digest without a DigestInfo
+            "PE/res/4bfaa99393f635cd05d91a64de73edb5639412c129e049f0fe34f88517a10fc6.neut",
+            lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE,
+        ),
+    ],
+)
+def test_timestamp_verification(sample, attribute_type):
+    VERIFICATION_FLAGS = lief.PE.Signature.VERIFICATION_FLAGS
+    VERIFICATION_CHECKS = lief.PE.Signature.VERIFICATION_CHECKS
+
+    signature = parse_pe(sample).signatures[0]
+    assert signature.check() == VERIFICATION_FLAGS.OK
+    assert (
+        signature.check(VERIFICATION_CHECKS.LIFETIME_SIGNING)
+        == VERIFICATION_FLAGS.CERT_EXPIRED
+    )
+
+    timestamp = signature.signers[0].get_unauth_attribute(attribute_type)
+    if isinstance(timestamp, lief.PE.MsCounterSign):
+        timestamp_signer = timestamp.signers[0]
+    else:
+        assert isinstance(timestamp, lief.PE.PKCS9CounterSignature)
+        timestamp_signer = timestamp.signer
+
+    encoded = bytearray(signature.raw_der)
+    assert encoded.count(timestamp_signer.encrypted_digest) == 1
+
+    # Corrupt the digest
+    offset = encoded.index(timestamp_signer.encrypted_digest)
+    encoded[offset] ^= 1
+
+    invalid_timestamp = lief.PE.Signature.parse(list(encoded))
+    assert invalid_timestamp is not None
+    assert invalid_timestamp.check() == VERIFICATION_FLAGS.CERT_EXPIRED
+    assert (
+        invalid_timestamp.check(VERIFICATION_CHECKS.SKIP_CERT_TIME)
+        == VERIFICATION_FLAGS.OK
+    )
+
+
+@pytest.mark.private
+def test_timestamp_signer_subject_key_identifier():
+    updated = lief.PE.Signature.parse(
+        get_sample("private/pkcs7/AppVClient_updated.p7b")
+    )
+    assert updated is not None
+
+    timestamp = updated.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.MS_COUNTER_SIGN
+    )
+    assert isinstance(timestamp, lief.PE.MsCounterSign)
+
+    assert timestamp.signers[0].version == 3
+    assert timestamp.signers[0].cert is not None
+    assert updated.check() == lief.PE.Signature.VERIFICATION_FLAGS.OK
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "PE/24e3ea78835748c9995e0d0c64f4f6bd3a0ca1b495b61a601703eb19b8c27f95.pe",
+        "PE/abdce8577b46e4e23346f06ba8b9ab05cf47e92aec7e615c04436301355cd86d.pe",
+    ],
+)
+def test_timestamp_after_certificate_expiration(sample):
+    VERIFICATION_FLAGS = lief.PE.Signature.VERIFICATION_FLAGS
+    VERIFICATION_CHECKS = lief.PE.Signature.VERIFICATION_CHECKS
+
+    signature = parse_pe(sample).signatures[0]
+
+    signer = signature.signers[0]
+    assert signer.cert is not None
+
+    timestamp = signer.get_unauth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE
+    )
+    assert isinstance(timestamp, lief.PE.PKCS9CounterSignature)
+
+    signing_time = timestamp.signer.get_auth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_SIGNING_TIME
+    )
+    assert isinstance(signing_time, lief.PE.PKCS9SigningTime)
+
+    assert signing_time.time > signer.cert.valid_to
+
+    assert signature.check() == VERIFICATION_FLAGS.CERT_EXPIRED
+    assert signature.check(VERIFICATION_CHECKS.SKIP_CERT_TIME) == VERIFICATION_FLAGS.OK
 
 
 @pytest.mark.private

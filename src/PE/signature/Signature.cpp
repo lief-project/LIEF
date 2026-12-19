@@ -12,6 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
+
 #include "logging.hpp"
 
 #include "mbedtls_wraps.h"
@@ -23,6 +25,7 @@
 #include "LIEF/PE/signature/Signature.hpp"
 
 #include "LIEF/PE/signature/Attribute.hpp"
+#include "LIEF/PE/signature/PKCS9TSTInfo.hpp"
 #include "LIEF/PE/signature/RsaInfo.hpp"
 #include "LIEF/PE/signature/SpcIndirectData.hpp"
 #include "LIEF/PE/signature/attributes.hpp"
@@ -32,9 +35,7 @@
 #include <mbedtls/private/sha256.h>
 #include <mbedtls/private/sha512.h>
 
-#include "frozen.hpp"
 #include "internal_utils.hpp"
-
 
 namespace LIEF::PE {
 
@@ -46,141 +47,194 @@ Signature::Signature(Signature&&) = default;
 Signature& Signature::operator=(Signature&&) = default;
 
 
-inline std::string time_to_string(const x509::date_t& date) {
-  return fmt::format("{:d}/{:02d}/{:02d} - {:02d}:{:02d}:{:02d}", date[0], date[1],
-                     date[2], date[3], date[4], date[5]);
-}
+using Flags = Signature::VERIFICATION_FLAGS;
 
-std::string Signature::flag_to_string(Signature::VERIFICATION_FLAGS flag) {
-  CONST_MAP(VERIFICATION_FLAGS, const char*, 13)
-  enumStrings{
-      {Signature::VERIFICATION_FLAGS::OK, "OK"},
-      {Signature::VERIFICATION_FLAGS::INVALID_SIGNER, "INVALID_SIGNER"},
-      {Signature::VERIFICATION_FLAGS::UNSUPPORTED_ALGORITHM,
-       "UNSUPPORTED_ALGORITHM"},
-      {Signature::VERIFICATION_FLAGS::INCONSISTENT_DIGEST_ALGORITHM,
-       "INCONSISTENT_DIGEST_ALGORITHM"},
-      {Signature::VERIFICATION_FLAGS::CERT_NOT_FOUND, "CERT_NOT_FOUND"},
-      {Signature::VERIFICATION_FLAGS::CORRUPTED_CONTENT_INFO,
-       "CORRUPTED_CONTENT_INFO"},
-      {Signature::VERIFICATION_FLAGS::CORRUPTED_AUTH_DATA, "CORRUPTED_AUTH_DATA"},
-      {Signature::VERIFICATION_FLAGS::MISSING_PKCS9_MESSAGE_DIGEST,
-       "MISSING_PKCS9_MESSAGE_DIGEST"},
-      {Signature::VERIFICATION_FLAGS::BAD_DIGEST, "BAD_DIGEST"},
-      {Signature::VERIFICATION_FLAGS::BAD_SIGNATURE, "BAD_SIGNATURE"},
-      {Signature::VERIFICATION_FLAGS::NO_SIGNATURE, "NO_SIGNATURE"},
-      {Signature::VERIFICATION_FLAGS::CERT_EXPIRED, "CERT_EXPIRED"},
-      {Signature::VERIFICATION_FLAGS::CERT_FUTURE, "CERT_FUTURE"},
+/// Check whether algorithm used by \p signer and \p cert are compatibles
+static bool signature_algorithm_matches(const SignerInfo& signer,
+                                        const x509& cert) {
+  using ALGO = ALGORITHMS;
+  using KTy = x509::KEY_TYPES;
+
+  // clang-format off
+  static constexpr std::array RSA = {
+      std::make_pair(ALGO::MD5,     ALGO::MD5_RSA),
+      std::make_pair(ALGO::SHA_1,   ALGO::SHA1_RSA),
+      std::make_pair(ALGO::SHA_256, ALGO::SHA_256_RSA),
+      std::make_pair(ALGO::SHA_384, ALGO::SHA_384_RSA),
+      std::make_pair(ALGO::SHA_512, ALGO::SHA_512_RSA),
   };
-  const auto it = enumStrings.find(flag);
-  return it == enumStrings.end() ? "UNDEFINED" : it->second;
+
+  static constexpr std::array EC = {
+      std::make_pair(ALGO::SHA_1,   ALGO::SHA1_ECDSA),
+      std::make_pair(ALGO::SHA_256, ALGO::SHA_256_ECDSA),
+      std::make_pair(ALGO::SHA_384, ALGO::SHA_384_ECDSA),
+      std::make_pair(ALGO::SHA_512, ALGO::SHA_512_ECDSA),
+  };
+  // clang-format on
+
+  const ALGO algorithm = signer.encryption_algorithm();
+  const auto pair = std::make_pair(signer.digest_algorithm(), algorithm);
+
+  switch (cert.key_type()) {
+    case KTy::RSA:
+    {
+      if (algorithm == ALGO::RSA) {
+        return true;
+      }
+      return std::find(std::begin(RSA), std::end(RSA), pair) != std::end(RSA);
+    }
+
+    case KTy::ECKEY:
+    case KTy::ECDSA:
+    {
+      if (algorithm == ALGO::EC) {
+        return true;
+      }
+      return std::find(std::begin(EC), std::end(EC), pair) != std::end(EC);
+    }
+    default: return false;
+  }
 }
 
-Signature::VERIFICATION_FLAGS
-    verify_ts_counter_signature(const SignerInfo& signer,
-                                const PKCS9CounterSignature& cs,
-                                Signature::VERIFICATION_CHECKS checks) {
-  LIEF_DEBUG("PKCS #9 Counter signature found");
-  Signature::VERIFICATION_FLAGS flags = Signature::VERIFICATION_FLAGS::OK;
-  const SignerInfo& cs_signer = cs.signer();
-  if (cs_signer.cert() == nullptr) {
-    LIEF_WARN("Failed to find x509 certificate for counter signature's signer");
-    return flags | Signature::VERIFICATION_FLAGS::CERT_NOT_FOUND;
-  }
-  const x509& cs_cert = *cs_signer.cert();
-  const SignerInfo::encrypted_digest_t& cs_enc_digest =
-      cs_signer.encrypted_digest();
-
-  std::vector<uint8_t> cs_auth_data = as_vector(cs_signer.raw_auth_data());
-  // According to the RFC:
-  //
-  // "[...] The Attributes value's tag is SET OF, and the DER encoding of
-  // the SET OF tag, rather than of the IMPLICIT [0] tag [...]"
-  cs_auth_data[0] = /* SET OF */ 0x31;
-  const ALGORITHMS cs_digest_algo = cs_signer.digest_algorithm();
-  const std::vector<uint8_t>& cs_hash =
-      Signature::hash(cs_auth_data, cs_digest_algo);
-  LIEF_DEBUG("Signed data digest: {}", hex_dump(cs_hash));
-  bool check_sig = cs_cert.check_signature(cs_hash, cs_enc_digest, cs_digest_algo);
-
-  if (!check_sig) {
-    LIEF_WARN("Authenticated signature (counter signature) mismatch");
-    // return flags | VERIFICATION_FLAGS::BAD_SIGNATURE;
+/// Verify the authenticated data associated with the given \p signer
+static Flags
+    verify_authenticated_attributes(const SignerInfo& signer, const x509& cert,
+                                    const std::vector<uint8_t>& content_digest,
+                                    std::string_view expected_type,
+                                    bool require_content_type = true) {
+  const span<const uint8_t> raw = signer.raw_auth_data();
+  if (raw.empty()) {
+    return Flags::CORRUPTED_AUTH_DATA;
   }
 
+  const ContentType* type = nullptr;
+  const PKCS9MessageDigest* digest = nullptr;
 
-  /* According to Microsoft documentation:
-   * The Authenticode timestamp SignerInfo structure contains the following
-   * authenticated attributes values:
-   * 1. ContentType (1.2.840.113549.1.9.3) is set to PKCS #7 Data
-   * (1.2.840.113549.1.7.1).
-   * 2. Signing Time (1.2.840.113549.1.9.5) is set to the UTC time of timestamp
-   * generation time.
-   * 3. Message Digest (1.2.840.113549.1.9.4) is set to the hash value of the
-   *    SignerInfo structure's encryptedDigest value. The hash algorithm that
-   *    is used to calculate the hash value is the same as that specified in the
-   *    SignerInfo structure’s digestAlgorithm value of the timestamp.
-   */
+  for (const Attribute& attr : signer.authenticated_attributes()) {
+    if (const auto* content_type = attr.cast<ContentType>()) {
+      if (type != nullptr || content_type->oid() != expected_type) {
+        return Flags::CORRUPTED_AUTH_DATA;
+      }
+      type = content_type;
+    }
 
-  // Verify 1.
-  const auto* content_type_data = static_cast<const ContentType*>(
-      cs_signer.get_auth_attribute(Attribute::TYPE::CONTENT_TYPE)
-  );
-  if (content_type_data == nullptr) {
-    LIEF_WARN("Missing ContentType in authenticated attributes in the counter "
-              "signature's signer");
-    return flags | Signature::VERIFICATION_FLAGS::INVALID_SIGNER;
+    if (const auto* message_digest = attr.cast<PKCS9MessageDigest>()) {
+      if (digest != nullptr) {
+        return Flags::CORRUPTED_AUTH_DATA;
+      }
+      digest = message_digest;
+    }
   }
 
-  if (content_type_data->oid() != /* PKCS #7 Data */ "1.2.840.113549.1.7.1") {
-    LIEF_WARN("Bad OID for ContentType in authenticated attributes in the counter "
-              "signature's signer ({})",
-              content_type_data->oid());
-    return flags | Signature::VERIFICATION_FLAGS::INVALID_SIGNER;
+  if (type == nullptr && require_content_type) {
+    return Flags::CORRUPTED_AUTH_DATA;
   }
 
-  // Verify 3.
-  const auto* message_dg = static_cast<const PKCS9MessageDigest*>(
-      cs_signer.get_auth_attribute(Attribute::TYPE::PKCS9_MESSAGE_DIGEST)
-  );
-  if (message_dg == nullptr) {
-    LIEF_WARN("Missing MessageDigest in authenticated attributes in the counter "
-              "signature's signer");
-    return flags | Signature::VERIFICATION_FLAGS::INVALID_SIGNER;
-  }
-  const std::vector<uint8_t>& dg_value = as_vector(message_dg->digest());
-  const std::vector<uint8_t> dg_cs_hash =
-      Signature::hash(signer.encrypted_digest(), cs_digest_algo);
-  if (dg_value != dg_cs_hash) {
-    LIEF_WARN("MessageDigest mismatch with Hash(signer ED)");
-    return flags | Signature::VERIFICATION_FLAGS::INVALID_SIGNER;
+  if (digest == nullptr) {
+    return Flags::MISSING_PKCS9_MESSAGE_DIGEST;
   }
 
-  /*
-   * Verify that signing's time is valid within the signer's certificate
-   * validity window.
-   */
-  const auto* signing_time = static_cast<const PKCS9SigningTime*>(
-      cs_signer.get_auth_attribute(Attribute::TYPE::PKCS9_SIGNING_TIME)
-  );
-  if (signing_time != nullptr &&
-      !is_true(checks & Signature::VERIFICATION_CHECKS::SKIP_CERT_TIME))
+  if (!std::equal(digest->digest().begin(), digest->digest().end(),
+                  content_digest.begin(), content_digest.end()))
   {
-    LIEF_DEBUG("PKCS #9 signing time found");
-    PKCS9SigningTime::time_t time = signing_time->time();
-    if (!x509::check_time(time, cs_cert.valid_to())) {
-      LIEF_WARN("Signing time: {} is above the certificate validity: {}",
-                time_to_string(time), time_to_string(cs_cert.valid_to()));
-      return flags | Signature::VERIFICATION_FLAGS::CERT_EXPIRED;
-    }
+    return Flags::BAD_DIGEST;
+  }
 
-    if (!x509::check_time(cs_cert.valid_from(), time)) {
-      LIEF_WARN("Signing time: {} is below the certificate validity: {}",
-                time_to_string(time), time_to_string(cs_cert.valid_to()));
-      return flags | Signature::VERIFICATION_FLAGS::CERT_FUTURE;
+  // CMS signs the SET OF encoding of SignedAttributes.
+  std::vector<uint8_t> encoded_set = as_vector(raw);
+  encoded_set.front() = 0x31;
+
+  const std::vector<uint8_t> hash =
+      Signature::hash(encoded_set, signer.digest_algorithm());
+
+  if (hash.empty()) {
+    return Flags::BAD_SIGNATURE;
+  }
+
+  if (!cert.check_signature(hash, signer.encrypted_digest(),
+                            signer.digest_algorithm()))
+  {
+    return Flags::BAD_SIGNATURE;
+  }
+
+  return Flags::OK;
+}
+
+inline bool within_validity(const x509& cert, const x509::date_t& time,
+                            bool fractional) {
+  if (time < cert.valid_from()) {
+    return false;
+  }
+
+  const x509::date_t not_after = cert.valid_to();
+  if (fractional) {
+    return time < not_after;
+  }
+
+  return time <= not_after;
+}
+
+static bool timestamp_time_is_valid(const x509::date_t& time, bool fractional,
+                                    const x509& signer,
+                                    const x509& timestamp_signer) {
+  // id-kp-timeStamping
+  static constexpr auto OID_TIMESTAMPING = "1.3.6.1.5.5.7.3.8";
+
+  const std::vector<oid_t>& eku = timestamp_signer.ext_key_usage();
+  if (std::find(eku.begin(), eku.end(), OID_TIMESTAMPING) == eku.end() ||
+      x509::time_is_future(time))
+  {
+    return false;
+  }
+
+  return within_validity(signer, time, fractional) &&
+         within_validity(timestamp_signer, time, fractional);
+}
+
+static bool check_pkcs9_countersignature(const SignerInfo& signer,
+                                         const x509& cert,
+                                         const PKCS9CounterSignature& timestamp) {
+  const SignerInfo& tsa = timestamp.signer();
+  const x509* tsa_cert = tsa.cert();
+
+  if (tsa_cert == nullptr || !signature_algorithm_matches(tsa, *tsa_cert)) {
+    return false;
+  }
+
+  const PKCS9SigningTime* signing_time = nullptr;
+  for (const Attribute& attr : tsa.authenticated_attributes()) {
+    if (const auto* time = attr.cast<PKCS9SigningTime>()) {
+      if (signing_time != nullptr) {
+        return false;
+      }
+      signing_time = time;
     }
   }
-  return flags;
+
+  if (signing_time == nullptr) {
+    return false;
+  }
+
+  const bool ts_valid =
+      timestamp_time_is_valid(signing_time->time(), /*fractional=*/false, cert,
+                              *tsa_cert);
+
+  if (!ts_valid) {
+    return false;
+  }
+
+  const std::vector<uint8_t> digest =
+      Signature::hash(signer.encrypted_digest(), tsa.digest_algorithm());
+
+  if (digest.empty()) {
+    return false;
+  }
+
+  static constexpr auto PKCS7_DATA = "1.2.840.113549.1.7.1";
+  const Flags F =
+      verify_authenticated_attributes(tsa, *tsa_cert, digest, PKCS7_DATA,
+                                      /*require_content_type=*/false);
+  return F == Flags::OK;
 }
 
 
@@ -300,127 +354,118 @@ Signature::VERIFICATION_FLAGS Signature::check(VERIFICATION_CHECKS checks) const
     LIEF_WARN("Failed to find certificate for issuer {}", signer.issuer());
     return flags | VERIFICATION_FLAGS::CERT_NOT_FOUND;
   }
+
   const x509& cert = *signer.cert();
-  const SignerInfo::encrypted_digest_t& enc_digest = signer.encrypted_digest();
 
-  /*
-   * Check the following condition:
-   *  "The signing certificate must contain either the extended key usage (EKU)
-   *   value for code signing, or the entire certificate chain must contain no
-   *   EKUs. The following is the EKU value for code signing"
-   */
-  // TODO(romain)
-
-  /*
-   * Verify certificate validity
-   */
-
-  if (content_info_start_ == 0 || content_info_end_ == 0) {
-    return flags | VERIFICATION_FLAGS::CORRUPTED_CONTENT_INFO;
+  if (!signature_algorithm_matches(signer, cert)) {
+    LIEF_WARN("Signature algorithm {} does not match the signer digest or key",
+              to_string(signer.encryption_algorithm()));
+    return VERIFICATION_FLAGS::UNSUPPORTED_ALGORITHM;
   }
 
-  if (original_raw_signature_.empty()) {
-    LIEF_WARN("Original raw signature is empty");
-    return flags | VERIFICATION_FLAGS::CORRUPTED_CONTENT_INFO;
+  const bool content_info_valid =
+      content_info_start_ < content_info_end_ &&
+      content_info_end_ <= original_raw_signature_.size();
+
+  if (!content_info_valid) {
+    return VERIFICATION_FLAGS::CORRUPTED_CONTENT_INFO;
   }
 
-  std::vector<uint8_t> raw_content_info = {
-      original_raw_signature_.begin() + content_info_start_,
-      original_raw_signature_.begin() + content_info_end_
-  };
+  const std::vector<uint8_t> content_digest =
+      hash(original_raw_signature_.data() + content_info_start_,
+           content_info_end_ - content_info_start_, digest_algo);
 
-  const std::vector<uint8_t> content_info_hash =
-      Signature::hash(raw_content_info, digest_algo);
-
-
-  // Copy authenticated attributes
-  SignerInfo::it_const_attributes_t auth_attrs = signer.authenticated_attributes();
-  if (!auth_attrs.empty()) {
-
-    std::vector<uint8_t> auth_data = signer.raw_auth_data_;
-    // According to the RFC:
-    //
-    // "[...] The Attributes value's tag is SET OF, and the DER encoding of
-    // the SET OF tag, rather than of the IMPLICIT [0] tag [...]"
-    auth_data[0] = /* SET OF */ 0x31;
-
-    const std::vector<uint8_t> auth_attr_hash =
-        Signature::hash(auth_data, digest_algo);
-    LIEF_DEBUG("Authenticated attribute digest: {}", hex_dump(auth_attr_hash));
-    bool check_sig = cert.check_signature(auth_attr_hash, enc_digest, digest_algo);
-
-    if (!check_sig) {
-      LIEF_WARN("Authenticated signature mismatch");
-      return flags | VERIFICATION_FLAGS::BAD_SIGNATURE;
-    }
-
-    // Check that content_info_hash matches pkcs9-message-digest
-    auto it_pkcs9_digest =
-        std::find_if(auth_attrs.begin(), auth_attrs.end(),
-                     [](const Attribute& attr) {
-                       return attr.type() == Attribute::TYPE::PKCS9_MESSAGE_DIGEST;
-                     });
-
-    if (it_pkcs9_digest == auth_attrs.end()) {
-      LIEF_WARN("Missing authenticated attribute 'pkcs9-message-digest'");
-      return flags | VERIFICATION_FLAGS::MISSING_PKCS9_MESSAGE_DIGEST;
-    }
-
-    const auto& digest_attr =
-        static_cast<const PKCS9MessageDigest&>(*it_pkcs9_digest);
-    LIEF_DEBUG("PKCS9 message digest:\n  {}\n  {}", hex_dump(digest_attr.digest()),
-               hex_dump(content_info_hash));
-    if (as_vector(digest_attr.digest()) != content_info_hash) {
-      return flags | VERIFICATION_FLAGS::BAD_DIGEST;
-    }
-  } else {
-    /*
-     * If there is no authenticated attributes, then the encrypted digested should
-     * match ENC(content_info_hash)
-     */
-    if (!cert.check_signature(content_info_hash, enc_digest, digest_algo)) {
-      return flags | VERIFICATION_FLAGS::BAD_SIGNATURE;
-    }
+  if (content_digest.empty()) {
+    return VERIFICATION_FLAGS::UNSUPPORTED_ALGORITHM;
   }
 
-  /*
-   * CounterSignature Checks
-   */
-  const auto* counter = static_cast<const PKCS9CounterSignature*>(
-      signer.get_unauth_attribute(Attribute::TYPE::PKCS9_COUNTER_SIGNATURE)
-  );
-  bool has_ms_counter_sig =
-      signer.get_unauth_attribute(Attribute::TYPE::MS_COUNTER_SIGN) != nullptr;
+  if (!signer.raw_auth_data().empty()) {
+    Flags attr_result =
+        verify_authenticated_attributes(signer, cert, content_digest,
+                                        SpcIndirectData::SPC_INDIRECT_DATA_OBJID);
 
-  bool timeless_signature = false;
-  if (counter != nullptr) {
-    VERIFICATION_FLAGS cs_flags =
-        verify_ts_counter_signature(signer, *counter, checks);
-    if (cs_flags == VERIFICATION_FLAGS::OK) {
-      timeless_signature = true;
+    if (attr_result != VERIFICATION_FLAGS::OK) {
+      return attr_result;
     }
-  } else if (has_ms_counter_sig) {
-    timeless_signature = true;
+  } else if (!cert.check_signature(content_digest, signer.encrypted_digest(),
+                                   digest_algo))
+  {
+    return VERIFICATION_FLAGS::BAD_SIGNATURE;
   }
-  bool should_check_cert_time =
-      !timeless_signature ||
-      is_true(checks & VERIFICATION_CHECKS::LIFETIME_SIGNING);
+
   if (is_true(checks & VERIFICATION_CHECKS::SKIP_CERT_TIME)) {
-    should_check_cert_time = false;
+    return VERIFICATION_FLAGS::OK;
   }
-  if (should_check_cert_time) {
-    /*
-     * Verify certificate validity periods
-     */
-    if (x509::time_is_past(cert.valid_to())) {
-      return flags | VERIFICATION_FLAGS::CERT_EXPIRED;
+
+  if (x509::time_is_future(cert.valid_from())) {
+    return VERIFICATION_FLAGS::CERT_FUTURE;
+  }
+
+  if (!x509::time_is_past(cert.valid_to())) {
+    return VERIFICATION_FLAGS::OK;
+  }
+
+  if (is_true(checks & VERIFICATION_CHECKS::LIFETIME_SIGNING)) {
+    return VERIFICATION_FLAGS::CERT_EXPIRED;
+  }
+
+  for (const Attribute& attr : signer.unauthenticated_attributes()) {
+    if (const auto* counter = attr.cast<PKCS9CounterSignature>()) {
+      if (check_pkcs9_countersignature(signer, cert, *counter)) {
+        return VERIFICATION_FLAGS::OK;
+      }
     }
 
-    if (x509::time_is_future(cert.valid_from())) {
-      return flags | VERIFICATION_FLAGS::CERT_FUTURE;
+    const auto* counter = attr.cast<MsCounterSign>();
+    if (counter == nullptr) {
+      continue;
+    }
+
+    const auto* info = counter->content_info().value().cast<PKCS9TSTInfo>();
+    const auto ts_signers = counter->signers();
+    if (info == nullptr || ts_signers.size() != 1) {
+      continue;
+    }
+
+    const SignerInfo& tsa = *ts_signers.begin();
+    const x509* tsa_cert = tsa.cert();
+    if (tsa_cert == nullptr) {
+      continue;
+    }
+
+    if (tsa.digest_algorithm() != counter->digest_algorithm()) {
+      continue;
+    }
+
+    if (!signature_algorithm_matches(tsa, *tsa_cert)) {
+      continue;
+    }
+
+    if (!timestamp_time_is_valid(info->generation_time(),
+                                 info->has_fractional_seconds(), cert, *tsa_cert))
+    {
+      continue;
+    }
+
+    const std::vector<uint8_t> imprint =
+        hash(signer.encrypted_digest(), info->imprint_algorithm());
+
+    if (imprint.empty() || imprint != as_vector(info->message_imprint())) {
+      continue;
+    }
+
+    if (const std::vector<uint8_t> digest =
+            hash(info->encoded_content(), tsa.digest_algorithm());
+        !digest.empty())
+    {
+      Flags F = verify_authenticated_attributes(tsa, *tsa_cert, digest,
+                                                PKCS9TSTInfo::PKCS9_TSTINFO_OBJID);
+      if (F == VERIFICATION_FLAGS::OK) {
+        return F;
+      }
     }
   }
-  return flags;
+  return VERIFICATION_FLAGS::CERT_EXPIRED;
 }
 
 

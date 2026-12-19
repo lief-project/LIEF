@@ -208,9 +208,9 @@ void create<Signature>(nb::module_& m) {
 
           5. If they are Authenticated attributes, check that a PKCS9_MESSAGE_DIGEST (:class:`lief.PE.PKCS9MessageDigest`) attribute exists
              and that its value matches hash of ContentInfo
-          6. Check the validity of the PKCS #9 counter signature if present
-          7. If the signature doesn't embed a signing-time in the counter signature, check the certificate
-             validity. (See :attr:`lief.PE.Signature.VERIFICATION_CHECKS.LIFETIME_SIGNING` and :attr:`lief.PE.Signature.VERIFICATION_CHECKS.SKIP_CERT_TIME`)
+          6. Verify a PKCS #9 or RFC 3161 timestamp's signature and its binding to the primary signature before using its time.
+          7. Check the signer certificate's validity period at the verified timestamp or at the current time.
+             See :attr:`lief.PE.Signature.VERIFICATION_CHECKS.LIFETIME_SIGNING` and :attr:`lief.PE.Signature.VERIFICATION_CHECKS.SKIP_CERT_TIME`.
 
           See: :class:`lief.PE.Signature.VERIFICATION_CHECKS` to tweak the behavior
 

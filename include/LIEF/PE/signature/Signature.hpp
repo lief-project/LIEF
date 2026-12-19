@@ -51,6 +51,12 @@ class LIEF_API Signature : public Object {
     return hash(input.data(), input.size(), algo);
   }
 
+  static std::vector<uint8_t> hash(LIEF::span<const uint8_t> input,
+                                   ALGORITHMS algo) {
+    return hash(input.data(), input.size(), algo);
+  }
+
+
   static std::vector<uint8_t> hash(const uint8_t* buffer, size_t size,
                                    ALGORITHMS algo);
 
@@ -85,11 +91,6 @@ class LIEF_API Signature : public Object {
     CERT_FUTURE                   = 1 << 11,
     // clang-format on
   };
-
-  /// Convert a verification flag into a human-readable representation.
-  /// e.g VERIFICATION_FLAGS.BAD_DIGEST | VERIFICATION_FLAGS.BAD_SIGNATURE |
-  /// VERIFICATION_FLAGS.CERT_EXPIRED
-  static std::string flag_to_string(VERIFICATION_FLAGS flag);
 
   /// Flags to tweak the verification process of the signature
   ///
@@ -199,11 +200,11 @@ class LIEF_API Signature : public Object {
   /// 5. If authenticated attributes are present, check that a PKCS9_MESSAGE_DIGEST
   /// attribute exists
   ///    and that its value matches hash of ContentInfo
-  /// 6. Check the validity of the PKCS #9 counter signature if present
-  /// 7. If the signature doesn't embed a signing-time in the counter signature,
-  /// check the certificate
-  ///    validity. (See LIEF::PE::Signature::VERIFICATION_CHECKS::LIFETIME_SIGNING
-  ///    and LIEF::PE::Signature::VERIFICATION_CHECKS::SKIP_CERT_TIME)
+  /// 6. Check that a PKCS #9 or RFC 3161 timestamp is signed by its timestamp
+  ///    certificate and binds to the primary signature before using its time.
+  /// 7. Check the signer certificate's validity period at the verified timestamp
+  ///    or at the current time. See VERIFICATION_CHECKS::LIFETIME_SIGNING and
+  ///    VERIFICATION_CHECKS::SKIP_CERT_TIME.
   ///
   /// See: LIEF::PE::Signature::VERIFICATION_CHECKS to tweak the behavior
   VERIFICATION_FLAGS
