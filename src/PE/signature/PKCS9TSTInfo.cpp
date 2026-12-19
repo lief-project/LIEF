@@ -13,12 +13,29 @@
  * limitations under the License.
  */
 #include "LIEF/PE/signature/PKCS9TSTInfo.hpp"
+#include "LIEF/PE/EnumToString.hpp"
+
+#include "internal_utils.hpp"
+
+#include <spdlog/fmt/fmt.h>
 
 
 namespace LIEF::PE {
 
 void PKCS9TSTInfo::accept(Visitor& visitor) const {
   visitor.visit(*this);
+}
+
+void PKCS9TSTInfo::print(std::ostream& os) const {
+  const x509::date_t& time = generation_time();
+  os << fmt::format("Version:         {}\n", version())
+     << fmt::format("Message Imprint: {} - {}\n", to_string(imprint_algorithm()),
+                    hex_dump(message_imprint()))
+     << fmt::format(
+            "Generation Time: {:d}/{:02d}/{:02d} - {:02d}:{:02d}:{:02d}{}\n",
+            time[0], time[1], time[2], time[3], time[4], time[5],
+            has_fractional_seconds() ? " (+ fraction of second)" : ""
+        );
 }
 
 }

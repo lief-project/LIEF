@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from typing import cast
@@ -511,6 +512,96 @@ def test_ms_manifest_binary_id():
     assert attr is not None
     assert isinstance(attr, lief.PE.MsManifestBinaryID)
     assert attr.manifest_id == "Q3XarTZK62/v5aPftDNzWYB5ybbMDvHGQIYjVa+ja+0="
+
+
+@pytest.mark.parametrize(
+    "sample, imprint, gen_time, has_fraction, content_size",
+    [
+        (
+            # genTime: 20230222103834.185Z
+            "PE/AppVClient.exe",
+            "f2b3b7fa142109006425a054c674ab10a8c9acced6e55ca07b137b9899690cf2",
+            [2023, 2, 22, 10, 38, 34],
+            True,
+            324,
+        ),
+        (
+            # genTime: 20201129100755Z
+            "PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe",
+            "ff696999460b15ce579287a922d3568840dab9002d2d3759d3f3129116fe7373",
+            [2020, 11, 29, 10, 7, 55],
+            False,
+            103,
+        ),
+    ],
+    ids=["AppVClient", "avast"],
+)
+def test_pkcs9_tstinfo(
+    sample: str,
+    imprint: str,
+    gen_time: list[int],
+    has_fraction: bool,
+    content_size: int,
+):
+    pe = parse_pe(sample)
+
+    signer = pe.signatures[0].signers[0]
+    ms_counter_sig = signer.get_unauth_attribute(lief.PE.Attribute.TYPE.MS_COUNTER_SIGN)
+    assert isinstance(ms_counter_sig, lief.PE.MsCounterSign)
+
+    tstinfo = ms_counter_sig.content_info.value
+    assert isinstance(tstinfo, lief.PE.PKCS9TSTInfo)
+
+    assert tstinfo.version == 1
+    assert tstinfo.imprint_algorithm == lief.PE.ALGORITHMS.SHA_256
+    assert bytes(tstinfo.message_imprint).hex() == imprint
+    assert tstinfo.generation_time == gen_time
+    assert tstinfo.has_fractional_seconds is has_fraction
+
+    # The token timestamps the signature of the signer that holds it
+    assert (
+        bytes(tstinfo.message_imprint)
+        == hashlib.sha256(bytes(signer.encrypted_digest)).digest()
+    )
+
+    # The TSA signer authenticates the DER encoding of TSTInfo
+    encoded = bytes(tstinfo.encoded_content)
+    assert len(encoded) == content_size
+    assert encoded[0] == 0x30  # SEQUENCE
+
+    (tsa_signer,) = ms_counter_sig.signers
+    message_digest = tsa_signer.get_auth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_MESSAGE_DIGEST
+    )
+    assert isinstance(message_digest, lief.PE.PKCS9MessageDigest)
+    assert bytes(message_digest.digest) == hashlib.sha256(encoded).digest()
+
+
+def test_pkcs9_tstinfo_print():
+    signer = parse_pe("PE/AppVClient.exe").signatures[0].signers[0]
+    ms_counter_sig = signer.get_unauth_attribute(lief.PE.Attribute.TYPE.MS_COUNTER_SIGN)
+    assert isinstance(ms_counter_sig, lief.PE.MsCounterSign)
+    tstinfo = ms_counter_sig.content_info.value
+    assert isinstance(tstinfo, lief.PE.PKCS9TSTInfo)
+
+    assert str(tstinfo) == (
+        "Version:         1\n"
+        "Message Imprint: SHA_256 - f2:b3:b7:fa:14:21:09:00:64:25:a0:54:c6:74:ab:10:"
+        "a8:c9:ac:ce:d6:e5:5c:a0:7b:13:7b:98:99:69:0c:f2\n"
+        "Generation Time: 2023/02/22 - 10:38:34 (+ fraction of second)\n"
+    )
+    assert str(ms_counter_sig.content_info) == str(tstinfo)
+
+    signer = (
+        parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
+        .signatures[0]
+        .signers[0]
+    )
+    ms_counter_sig = signer.get_unauth_attribute(lief.PE.Attribute.TYPE.MS_COUNTER_SIGN)
+    assert isinstance(ms_counter_sig, lief.PE.MsCounterSign)
+    assert str(ms_counter_sig.content_info.value).endswith(
+        "Generation Time: 2020/11/29 - 10:07:55\n"
+    )
 
 
 def test_ms_counter_signature():

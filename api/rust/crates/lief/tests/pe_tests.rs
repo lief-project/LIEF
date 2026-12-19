@@ -11,7 +11,7 @@ use lief::pe::load_configuration::LoadConfiguration;
 use lief::pe::resources::{Node, NodeBase};
 use lief::pe::signature::Signature;
 use lief::pe::signature::attributes::Attribute;
-use lief::pe::signature::content_info::Content;
+use lief::pe::signature::content_info::{Content, ContentTrait, PKCS9TSTInfo};
 use lief::pe::{Algorithms, data_directory, signature};
 use std::env;
 use std::fmt::format;
@@ -33,6 +33,13 @@ fn get_leaf<'a>(node: &'a Node) -> Option<&'a Node<'a>> {
         }
     }
     None
+}
+
+fn explore_tstinfo(info: &PKCS9TSTInfo) {
+    format!("{info:?}");
+    format!("{}", info.content_type());
+    format!("{}", info.message_imprint().len());
+    format!("{}", info.encoded_content().len());
 }
 
 fn explore_sig_attribute(attr: &Attribute) {
@@ -81,6 +88,9 @@ fn explore_sig_attribute(attr: &Attribute) {
         Attribute::MsCounterSign(item) => {
             let content_info = item.content_info();
             format!("{content_info:?}");
+            if let Some(Content::PKCS9TSTInfo(tstinfo)) = content_info.value() {
+                explore_tstinfo(&tstinfo);
+            }
             for crt in item.certificates() {
                 format!("{crt:?}");
                 format!("{}", crt.serial_number().len());
@@ -121,7 +131,7 @@ fn explore_sig_attribute(attr: &Attribute) {
                         format!("{}", data.digest().len());
                     }
                     Content::PKCS9TSTInfo(data) => {
-                        println!("PKCS9TSTInfo");
+                        explore_tstinfo(&data);
                     }
                     Content::Generic(generic) => {
                         println!("{}", generic.oid());
@@ -184,7 +194,7 @@ fn explore_signature(signature: &Signature) {
                 format!("{}", data.digest().len());
             }
             Content::PKCS9TSTInfo(data) => {
-                println!("PKCS9TSTInfo");
+                explore_tstinfo(&data);
             }
             Content::Generic(generic) => {
                 println!("{}", generic.oid());
@@ -486,6 +496,74 @@ fn test_api() {
     test_signature("cert11.p7b");
     test_signature("cert9.p7b");
     test_signature("cert10.p7b");
+}
+
+#[test]
+fn test_pkcs9_tstinfo() {
+    use signature::AttributeType;
+
+    let to_hex = |data: &[u8]| data.iter().map(|b| format!("{b:02x}")).collect::<String>();
+
+    // Expected values decoded with `openssl asn1parse`
+    let cases = [
+        (
+            // genTime: 20230222103834.185Z
+            "AppVClient.exe",
+            "f2b3b7fa142109006425a054c674ab10a8c9acced6e55ca07b137b9899690cf2",
+            [2023, 2, 22, 10, 38, 34],
+            true,
+            324,
+            // SHA-256 of the DER-encoded TSTInfo
+            "c48cf48abd158d1b12569fcc06d17e174efd598a3317b18c408de87c07eee671",
+        ),
+        (
+            // genTime: 20201129100755Z
+            "PE32_x86-64_binary_avast-free-antivirus-setup-online.exe",
+            "ff696999460b15ce579287a922d3568840dab9002d2d3759d3f3129116fe7373",
+            [2020, 11, 29, 10, 7, 55],
+            false,
+            103,
+            "acde80db40d7777bddc4f903ab081fea6fb6c7e6a67c8cdb49045abc7dbb6b88",
+        ),
+    ];
+
+    for (name, imprint, gen_time, has_fraction, content_size, content_digest) in cases {
+        let path = utils::get_pe_sample(name).unwrap();
+        let pe = lief::pe::Binary::parse(path).unwrap();
+        let sig = pe.signatures().next().unwrap();
+        let signer = sig.signers().next().unwrap();
+
+        let Some(Attribute::MsCounterSign(counter_sig)) =
+            signer.get_unauth_attribute(AttributeType::MS_COUNTER_SIGN)
+        else {
+            panic!("{name}: missing MsCounterSign");
+        };
+
+        let content_info = counter_sig.content_info();
+        let Some(Content::PKCS9TSTInfo(tstinfo)) = content_info.value() else {
+            panic!("{name}: expecting a PKCS9TSTInfo");
+        };
+
+        assert_eq!(tstinfo.content_type(), "1.2.840.113549.1.9.16.1.4");
+        assert_eq!(tstinfo.version(), 1);
+        assert_eq!(tstinfo.imprint_algorithm(), Algorithms::SHA_256);
+        assert_eq!(to_hex(tstinfo.message_imprint()), imprint);
+        assert_eq!(tstinfo.generation_time(), gen_time);
+        assert_eq!(tstinfo.has_fractional_seconds(), has_fraction);
+
+        let encoded = tstinfo.encoded_content();
+        assert_eq!(encoded.len(), content_size);
+        assert_eq!(encoded[0], 0x30); // SEQUENCE
+
+        // The TSA signer authenticates the DER encoding of TSTInfo
+        let tsa_signer = counter_sig.signers().next().unwrap();
+        let Some(Attribute::PKCS9MessageDigest(message_digest)) =
+            tsa_signer.get_auth_attribute(AttributeType::PKCS9_MESSAGE_DIGEST)
+        else {
+            panic!("{name}: missing PKCS9MessageDigest");
+        };
+        assert_eq!(to_hex(message_digest.digest()), content_digest);
+    }
 }
 
 #[test]

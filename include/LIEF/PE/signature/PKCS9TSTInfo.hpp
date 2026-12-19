@@ -20,6 +20,8 @@
 #include "LIEF/PE/signature/ContentInfo.hpp"
 #include "LIEF/PE/signature/x509.hpp"
 #include "LIEF/Visitor.hpp"
+#include "LIEF/compiler_attributes.hpp"
+#include "LIEF/span.hpp"
 #include "LIEF/visibility.h"
 
 
@@ -72,8 +74,40 @@ class LIEF_API PKCS9TSTInfo : public ContentInfo::Content {
     return std::unique_ptr<Content>(new PKCS9TSTInfo{*this});
   }
 
-  void print(std::ostream& /*os*/) const override {
-    return;
+  void print(std::ostream& os) const override;
+
+  /// Version of the structure. It should be `1`
+  uint32_t version() const {
+    return version_;
+  }
+
+  /// Hash algorithm used to compute the message imprint
+  ALGORITHMS imprint_algorithm() const {
+    return imprint_algorithm_;
+  }
+
+  /// Hash of the time-stamped data.
+  ///
+  /// For an Authenticode timestamp, this is the hash of the
+  /// SignerInfo::encrypted_digest of the signer being timestamped.
+  span<const uint8_t> message_imprint() const LIEF_LIFETIMEBOUND {
+    return message_imprint_;
+  }
+
+  /// Raw DER encoding of the `TSTInfo` structure
+  span<const uint8_t> encoded_content() const LIEF_LIFETIMEBOUND {
+    return encoded_content_;
+  }
+
+  /// Time at which the timestamp token was created
+  const x509::date_t& generation_time() const LIEF_LIFETIMEBOUND {
+    return gen_time_;
+  }
+
+  /// Whether the encoded `genTime` contains fractions of seconds
+  /// (e.g. `20230222103834.185Z`)
+  bool has_fractional_seconds() const {
+    return has_fractional_seconds_;
   }
 
   void accept(Visitor& visitor) const override;

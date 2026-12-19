@@ -3651,7 +3651,25 @@ class SigningCertificateV2(Attribute):
     pass
 
 class PKCS9TSTInfo(ContentInfo.Content):
-    pass
+    @property
+    def version(self) -> int: ...
+
+    @property
+    def imprint_algorithm(self) -> ALGORITHMS: ...
+
+    @property
+    def message_imprint(self) -> memoryview: ...
+
+    @property
+    def encoded_content(self) -> memoryview: ...
+
+    @property
+    def generation_time(self) -> list[int]: ...
+
+    @property
+    def has_fractional_seconds(self) -> bool: ...
+
+    def __str__(self) -> str: ...
 
 class CHPEMetadata:
     class KIND(enum.Enum):

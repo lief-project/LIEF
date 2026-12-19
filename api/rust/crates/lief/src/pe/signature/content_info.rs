@@ -152,18 +152,58 @@ impl ContentTrait for SpcIndirectData<'_> {
     }
 }
 
+/// Interface over the structure described by the OID `1.2.840.113549.1.9.16.1.4`
+/// (PKCS #9 `TSTInfo`, [RFC #3161](https://tools.ietf.org/html/rfc3161))
 pub struct PKCS9TSTInfo<'a> {
     ptr: cxx::UniquePtr<ffi::PE_PKCS9TSTInfo>,
     _owner: PhantomData<&'a ffi::PE_ContentInfo>,
 }
 
 impl PKCS9TSTInfo<'_> {
-    // TODO(romain): Add API
+    /// Version of the structure. It should be `1`
+    pub fn version(&self) -> u32 {
+        self.ptr.version()
+    }
+
+    /// Hash algorithm used to compute the message imprint
+    pub fn imprint_algorithm(&self) -> Algorithms {
+        Algorithms::from(self.ptr.imprint_algorithm())
+    }
+
+    /// Hash of the time-stamped data.
+    ///
+    /// For an Authenticode timestamp, this is the hash of the
+    /// [`crate::pe::signature::SignerInfo::encrypted_digest`] of the signer
+    /// being timestamped.
+    pub fn message_imprint(&self) -> &[u8] {
+        to_slice!(self.ptr.message_imprint());
+    }
+
+    /// Raw DER encoding of the `TSTInfo` structure.
+    pub fn encoded_content(&self) -> &[u8] {
+        to_slice!(self.ptr.encoded_content());
+    }
+
+    /// Time at which the timestamp token was created.
+    pub fn generation_time(&self) -> Vec<u64> {
+        Vec::from(self.ptr.generation_time().as_slice())
+    }
+
+    /// Whether the encoded `genTime` contains fractions of seconds
+    /// (e.g. `20230222103834.185Z`)
+    pub fn has_fractional_seconds(&self) -> bool {
+        self.ptr.has_fractional_seconds()
+    }
 }
 
 impl std::fmt::Debug for PKCS9TSTInfo<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PKCS9TSTInfo").finish()
+        f.debug_struct("PKCS9TSTInfo")
+            .field("version", &self.version())
+            .field("imprint_algorithm", &self.imprint_algorithm())
+            .field("generation_time", &self.generation_time())
+            .field("has_fractional_seconds", &self.has_fractional_seconds())
+            .finish()
     }
 }
 
