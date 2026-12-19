@@ -38,18 +38,11 @@ class LIEF_API CHPEMetadata {
   };
 
   CHPEMetadata() = default;
-  CHPEMetadata(KIND kind, uint32_t version) :
-    kind_(kind),
-    version_(version) {}
-
-  CHPEMetadata(const CHPEMetadata&) = default;
-  CHPEMetadata& operator=(const CHPEMetadata&) = default;
-
-  CHPEMetadata(CHPEMetadata&&) = default;
-  CHPEMetadata& operator=(CHPEMetadata&&) = default;
 
   virtual std::unique_ptr<CHPEMetadata> clone() const {
-    return std::make_unique<CHPEMetadata>(*this);
+    std::unique_ptr<CHPEMetadata> copy(new CHPEMetadata(*this));
+    copy->kind_ = KIND::UNKNOWN;
+    return copy;
   }
 
   static std::unique_ptr<CHPEMetadata> parse(Parser& ctx, BinaryStream& stream);
@@ -92,6 +85,16 @@ class LIEF_API CHPEMetadata {
   virtual ~CHPEMetadata() = default;
 
   protected:
+  CHPEMetadata(KIND kind, uint32_t version) :
+    kind_(kind),
+    version_(version) {}
+
+  CHPEMetadata(const CHPEMetadata&) = default;
+  CHPEMetadata& operator=(const CHPEMetadata&) = default;
+
+  CHPEMetadata(CHPEMetadata&&) = default;
+  CHPEMetadata& operator=(CHPEMetadata&&) = default;
+
   KIND kind_ = KIND::UNKNOWN;
   uint32_t version_ = 0;
 };

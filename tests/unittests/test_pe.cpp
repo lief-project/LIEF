@@ -117,6 +117,21 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     CHECK(PE::Repro::classof(&repro));
   }
 
+  SECTION("chpe-metadata") {
+    PE::CHPEMetadata Generic;
+    CHECK(Generic.kind() == PE::CHPEMetadata::KIND::UNKNOWN);
+    CHECK(Generic.as<PE::CHPEMetadataARM64>() == nullptr);
+    CHECK(Generic.as<PE::CHPEMetadataX86>() == nullptr);
+
+    PE::CHPEMetadataARM64 ARM64(1);
+    CHECK(PE::CHPEMetadataARM64::classof(ARM64.clone().get()));
+    CHECK_FALSE(PE::CHPEMetadataARM64::classof(ARM64.CHPEMetadata::clone().get()));
+
+    PE::CHPEMetadataX86 X86(1);
+    CHECK(PE::CHPEMetadataX86::classof(X86.clone().get()));
+    CHECK_FALSE(PE::CHPEMetadataX86::classof(X86.CHPEMetadata::clone().get()));
+  }
+
   SECTION("classof") {
     std::string path =
         test::get_sample("PE", "PE64_x86-64_binary_mfc-application.exe");
