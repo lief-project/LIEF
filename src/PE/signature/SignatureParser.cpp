@@ -1408,16 +1408,16 @@ result<SignatureParser::signer_infos_t>
 
 result<Signature>
     SignatureParser::parse_ms_spc_nested_signature(BinaryStream& stream) {
-  // SET of pkcs7-signed data
-  LIEF_DEBUG("Parsing Ms-SpcNestedSignature ({} bytes)", stream.size());
-  auto sign = SignatureParser::parse(stream, /* skip header */ false);
-  if (!sign) {
-    LIEF_INFO("Failed to parse Ms-SpcNestedSignature");
-    return make_error_code(sign.error());
+  const uint8_t* start = stream.p();
+  ASN1Reader reader(stream);
+  auto length = reader.read_tag(MBEDTLS_ASN1_SEQUENCE | MBEDTLS_ASN1_CONSTRUCTED);
+  if (!length) {
+    return make_error_code(length.error());
   }
-  LIEF_DEBUG("MS SPC nested signature remaining bytes: {}",
-             stream.size() - stream.pos());
-  return sign.value();
+
+  stream.increment_pos(*length);
+  SpanStream value{span<const uint8_t>{start, stream.p()}};
+  return parse_signature(value);
 }
 
 result<std::vector<uint8_t>>

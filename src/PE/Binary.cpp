@@ -950,9 +950,13 @@ Signature::VERIFICATION_FLAGS
   const auto& spc_indirect_data = static_cast<const SpcIndirectData&>(content);
 
   // Check that the authentihash matches ContentInfo's digest
-  const std::vector<uint8_t>& authhash = authentihash(sig.digest_algorithm());
+  const std::vector<uint8_t> authhash =
+      authentihash(spc_indirect_data.digest_algorithm());
+
   const span<const uint8_t> chash = spc_indirect_data.digest();
-  if (authhash != std::vector<uint8_t>(chash.begin(), chash.end())) {
+  if (authhash.empty() ||
+      !std::equal(authhash.begin(), authhash.end(), chash.begin(), chash.end()))
+  {
     LIEF_INFO("Authentihash and content info digest mismatch:\n  {}\n  {}",
               hex_dump(authhash), hex_dump(chash));
     flags |= Signature::VERIFICATION_FLAGS::BAD_DIGEST;
