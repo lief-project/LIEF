@@ -133,7 +133,7 @@ bool Class::is_quickened(uint32_t relative_index) const {
   if (type() == OAT_CLASS_TYPES::OAT_CLASS_SOME_COMPILED) {
     const uint32_t bitmap_idx = relative_index >> 5;
     const uint32_t bitmap_mask = 1 << (relative_index & 0x1F);
-    if (bitmap_idx > method_bitmap_.size()) {
+    if (bitmap_idx >= method_bitmap_.size()) {
       LIEF_ERR("Corrupted bitmap index: {:#x}", bitmap_idx);
       return false;
     }
