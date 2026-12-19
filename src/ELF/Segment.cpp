@@ -329,17 +329,14 @@ void Segment::content(std::vector<uint8_t> content) {
   DataHandler::Node& node = res.value();
 
   std::vector<uint8_t>& binary_content = datahandler_->content();
-  datahandler_->reserve(node.offset(), content.size());
+  if (!datahandler_->reserve(node.offset(), content.size())) {
+    LIEF_ERR("Write out of range");
+    return;
+  }
 
   if (node.size() < content.size()) {
     LIEF_INFO("Inserted {:#x} bytes in segment {}@{:#x} which is {:#x} wide",
               content.size(), to_string(type()), virtual_size(), node.size());
-  }
-
-  auto max_offset = (int64_t)node.offset() + (int64_t)content.size();
-  if (max_offset < 0 || max_offset > (int64_t)binary_content.size()) {
-    LIEF_ERR("Write out of range");
-    return;
   }
 
   physical_size(node.size());

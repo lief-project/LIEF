@@ -17,6 +17,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <limits>
 #include <sstream> // IWYU pragma: keep
+#include <vector>
 
 #include "LIEF/Abstract/Parser.hpp"
 #include "LIEF/ELF/Binary.hpp"
@@ -29,6 +30,7 @@
 #include "LIEF/ELF/Note.hpp"
 #include "LIEF/ELF/NoteDetails/NoteAbi.hpp"
 #include "LIEF/ELF/Parser.hpp"
+#include "LIEF/ELF/Section.hpp"
 #include "LIEF/ELF/Segment.hpp"
 #include "LIEF/ELF/Symbol.hpp"
 #include "LIEF/ELF/SymbolVersion.hpp"
@@ -225,5 +227,41 @@ TEST_CASE("lief.test.elf", "[lief][test][elf]") {
     ELF::Segment segment;
     segment.set_content_value<uint32_t>(std::numeric_limits<size_t>::max(), 0);
     CHECK(segment.physical_size() == 0);
+  }
+
+  SECTION("Segment-Section-content-out-of-range") {
+    auto elf =
+        ELF::Parser::parse(test::get_elf_sample("ELF64_x86-64_binary_ls.bin"));
+    REQUIRE(elf != nullptr);
+
+    ELF::Segment* interp = elf->get(ELF::Segment::TYPE::INTERP);
+    REQUIRE(interp != nullptr);
+
+    ELF::Section* section = elf->get_section(".interp");
+    REQUIRE(section != nullptr);
+
+    ELF::Segment* load = elf->get(ELF::Segment::TYPE::LOAD);
+    REQUIRE(load != nullptr);
+
+    const uint64_t offset = interp->file_offset();
+    const uint64_t size = section->size();
+
+    REQUIRE(section->offset() == offset);
+    REQUIRE(load->file_offset() == 0);
+
+    const std::vector<uint8_t> zeros(5, 0);
+
+    interp->file_offset(std::numeric_limits<uint64_t>::max());
+    interp->content(zeros);
+    interp->file_offset(offset);
+    CHECK(load->get_content_value<uint32_t>(0) == 0x464c457f); // "\x7fELF"
+
+    section->offset(std::numeric_limits<uint64_t>::max());
+    CHECK(section->content().empty());
+    section->content(zeros);
+    section->content(std::vector<uint8_t>(zeros));
+    section->offset(offset);
+    CHECK(section->size() == size);
+    CHECK(load->get_content_value<uint32_t>(0) == 0x464c457f);
   }
 }

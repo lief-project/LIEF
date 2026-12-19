@@ -18,6 +18,7 @@
 #include "fmt_formatter.hpp"
 #include "frozen.hpp"
 #include "logging.hpp"
+#include "overflow_check.hpp"
 
 #include "LIEF/BinaryStream/SpanStream.hpp"
 #include "LIEF/Visitor.hpp"
@@ -221,8 +222,7 @@ span<const uint8_t> Section::content() const {
   }
   const std::vector<uint8_t>& binary_content = datahandler_->content();
   DataHandler::Node& node = res.value();
-  auto end_offset = (int64_t)node.offset() + (int64_t)node.size();
-  if (end_offset <= 0 || end_offset > (int64_t)binary_content.size()) {
+  if (check_overflow(node.offset(), node.size(), binary_content.size())) {
     return {};
   }
 
@@ -268,17 +268,14 @@ void Section::content(const std::vector<uint8_t>& data) {
   DataHandler::Node& node = res.value();
 
   std::vector<uint8_t>& binary_content = datahandler_->content();
-  datahandler_->reserve(node.offset(), data.size());
+  if (!datahandler_->reserve(node.offset(), data.size())) {
+    LIEF_ERR("Write out of range");
+    return;
+  }
 
   if (node.size() < data.size()) {
     LIEF_INFO("Inserted {:#x} bytes in section '{}' which is {:#x} wide",
               data.size(), name(), node.size());
-  }
-
-  auto max_offset = (int64_t)node.offset() + (int64_t)data.size();
-  if (max_offset < 0 || max_offset > (int64_t)binary_content.size()) {
-    LIEF_ERR("Write out of range");
-    return;
   }
 
   size(data.size());
@@ -315,7 +312,10 @@ void Section::content(std::vector<uint8_t>&& data) {
   DataHandler::Node& node = res.value();
 
   std::vector<uint8_t>& binary_content = datahandler_->content();
-  datahandler_->reserve(node.offset(), data.size());
+  if (!datahandler_->reserve(node.offset(), data.size())) {
+    LIEF_ERR("Write out of range");
+    return;
+  }
 
   if (node.size() < data.size()) {
     LIEF_INFO("Inserted {:#x} bytes in section '{}' which is {:#x} wide",
@@ -323,12 +323,6 @@ void Section::content(std::vector<uint8_t>&& data) {
   }
 
   size(data.size());
-
-  auto max_offset = (int64_t)node.offset() + (int64_t)data.size();
-  if (max_offset < 0 || max_offset > (int64_t)binary_content.size()) {
-    LIEF_ERR("Write out of range");
-    return;
-  }
 
   std::move(data.begin(), data.end(), binary_content.begin() + node.offset());
 }
