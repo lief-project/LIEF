@@ -75,6 +75,7 @@ def test_issue_1412(layout: str):
 
 @pytest.mark.skipif(not is_64bits_platform(), reason="needs a 64-bit platform")
 @pytest.mark.parametrize("size", [1 << 62, (1 << 64) - 1])
+@pytest.mark.private
 def test_issue_1412_memory(size: int):
     """
     The content of the sections must be read whatever the size given to

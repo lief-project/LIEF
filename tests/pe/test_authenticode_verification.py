@@ -53,6 +53,7 @@ def test_unsupported_digest_algorithm():
     "file",
     ["nested_truncated.p7b", "nested_truncated_second.p7b"],
 )
+@pytest.mark.private
 def test_nested_signatures_have_independent_der(file: str):
     signature = lief.PE.Signature.parse(get_sample(f"private/pkcs7/{file}"))
     assert signature is not None
