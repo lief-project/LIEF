@@ -46,6 +46,29 @@ def test_basic():
     assert cmd.data_size == 0x4158
 
 
+@pytest.mark.private
+@pytest.mark.parametrize(
+    "sample, trie, addresses",
+    [
+        # The address of the export is missing: the export is dropped
+        ("ghsa_4jm9_cpp2_89j3.macho", b"\x01\x00", []),
+        # The number of children is missing: the export is kept
+        ("ghsa_4jm9_cpp2_89j3_children.macho", b"\x02\x00\x10", [0x10]),
+    ],
+)
+def test_truncated_export(sample: str, trie: bytes, addresses: list[int]):
+    """GHSA-4jm9-cpp2-89j3"""
+    macho = parse_macho(f"private/MachO/{sample}").at(0)
+    assert macho is not None
+
+    assert macho.dyld_info is not None
+    assert bytes(macho.dyld_info.export_trie) == trie
+
+    assert [e.address for e in macho.dyld_info.exports] == addresses
+    linked = [s.export_info for s in macho.symbols]
+    assert [e.address for e in linked if e is not None] == addresses
+
+
 def test_write(tmp_path: Path):
     binary_name = "crypt_and_hash"
     fat = parse_macho(

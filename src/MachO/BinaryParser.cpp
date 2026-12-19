@@ -197,7 +197,6 @@ result<BinaryParser::exports_list_t>
     }
     if (symbol != nullptr) {
       export_info->symbol_ = symbol;
-      symbol->export_info_ = export_info.get();
     } else { // Register it into the symbol table
       auto symbol = std::make_unique<Symbol>();
 
@@ -208,8 +207,6 @@ result<BinaryParser::exports_list_t>
       symbol->description_ = 0;
       symbol->name(symbol_name);
 
-      // Weak bind of the pointer
-      symbol->export_info_ = export_info.get();
       export_info->symbol_ = symbol.get();
       memoized_symbols_[symbol_name] = symbol.get();
       binary_->symbols_.push_back(std::move(symbol));
@@ -249,7 +246,6 @@ result<BinaryParser::exports_list_t>
       }
       if (symbol != nullptr) {
         export_info->alias_ = symbol;
-        symbol->export_info_ = export_info.get();
         symbol->value_ = export_info->address();
       } else {
         auto symbol = std::make_unique<Symbol>();
@@ -260,8 +256,6 @@ result<BinaryParser::exports_list_t>
         symbol->description_ = 0;
         symbol->name(symbol_name);
 
-        // Weak bind of the pointer
-        symbol->export_info_ = export_info.get();
         export_info->alias_ = symbol.get();
         memoized_symbols_[symbol_name] = symbol.get();
         binary_->symbols_.push_back(std::move(symbol));
@@ -294,13 +288,17 @@ result<BinaryParser::exports_list_t>
       export_info->other_ = *other;
     }
 
-    exports.push_back(std::move(export_info));
+    ExportInfo& info = *exports.emplace_back(std::move(export_info));
+    info.symbol_->export_info_ = &info;
+    if (info.alias_ != nullptr) {
+      info.alias_->export_info_ = &info;
+    }
   }
   stream.setpos(children_offset);
   const auto nb_children = stream.read<uint8_t>();
   if (!nb_children) {
     LIEF_ERR("Failed to read nb_children");
-    return make_error_code(lief_errors::parsing_error);
+    return exports;
   }
 
   for (size_t i = 0; i < *nb_children; ++i) {
