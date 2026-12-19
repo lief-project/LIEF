@@ -853,13 +853,6 @@ Section* Binary::add_section</*loaded=*/true>(const Section& section,
 template<>
 Section* Binary::add_section</*loaded=*/false>(const Section& section,
                                                SEC_INSERT_POS pos) {
-  auto new_section = std::make_unique<Section>(section);
-  new_section->datahandler_ = datahandler_.get();
-
-  DataHandler::Node new_node{new_section->file_offset(), new_section->size(),
-                             DataHandler::Node::SECTION};
-  datahandler_->add(new_node);
-
   const uint64_t last_offset_sections = last_offset_section();
   const uint64_t last_offset_segments = last_offset_segment();
 
@@ -873,16 +866,17 @@ Section* Binary::add_section</*loaded=*/false>(const Section& section,
   }
 
   const uint64_t delta = section.size();
-  shift_sections(last_offset, delta, /*shift_address=*/false);
-
-  auto alloc = datahandler_->make_hole(last_offset, section.size());
-  if (!alloc) {
+  if (!datahandler_->make_hole(last_offset, delta)) {
     LIEF_ERR("Allocation failed");
     return nullptr;
   }
 
+  shift_sections(last_offset, delta, /*shift_address=*/false);
+
+  auto new_section = std::make_unique<Section>(section);
   new_section->offset(last_offset);
-  new_section->size(section.size());
+  new_section->datahandler_ = datahandler_.get();
+  datahandler_->create(last_offset, delta, DataHandler::Node::SECTION);
 
   // Copy original content in the data handler
   new_section->content(as_vector(section.content()));

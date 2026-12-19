@@ -146,6 +146,18 @@ def test_relocate_shstrtab_name(tmp_path: Path):
     )
 
 
+@pytest.mark.private
+def test_relocate_shstrtab_after_wrapping_section():
+    """GHSA-q536-9r6g-4p3v"""
+    elf = parse_elf("private/ELF/ghsa_q536_9r6g_4p3v.elf")
+    # The offset and the size of section #0 are 2**64 - 1: the end of the
+    # sections wraps around, and the relocated .shstrtab would go there.
+    assert elf.sections[0].offset == elf.sections[0].size == 2**64 - 1
+    assert elf.last_offset_section == 2**64 - 2
+
+    assert elf.write_to_bytes() == b""
+
+
 def test_write_unreadable_content():
     def _section(name: int, sh_type: int, offset: int, size: int) -> bytes:
         return struct.pack("<IIQQQQIIQQ", name, sh_type, 0, 0, offset, size, 0, 0, 0, 0)

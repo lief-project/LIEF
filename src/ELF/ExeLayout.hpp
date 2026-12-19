@@ -1033,10 +1033,11 @@ class LIEF_LOCAL ExeLayout : public Layout {
       sec_str_section.content(std::vector<uint8_t>(raw_shstrtab_.size()));
       Section* sec = binary_->add(sec_str_section, /*loaded=*/false,
                                   /*pos=*/Binary::SEC_INSERT_POS::POST_SECTION);
-      if (sec != nullptr) {
-        if (auto idx = binary_->get_section_idx(*sec)) {
-          hdr.section_name_table_idx(*idx);
-        }
+      if (sec == nullptr) {
+        return make_error_code(lief_errors::build_error);
+      }
+      if (auto idx = binary_->get_section_idx(*sec)) {
+        hdr.section_name_table_idx(*idx);
       }
     }
 

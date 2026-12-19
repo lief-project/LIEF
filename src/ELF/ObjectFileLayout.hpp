@@ -89,10 +89,12 @@ class LIEF_LOCAL ObjectFileLayout : public Layout {
       const size_t needed_size = sec_reloc_info_[&sec];
       LIEF_DEBUG("Need to relocate '{}' ({:#x} bytes)", sec.name(), needed_size);
 
-      DataHandler::Node new_node{last_offset_sections, needed_size,
-                                 DataHandler::Node::SECTION};
-      binary_->datahandler_->add(new_node);
-      binary_->datahandler_->make_hole(last_offset_sections, needed_size);
+      auto& handler = *binary_->datahandler_;
+      if (auto res = handler.make_hole(last_offset_sections, needed_size); !res) {
+        return make_error_code(res.error());
+      }
+      handler.create(last_offset_sections, needed_size,
+                     DataHandler::Node::SECTION);
 
       sec.offset(last_offset_sections);
       sec.size(needed_size);
