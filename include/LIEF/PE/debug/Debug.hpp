@@ -98,8 +98,6 @@ class LIEF_API Debug : public Object {
     EX_DLLCHARACTERISTICS = 20,
   };
   Debug() = default;
-  Debug(TYPES type) :
-    type_(type) {}
 
   static span<uint8_t> get_payload(Section& section, uint32_t rva, uint32_t offset,
                                    uint32_t size);
@@ -111,16 +109,10 @@ class LIEF_API Debug : public Object {
 
   Debug(const details::pe_debug& debug_s, Section* section);
 
-  Debug(const Debug& other) = default;
-  Debug& operator=(const Debug& other) = default;
-
-  Debug(Debug&&) = default;
-  Debug& operator=(Debug&&) = default;
-
   ~Debug() override = default;
 
   virtual std::unique_ptr<Debug> clone() const {
-    return std::make_unique<Debug>(*this);
+    return std::unique_ptr<Debug>(new Debug(*this));
   }
 
   /// Reserved should be 0
@@ -231,6 +223,15 @@ class LIEF_API Debug : public Object {
   }
 
   protected:
+  Debug(TYPES type) :
+    type_(type) {}
+
+  Debug(const Debug& other) = default;
+  Debug& operator=(const Debug& other) = default;
+
+  Debug(Debug&&) = default;
+  Debug& operator=(Debug&&) = default;
+
   TYPES type_ = TYPES::UNKNOWN;
   uint32_t characteristics_ = 0;
   uint32_t timestamp_ = 0;

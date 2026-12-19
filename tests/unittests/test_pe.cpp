@@ -90,15 +90,20 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
   }
 
   SECTION("debug") {
-    PE::Debug Wrong(static_cast<PE::Debug::TYPES>(-1));
-    CHECK_THAT(to_string(Wrong.type()), Equals("UNKNOWN"));
+    CHECK_THAT(to_string(static_cast<PE::Debug::TYPES>(-1)), Equals("UNKNOWN"));
 
-    CHECK_FALSE(PE::CodeView::classof(&Wrong));
-    CHECK_FALSE(PE::Pogo::classof(&Wrong));
+    PE::Debug Generic;
+    CHECK(Generic.type() == PE::Debug::TYPES::UNKNOWN);
+    CHECK_FALSE(PE::CodeView::classof(&Generic));
+    CHECK_FALSE(PE::Pogo::classof(&Generic));
 
     PE::CodeView CV(PE::CodeView::SIGNATURES::CV_50);
     CHECK(PE::CodeView::classof(&CV));
     CHECK_FALSE(PE::CodeViewPDB::classof(&CV));
+
+    PE::CodeViewPDB PDB("test.pdb");
+    CHECK(PE::CodeViewPDB::classof(PDB.clone().get()));
+    CHECK_FALSE(PE::CodeViewPDB::classof(PDB.CodeView::clone().get()));
     {
       PE::Pogo Default;
       CHECK(PE::Pogo::classof(&Default));

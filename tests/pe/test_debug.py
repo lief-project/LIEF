@@ -168,7 +168,7 @@ def test_code_view_pdb():
 
 
 @pytest.mark.private
-def test_truncated_code_view_pdb():
+def test_truncated_code_view_pdb(tmp_path: Path):
     """
     A CodeView with a PDB signature is not necessarily a CodeViewPDB
     if its content is truncated.
@@ -177,6 +177,13 @@ def test_truncated_code_view_pdb():
     new_pe = parse_pe("private/PE/truncated_code_view_pdb.exe")
     assert new_pe.codeview_pdb is None
     assert bytes(new_pe.debug[0].payload) == b"RSDS"
+
+    output = tmp_path / "truncated_code_view_pdb.exe"
+    new_pe.write(output)
+    rebuilt = parse_pe(output)
+
+    assert rebuilt.codeview_pdb is None
+    assert bytes(rebuilt.debug[0].payload) == b"RSDS"
 
     new_pe.clear_debug()
     new_pe.add_debug_info(lief.PE.CodeView(lief.PE.CodeView.SIGNATURES.PDB_70))

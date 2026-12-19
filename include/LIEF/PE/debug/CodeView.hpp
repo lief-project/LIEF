@@ -55,12 +55,6 @@ class LIEF_API CodeView : public Debug {
     Debug(debug, sec),
     sig_(sig) {}
 
-  CodeView(const CodeView& other) = default;
-  CodeView& operator=(const CodeView& other) = default;
-
-  CodeView(CodeView&& other) = default;
-  CodeView& operator=(CodeView&& other) = default;
-
   ~CodeView() override = default;
 
   /// The signature that defines the underlying type of the payload
@@ -74,7 +68,9 @@ class LIEF_API CodeView : public Debug {
   }
 
   std::unique_ptr<Debug> clone() const override {
-    return std::unique_ptr<Debug>(new CodeView(*this));
+    std::unique_ptr<CodeView> copy(new CodeView(*this));
+    copy->kind_ = KIND::GENERIC;
+    return copy;
   }
 
   static bool classof(const Debug* debug) {
@@ -96,6 +92,12 @@ class LIEF_API CodeView : public Debug {
     Debug(debug, sec),
     sig_(sig),
     kind_(kind) {}
+
+  CodeView(const CodeView& other) = default;
+  CodeView& operator=(const CodeView& other) = default;
+
+  CodeView(CodeView&& other) = default;
+  CodeView& operator=(CodeView&& other) = default;
 
   SIGNATURES sig_ = SIGNATURES::UNKNOWN;
   KIND kind_ = KIND::GENERIC;
