@@ -202,24 +202,7 @@ size_t Segment::get_content_size() const {
 
 template<typename T>
 T Segment::get_content_value(size_t offset) const {
-  T ret;
-  if (datahandler_ == nullptr) {
-    LIEF_DEBUG("Getting content of segment {}@{:#x} from cache", to_string(type()),
-               virtual_address());
-    memcpy(&ret, content_c_.data() + offset, sizeof(T));
-  } else {
-    auto res = datahandler_->get(file_offset(), handler_size(),
-                                 DataHandler::Node::SEGMENT);
-    if (!res) {
-      LIEF_ERR("Node not found for this segment");
-      memset(&ret, 0, sizeof(T));
-      return ret;
-    }
-    const std::vector<uint8_t>& binary_content = datahandler_->content();
-    DataHandler::Node& node = res.value();
-    memcpy(&ret, binary_content.data() + node.offset() + offset, sizeof(T));
-  }
-  return ret;
+  return SpanStream(content()).peek<T>(offset).value_or(0);
 }
 
 template unsigned short
@@ -233,6 +216,10 @@ template unsigned long long
 
 template<typename T>
 void Segment::set_content_value(size_t offset, T value) {
+  if (offset > SIZE_MAX - sizeof(T)) {
+    LIEF_ERR("Segment offset {:#x} is out of range", offset);
+    return;
+  }
   if (datahandler_ == nullptr) {
     LIEF_DEBUG("Setting content of segment {}@{:#x}:{:#x} in cache ({:#x} bytes)",
                to_string(type()), virtual_address(), offset, sizeof(T));
@@ -251,8 +238,9 @@ void Segment::set_content_value(size_t offset, T value) {
     DataHandler::Node& node = res.value();
     std::vector<uint8_t>& binary_content = datahandler_->content();
 
-    if (offset + sizeof(T) > binary_content.size()) {
-      datahandler_->reserve(node.offset(), offset + sizeof(T));
+    if (!datahandler_->reserve(node.offset(), offset + sizeof(T))) {
+      LIEF_ERR("Segment offset {:#x} is out of range", offset);
+      return;
     }
     physical_size(node.size());
     memcpy(binary_content.data() + node.offset() + offset, &value, sizeof(T));
