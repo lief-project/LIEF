@@ -821,6 +821,90 @@ def test_unparsable_certificate_is_skipped():
     assert [bytes(crt.raw) for crt in updated.certificates] == certificates[1:]
 
 
+@pytest.mark.parametrize(
+    ("sample", "usage", "expected"),
+    [
+        (
+            "timestamp_usage_microsoft.p7b",
+            "1.3.6.1.4.1.311.10.3.2",
+            lief.PE.Signature.VERIFICATION_FLAGS.OK,
+        ),
+        (
+            "timestamp_usage_code_signing.p7b",
+            "1.3.6.1.5.5.7.3.3",
+            lief.PE.Signature.VERIFICATION_FLAGS.CERT_EXPIRED,
+        ),
+    ],
+    ids=["Microsoft timestamp signing", "code signing"],
+)
+@pytest.mark.private
+def test_timestamp_certificate_usage(sample, usage, expected):
+    """
+    The signature of AppVClient.exe with another extended key usage than
+    `id-kp-timeStamping` for the timestamp certificate
+    """
+    signature = lief.PE.Signature.parse(get_sample(f"private/pkcs7/{sample}"))
+    assert signature is not None
+
+    timestamp = signature.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.MS_COUNTER_SIGN
+    )
+    assert isinstance(timestamp, lief.PE.MsCounterSign)
+
+    certificate = timestamp.signers[0].cert
+    assert certificate is not None
+
+    assert certificate.ext_key_usage == [usage]
+    assert signature.check() == expected
+
+
+@pytest.mark.private
+def test_legacy_timestamp_certificate():
+    """
+    The VeriSign certificate that timestamped chnginbx.exe in 1997 has no
+    extended key usage: wintrust.dll accepts it by its thumbprint
+    """
+    signature = parse_pe("PE/chnginbx.exe").signatures[0]
+    assert signature.signers[0].cert is None
+
+    # `legacy_timestamp.p7b` is that signature with MD5 instead of MD2 and
+    # without the critical flags of the extensions, which mbedTLS rejects
+    parsable = lief.PE.Signature.parse(get_sample("private/pkcs7/legacy_timestamp.p7b"))
+    assert parsable is not None
+
+    timestamp = parsable.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE
+    )
+    assert isinstance(timestamp, lief.PE.PKCS9CounterSignature)
+
+    certificate = timestamp.signer.cert
+    assert certificate is not None
+
+    assert certificate.ext_key_usage == []
+    assert parsable.check() == lief.PE.Signature.VERIFICATION_FLAGS.OK
+
+    # The last byte of the timestamp certificate is flipped
+    other = lief.PE.Signature.parse(
+        get_sample("private/pkcs7/legacy_timestamp_unpinned.p7b")
+    )
+    assert other is not None
+
+    timestamp = other.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE
+    )
+    assert isinstance(timestamp, lief.PE.PKCS9CounterSignature)
+
+    other_certificate = timestamp.signer.cert
+    assert other_certificate is not None
+
+    raw_certificate = bytes(certificate.raw)
+    assert bytes(other_certificate.raw) == raw_certificate[:-1] + bytes(
+        [raw_certificate[-1] ^ 1]
+    )
+
+    assert other.check() == lief.PE.Signature.VERIFICATION_FLAGS.CERT_EXPIRED
+
+
 @pytest.mark.private
 def test_playready_signature():
     pe = parse_pe("private/PE/Windows.Media.Protection.PlayReady.dll")

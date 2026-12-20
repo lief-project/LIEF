@@ -12,7 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <string_view>
 #include <algorithm>
+#include <array>
+#include <iterator>
 
 #include "logging.hpp"
 
@@ -174,16 +177,48 @@ inline bool within_validity(const x509& cert, const x509::date_t& time,
   return time <= not_after;
 }
 
+// wintrust.dll accepts either usage, or one of these certificates that
+// predate the extension.
+bool is_timestamp_certificate(const x509& cert) {
+  static constexpr std::array TIMESTAMP_USAGES = {
+      "1.3.6.1.5.5.7.3.8",
+      "1.3.6.1.4.1.311.10.3.2",
+  };
+
+  using sha1_t = std::array<uint8_t, 20>;
+  static constexpr std::array LEGACY_TIMESTAMP_CERTIFICATES = {
+      sha1_t{0x38, 0x73, 0xb6, 0x99, 0xf3, 0x5b, 0x9c, 0xcc, 0x36, 0x62,
+             0xb6, 0x48, 0x3a, 0x96, 0xbd, 0x6e, 0xec, 0x97, 0xcf, 0xb7},
+      sha1_t{0x9a, 0x3f, 0xf0, 0x5b, 0x42, 0x88, 0x52, 0x64, 0x84, 0xa9,
+             0xfc, 0xb8, 0xbc, 0x14, 0x7d, 0x53, 0xe1, 0x5a, 0x43, 0xbb},
+      sha1_t{0xa5, 0x9e, 0xf7, 0x72, 0xf5, 0x86, 0xc6, 0x30, 0xba, 0x19,
+             0x0f, 0x33, 0x04, 0x14, 0x7c, 0x03, 0x47, 0xba, 0xc1, 0x2e},
+      sha1_t{0x7e, 0xef, 0x4e, 0x81, 0x27, 0x7c, 0x46, 0x9f, 0xcd, 0x2c,
+             0x71, 0xc8, 0x26, 0x01, 0xac, 0x8b, 0x80, 0x88, 0x16, 0xbf},
+  };
+
+  const std::vector<oid_t> usages = cert.ext_key_usage();
+  if (std::find_first_of(usages.begin(), usages.end(),
+                         std::begin(TIMESTAMP_USAGES),
+                         std::end(TIMESTAMP_USAGES)) != usages.end())
+  {
+    return true;
+  }
+
+  const std::vector<uint8_t> sha1 = Signature::hash(cert.raw(), ALGORITHMS::SHA_1);
+  return std::any_of(std::begin(LEGACY_TIMESTAMP_CERTIFICATES),
+                     std::end(LEGACY_TIMESTAMP_CERTIFICATES),
+                     [&sha1](const sha1_t& legacy) {
+                       return std::equal(legacy.begin(), legacy.end(),
+                                         sha1.begin(), sha1.end());
+                     });
+}
+
+
 static bool timestamp_time_is_valid(const x509::date_t& time, bool fractional,
                                     const x509& signer,
                                     const x509& timestamp_signer) {
-  // id-kp-timeStamping
-  static constexpr auto OID_TIMESTAMPING = "1.3.6.1.5.5.7.3.8";
-
-  const std::vector<oid_t>& eku = timestamp_signer.ext_key_usage();
-  if (std::find(eku.begin(), eku.end(), OID_TIMESTAMPING) == eku.end() ||
-      x509::time_is_future(time))
-  {
+  if (!is_timestamp_certificate(timestamp_signer) || x509::time_is_future(time)) {
     return false;
   }
 
