@@ -38,3 +38,14 @@ def test_context_manager(capsys):
     captured = capsys.readouterr()
     assert _remove_eol(captured.err) == "This is an info message"
     assert lief.logging.get_level() == lief.logging.Level.Err
+
+
+@pytest.mark.thread_unsafe
+def test_critical_only_report(capsys):
+    with lief.logging.level_scope(lief.logging.Level.Critical):
+        lief.logging.err("A symbol was missing from the input")
+        lief.logging.critical("The symbol report could not be written")
+
+    assert capsys.readouterr().err.splitlines() == [
+        "The symbol report could not be written"
+    ]

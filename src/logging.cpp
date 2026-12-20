@@ -226,31 +226,7 @@ Level get_level() {
 }
 
 void log(Level level, std::string_view msg) {
-  switch (level) {
-    case Level::Off: break;
-    case Level::Trace:
-    case Level::Debug:
-    {
-      LIEF_DEBUG("{}", msg);
-      break;
-    }
-    case Level::Info:
-    {
-      LIEF_INFO("{}", msg);
-      break;
-    }
-    case Level::Warn:
-    {
-      LIEF_WARN("{}", msg);
-      break;
-    }
-    case Level::Critical:
-    case Level::Err:
-    {
-      LIEF_ERR("{}", msg);
-      break;
-    }
-  }
+  named::log(Logger::DEFAULT_NAME, level, msg);
 }
 
 void log(Level level, std::string_view fmt, const std::vector<std::string>& args) {
@@ -286,7 +262,7 @@ void set_path(const char* name, const std::string& path) {
 void log(const char* name, Level level, std::string_view msg) {
   switch (level) {
     case Level::Off: return;
-    case Level::Trace:
+    case Level::Trace: return Logger::instance(name).trace("{}", msg);
     case Level::Debug: return Logger::instance(name).debug("{}", msg);
     case Level::Info: return Logger::instance(name).info("{}", msg);
     case Level::Warn: return Logger::instance(name).warn("{}", msg);
