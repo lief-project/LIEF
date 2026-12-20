@@ -15,6 +15,7 @@
 #ifndef LIEF_SPAN_STREAM_H
 #define LIEF_SPAN_STREAM_H
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,7 @@
 #include <vector>
 
 #include "LIEF/BinaryStream/BinaryStream.hpp"
+#include "LIEF/compiler_attributes.hpp"
 #include "LIEF/errors.hpp"
 #include "LIEF/span.hpp"
 #include "LIEF/visibility.h"
@@ -100,6 +102,13 @@ class LIEF_API SpanStream : public BinaryStream {
       return make_error_code(lief_errors::read_out_of_bound);
     }
     return data_.subspan(offset, data_.size() - offset);
+  }
+
+  SpanStream read_slice(size_t maxsize) const LIEF_LIFETIMEBOUND {
+    const size_t offset = std::min(pos(), data_.size());
+    const size_t size = std::min(maxsize, data_.size() - offset);
+    increment_pos(size);
+    return data_.subspan(offset, size);
   }
 
   std::unique_ptr<VectorStream> to_vector() const;
