@@ -132,6 +132,53 @@ def test_issue_816(tmp_path: Path):
     assert len(new.notes) == 272
 
 
+@pytest.mark.private
+@pytest.mark.parametrize("reload", [True, False])
+def test_issue_981(tmp_path: Path, reload: bool):
+    elf = parse_elf("private/ELF/issue_981.elf")
+
+    assert not elf.has(lief.ELF.Segment.TYPE.NOTE)
+    assert len(elf.notes) == 0
+
+    segment = lief.ELF.Segment()
+    segment.type = lief.ELF.Segment.TYPE.NOTE
+    assert elf.add(segment) is not None
+
+    if reload:
+        output = tmp_path / "issue_981_segment.elf"
+        elf.write(output)
+
+        elf = parse_elf(output)
+        check_layout(elf)
+
+        types = [s.type for s in elf.segments]
+        assert types.count(lief.ELF.Segment.TYPE.NOTE) == 1
+
+    note = lief.ELF.Note.create(
+        "GNU",
+        lief.ELF.Note.TYPE.GNU_BUILD_ID,
+        [1, 2, 3, 4],
+        section_name=".note.gnu.build-id",
+    )
+    assert note is not None
+    elf.add(note)
+
+    output = tmp_path / "issue_981.elf"
+    elf.write(output, CONFIG)
+
+    assert output.stat().st_size < 0x3F000
+
+    new = parse_elf(output)
+    check_layout(new)
+
+    segments = [s for s in new.segments if s.type == lief.ELF.Segment.TYPE.NOTE]
+    assert len(segments) == 1
+
+    build_id = new.get(lief.ELF.Note.TYPE.GNU_BUILD_ID)
+    assert build_id is not None
+    assert bytes(build_id.description) == bytes([1, 2, 3, 4])
+
+
 def test_crashpad():
     RAW_CRASHPAD = "0900000008000000494e464f437261736870616400000000d85cf00300000000"
     note = lief.ELF.Note.create(bytes.fromhex(RAW_CRASHPAD))
