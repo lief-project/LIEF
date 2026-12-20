@@ -12,6 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <filesystem>
+#include <fstream>
+#include <random>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -117,6 +121,43 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
     REQUIRE(fstream);
     auto content = fstream->content();
     CHECK(content.size() == fstream->size());
+  }
+
+  SECTION("FileStream-short-read") {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("lief-test-" + std::to_string(std::random_device{}()));
+    {
+      std::ofstream out(path, std::ios::binary);
+      out << "ab" << std::flush;
+
+      FileStream stream(std::ifstream(path, std::ios::binary), 4);
+
+      std::vector<uint8_t> data;
+      std::vector<uint8_t> sized(4, 'x');
+      CHECK(stream.content().empty());
+      CHECK_FALSE(stream.read_data(data, 4));
+      CHECK_FALSE(stream.read_objects(data, 4));
+      CHECK_FALSE(stream.read_data(sized, 4));
+      CHECK(data.empty());
+      CHECK(sized == std::vector<uint8_t>(4, 'x'));
+      CHECK(stream.pos() == 0);
+
+      out << "cd" << std::flush;
+      CHECK(stream.read_data(data, 4));
+      CHECK(data == std::vector<uint8_t>{'a', 'b', 'c', 'd'});
+      CHECK(stream.content() == data);
+    }
+    std::filesystem::remove(path);
+  }
+
+  SECTION("FileStream-failed-ifstream") {
+    std::ifstream ifs(test::get_sample("PE", "PE64_x86-64_library_libLIEF.dll"),
+                      std::ios::binary);
+    ifs.setstate(std::ios::failbit);
+    FileStream stream(std::move(ifs), 2);
+    CHECK(stream.content() == std::vector<uint8_t>{'M', 'Z'});
+    FileStream missing(std::ifstream("/does/not/exist/at/all"), 2);
+    CHECK(missing.content().empty());
   }
 
   SECTION("BinaryStream-can_read") {

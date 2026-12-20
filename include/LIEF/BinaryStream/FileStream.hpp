@@ -58,10 +58,15 @@ class LIEF_API FileStream : public BinaryStream {
     if (offset > size_ || size > size_ - offset) {
       return make_error_code(lief_errors::read_error);
     }
-    const auto pos = ifs_.tellg();
+    ifs_.clear();
+    const std::streamoff end = ifs_.seekg(0, std::ios::end).tellg();
+    if (end < 0 || uint64_t(end) < offset + size) {
+      return make_error_code(lief_errors::read_error);
+    }
     ifs_.seekg(offset);
-    ifs_.read(static_cast<char*>(dst), size);
-    ifs_.seekg(pos);
+    if (!ifs_.read(static_cast<char*>(dst), size)) {
+      return make_error_code(lief_errors::read_error);
+    }
     return ok();
   }
 

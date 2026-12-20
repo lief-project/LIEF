@@ -38,11 +38,9 @@ result<FileStream> FileStream::from_file(std::string_view file) {
 
 std::vector<uint8_t> FileStream::content() const {
   std::vector<uint8_t> data(size_, 0);
-  const auto pos = ifs_.tellg();
-
-  ifs_.seekg(0);
-  ifs_.read(reinterpret_cast<char*>(data.data()), data.size());
-  ifs_.seekg(pos);
+  if (!peek_in(data.data(), 0, size_)) {
+    return {};
+  }
   return data;
 }
 

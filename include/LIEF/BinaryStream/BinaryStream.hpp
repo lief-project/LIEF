@@ -116,7 +116,9 @@ class LIEF_API BinaryStream {
     if (container.size() < size) {
       std::vector<uint8_t> buffer(size);
       const ok_error_t res = peek_in(buffer.data(), offset, size, virtual_address);
-      container = std::move(buffer);
+      if (res) {
+        container = std::move(buffer);
+      }
       return res;
     }
 
@@ -177,7 +179,9 @@ class LIEF_API BinaryStream {
     if (container.size() < count) {
       std::vector<T> buffer(count);
       res = peek_in(buffer.data(), pos(), size);
-      container = std::move(buffer);
+      if (res) {
+        container = std::move(buffer);
+      }
     } else {
       res = peek_in(container.data(), pos(), size);
     }
