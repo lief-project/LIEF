@@ -30,6 +30,22 @@ class PE_SpcIndirectData : public PE_ContentInfo_Content {
     return make_span(impl().digest());
   }
 
+  auto page_hash_algorithm() const {
+    return as_u32(impl().page_hash_algorithm());
+  }
+
+  auto page_hash_count() const {
+    return impl().page_hashes().size();
+  }
+
+  auto page_hash_offset(size_t index) const {
+    return impl().page_hashes()[index].offset;
+  }
+
+  auto page_hash_digest(size_t index) const {
+    return make_span(impl().page_hashes()[index].digest);
+  }
+
   auto file() const {
     return to_unique_string(impl().file());
   }

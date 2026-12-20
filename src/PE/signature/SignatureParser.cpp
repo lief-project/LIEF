@@ -496,6 +496,7 @@ result<std::unique_ptr<SpcIndirectData>>
   const std::string& spc_attr_type_str = spc_attr_type.value();
   LIEF_DEBUG("SPC attribute type and optional value type: {}",
              oid_to_string(spc_attr_type_str));
+  std::optional<SpcPeImageData> image_data;
   if (spc_attr_type_str == /* SPC_PE_IMAGE_DATA */ "1.3.6.1.4.1.311.2.1.15") {
     tag = asn1r.read_tag(/* SpcPeImageData ::= SEQUENCE */
                          MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE
@@ -511,9 +512,9 @@ result<std::unique_ptr<SpcIndirectData>>
       SpanStream spc_data_stream{stream.p(), length};
       stream.increment_pos(spc_data_stream.size());
       if (auto spc_data = parse_spc_pe_image_data(spc_data_stream)) {
-        const SpcPeImageData& spc_data_value = *spc_data;
-        indirect_data->file_ = spc_data_value.file;
-        indirect_data->flags_ = spc_data_value.flags;
+        image_data = std::move(*spc_data);
+        indirect_data->file_ = std::move(image_data->file);
+        indirect_data->flags_ = image_data->flags;
       } else {
         LIEF_INFO("Failed to parse SpcPeImageData");
       }
@@ -591,6 +592,9 @@ result<std::unique_ptr<SpcIndirectData>>
   indirect_data->digest_ = std::move(digest.value());
   LIEF_DEBUG("SPC indirect data content digest: {}",
              hex_dump(indirect_data->digest_));
+  if (image_data) {
+    parse_page_hashes(*image_data, *indirect_data);
+  }
   return indirect_data;
 }
 
@@ -1844,10 +1848,12 @@ result<SignatureParser::SpcPeImageData>
     SignatureParser::parse_spc_pe_image_data(BinaryStream& stream) {
   LIEF_DEBUG("Parsing SpcPeImageData");
   ASN1Reader asn1r(stream);
+  SpcPeImageData data;
 
   /* flags SpcPeImageFlags DEFAULT { includeResources } */
   auto flags = asn1r.read_bitstring();
   if (flags && !flags->empty()) {
+    data.flags = flags->front();
     LIEF_DEBUG("SpcPeImageData.flags: {}", hex_dump(*flags));
   }
 
@@ -1860,9 +1866,15 @@ result<SignatureParser::SpcPeImageData>
     if (auto url = asn1r.read_tag(MBEDTLS_ASN1_CONTEXT_SPECIFIC | 0)) {
       LIEF_DEBUG("SpcPeImageData.url");
       // LIEF_WARN(SUBMISSION_MSG);
-    } else if (auto moniker = asn1r.read_tag(MBEDTLS_ASN1_CONTEXT_SPECIFIC | 1)) {
+    } else if (auto moniker = asn1r.read_tag(MBEDTLS_ASN1_CONSTRUCTED |
+                                             MBEDTLS_ASN1_CONTEXT_SPECIFIC | 1))
+    {
       LIEF_DEBUG("SpcPeImageData.moniker");
-      // LIEF_WARN(SUBMISSION_MSG);
+      if (stream.pos() + *moniker != stream.size()) {
+        return make_error_code(lief_errors::read_error);
+      }
+      SpanStream serialized_object{stream.p(), *moniker};
+      parse_page_hash_moniker(serialized_object, data);
     } else if (auto file = asn1r.read_tag(MBEDTLS_ASN1_CONSTRUCTED |
                                           MBEDTLS_ASN1_CONTEXT_SPECIFIC | 2))
     {
@@ -1903,8 +1915,179 @@ result<SignatureParser::SpcPeImageData>
   //   unicode [0] IMPLICIT BMPSTRING,
   //   ascii   [1] IMPLICIT IA5STRING
   // }
-  return {};
+  return data;
 }
 
+void SignatureParser::parse_page_hash_moniker(BinaryStream& stream,
+                                              SpcPeImageData& data) {
+  // ```text
+  // SpcLink ::= CHOICE {
+  //     [...]
+  //     moniker  [1] IMPLICIT SpcSerializedObject,
+  //     [..]
+  // }
+  //
+  // SpcSerializedObject ::= SEQUENCE {
+  //     classId         SpcUuid,
+  //     serializedData  OCTET STRING
+  // }
+  //
+  // SpcUuid ::= OCTET STRING
+  // ```
+
+  // As documented in `Authenticode_PE.docx`
+  static constexpr std::array PAGE_HASH_CLASS_ID = {
+      0xa6, 0xb5, 0x86, 0xd5, 0xb4, 0xa1, 0x24, 0x66,
+      0xae, 0x05, 0xa2, 0x17, 0xda, 0x8e, 0x60, 0xd6,
+  };
+
+  // Typical digest: SHA-1
+  static constexpr auto SPC_PE_IMAGE_PAGE_HASHES_V1_OBJID =
+      "1.3.6.1.4.1.311.2.3.1";
+
+  // Typical digest: SHA-256
+  static constexpr auto SPC_PE_IMAGE_PAGE_HASHES_V2_OBJID =
+      "1.3.6.1.4.1.311.2.3.2";
+
+  ASN1Reader reader(stream);
+  const auto clsid = reader.read_octet_string();
+  if (!clsid) {
+    return;
+  }
+
+  const bool matches_clsid =
+      std::equal(clsid->begin(), clsid->end(), PAGE_HASH_CLASS_ID.begin(),
+                 PAGE_HASH_CLASS_ID.end());
+
+  if (!matches_clsid) {
+    return;
+  }
+
+  const auto length = reader.read_tag_to_end(MBEDTLS_ASN1_OCTET_STRING);
+  if (!length) {
+    return;
+  }
+
+  SpanStream serialized_data{stream.p(), *length};
+  ASN1Reader attributes(serialized_data);
+
+  // SpcAttributeTypeAndOptionalValue inside a SET OF.
+  if (!attributes.read_tag_to_end(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SET) ||
+      !attributes.read_tag_to_end(MBEDTLS_ASN1_CONSTRUCTED |
+                                  MBEDTLS_ASN1_SEQUENCE))
+  {
+    return;
+  }
+
+  const auto oid = attributes.read_oid();
+  if (!oid) {
+    return;
+  }
+
+  if (!attributes.read_tag_to_end(MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SET)) {
+    return;
+  }
+
+  std::optional<uint8_t> version;
+  if (*oid == SPC_PE_IMAGE_PAGE_HASHES_V1_OBJID) {
+    version = 1;
+  } else if (*oid == SPC_PE_IMAGE_PAGE_HASHES_V2_OBJID) {
+    version = 2;
+  }
+
+  if (!version) {
+    return;
+  }
+
+  auto hashes = attributes.read_octet_string();
+  if (hashes && serialized_data.pos() == serialized_data.size()) {
+    data.page_hash_version = *version;
+    data.page_hashes = std::move(*hashes);
+  }
+}
+
+void SignatureParser::parse_page_hashes(const SpcPeImageData& data,
+                                        SpcIndirectData& indirect_data) {
+  if (data.page_hash_version == 0) {
+    return;
+  }
+
+  const span<const uint8_t> hashes = data.page_hashes;
+
+  bool is_valid = false;
+  if (data.page_hash_version == 1) {
+    is_valid = parse_page_hash_table(hashes, ALGORITHMS::SHA_1, /*digest_size=*/20,
+                                     indirect_data);
+  } else {
+    const ALGORITHMS algo = indirect_data.digest_algorithm();
+    switch (algo) {
+      case ALGORITHMS::SHA_512:
+        is_valid =
+            parse_page_hash_table(hashes, algo, /*digest_size=*/64, indirect_data);
+        break;
+
+      case ALGORITHMS::SHA_384:
+        is_valid =
+            parse_page_hash_table(hashes, algo, /*digest_size=*/48, indirect_data);
+        break;
+      default:
+        is_valid = parse_page_hash_table(hashes, ALGORITHMS::SHA_256,
+                                         /*digest_size=*/32, indirect_data);
+        break;
+    }
+  }
+
+  if (is_valid) {
+    return;
+  }
+
+  LIEF_INFO("Invalid PE page hash table");
+}
+
+bool SignatureParser::parse_page_hash_table(span<const uint8_t> hashes,
+                                            ALGORITHMS algorithm,
+                                            size_t digest_size,
+                                            SpcIndirectData& indirect_data) {
+  const size_t entry_size = sizeof(uint32_t) + digest_size;
+  if (hashes.size() < 2 * entry_size || hashes.size() % entry_size != 0) {
+    return false;
+  }
+
+  // The last digest is expected to be zero
+  bool last_is_zero = std::all_of(hashes.end() - digest_size, hashes.end(),
+                                  [](uint8_t byte) { return byte == 0; });
+  if (!last_is_zero) {
+    return false;
+  }
+
+  SpanStream stream(hashes);
+
+  std::vector<SpcIndirectData::PageHash> entries;
+  entries.reserve(hashes.size() / entry_size);
+
+  while (stream) {
+    SpcIndirectData::PageHash entry;
+    auto offset = stream.read<uint32_t>();
+    if (!offset || !stream.read_data(entry.digest, digest_size)) {
+      return false;
+    }
+
+    // The first entry hashes the PE headers (offset=0), then the offsets **must**
+    // increase
+    if ((!entries.empty() && *offset <= entries.back().offset) ||
+        (entries.empty() && *offset != 0))
+    {
+      return false;
+    }
+
+    entry.offset = *offset;
+    entries.push_back(std::move(entry));
+  }
+
+  indirect_data.page_hash_algorithm_ = algorithm;
+  indirect_data.page_hashes_ = std::move(entries);
+
+  return true;
+}
 
 }

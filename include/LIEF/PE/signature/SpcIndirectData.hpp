@@ -32,6 +32,15 @@ class LIEF_API SpcIndirectData : public ContentInfo::Content {
   friend class SignatureParser;
 
   public:
+  /// Entry in the signed PE page hash table.
+  struct LIEF_API PageHash {
+    /// File offset of the hashed data.
+    uint32_t offset = 0;
+
+    /// Digest of the page.
+    std::vector<uint8_t> digest;
+  };
+
   static constexpr auto SPC_INDIRECT_DATA_OBJID = "1.3.6.1.4.1.311.2.1.4";
 
   SpcIndirectData() :
@@ -55,6 +64,19 @@ class LIEF_API SpcIndirectData : public ContentInfo::Content {
   /// @see LIEF::PE::Binary::authentihash
   span<const uint8_t> digest() const LIEF_LIFETIMEBOUND {
     return digest_;
+  }
+
+  /// Algorithm of the page hashes
+  ALGORITHMS page_hash_algorithm() const {
+    return page_hash_algorithm_;
+  }
+
+  /// Entries in the signed page hash table.
+  ///
+  /// The first entry describes the PE headers and the last entry records the
+  /// end of the last hashed section. This is expected to have an (all)zero digest.
+  span<const PageHash> page_hashes() const LIEF_LIFETIMEBOUND {
+    return page_hashes_;
   }
 
   std::string_view file() const LIEF_LIFETIMEBOUND {
@@ -87,6 +109,8 @@ class LIEF_API SpcIndirectData : public ContentInfo::Content {
   uint8_t flags_ = 0;
   ALGORITHMS digest_algorithm_ = ALGORITHMS::UNKNOWN;
   std::vector<uint8_t> digest_;
+  ALGORITHMS page_hash_algorithm_ = ALGORITHMS::UNKNOWN;
+  std::vector<PageHash> page_hashes_;
 };
 }
 

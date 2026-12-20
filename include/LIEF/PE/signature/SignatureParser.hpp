@@ -38,8 +38,10 @@ class PKCS9TSTInfo;
 class LIEF_API SignatureParser {
   friend class Parser;
   struct SpcPeImageData {
-    uint32_t flags;
+    uint32_t flags = 0;
     std::string file;
+    uint8_t page_hash_version = 0;
+    std::vector<uint8_t> page_hashes;
   };
 
   struct SpcSpOpusInfo {
@@ -116,6 +118,12 @@ class LIEF_API SignatureParser {
   static result<std::unique_ptr<Attribute>>
       parse_spc_relaxed_pe_marker_check(BinaryStream& stream);
   static result<SpcPeImageData> parse_spc_pe_image_data(BinaryStream& stream);
+  static void parse_page_hash_moniker(BinaryStream& stream, SpcPeImageData& data);
+  static void parse_page_hashes(const SpcPeImageData& data,
+                                SpcIndirectData& indirect_data);
+  static bool parse_page_hash_table(span<const uint8_t> hashes,
+                                    ALGORITHMS algorithm, size_t digest_size,
+                                    SpcIndirectData& indirect_data);
   static result<std::unique_ptr<SpcIndirectData>>
       parse_spc_indirect_data(BinaryStream& stream, range_t& range);
   static result<std::unique_ptr<Attribute>>

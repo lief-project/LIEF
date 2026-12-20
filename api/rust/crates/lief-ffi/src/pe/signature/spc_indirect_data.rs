@@ -13,6 +13,10 @@ pub mod ffi {
         #[Self = "PE_SpcIndirectData"]
         fn classof(info: &PE_ContentInfo_Content) -> bool;
         fn digest_algorithm(self: &PE_SpcIndirectData) -> u32;
+        fn page_hash_algorithm(self: &PE_SpcIndirectData) -> u32;
+        fn page_hash_count(self: &PE_SpcIndirectData) -> usize;
+        fn page_hash_offset(self: &PE_SpcIndirectData, index: usize) -> u32;
+        fn page_hash_digest(self: &PE_SpcIndirectData, index: usize) -> Span;
         fn file(self: &PE_SpcIndirectData) -> UniquePtr<CxxString>;
         fn url(self: &PE_SpcIndirectData) -> UniquePtr<CxxString>;
     }

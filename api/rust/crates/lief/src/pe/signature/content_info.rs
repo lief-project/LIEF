@@ -105,6 +105,16 @@ pub struct SpcIndirectData<'a> {
     _owner: PhantomData<&'a ffi::PE_ContentInfo>,
 }
 
+/// Entry in the signed PE page hash table.
+#[derive(Debug)]
+pub struct PageHash<'a> {
+    /// File offset of the hashed data.
+    pub offset: u32,
+
+    /// Page digest.
+    pub digest: &'a [u8],
+}
+
 impl SpcIndirectData<'_> {
     pub fn file(&self) -> String {
         self.ptr.file().to_string()
@@ -124,6 +134,26 @@ impl SpcIndirectData<'_> {
     /// Digest used to hash the file
     pub fn digest_algorithm(&self) -> Algorithms {
         Algorithms::from(self.ptr.digest_algorithm())
+    }
+
+    /// Algorithm of the page hashes.
+    pub fn page_hash_algorithm(&self) -> Algorithms {
+        Algorithms::from(self.ptr.page_hash_algorithm())
+    }
+
+    /// Entries in the signed page hash table.
+    ///
+    /// The first entry describes the PE headers and the last entry records the
+    /// end of the last hashed section. This is expected to have an (all)zero digest.
+    pub fn page_hashes(&self) -> impl ExactSizeIterator<Item = PageHash<'_>> + '_ {
+        (0..self.ptr.page_hash_count()).map(|index| {
+            let entry = self.ptr.page_hash_digest(index);
+            let digest = unsafe { std::slice::from_raw_parts(entry.ptr, entry.size as usize) };
+            PageHash {
+                offset: self.ptr.page_hash_offset(index),
+                digest,
+            }
+        })
     }
 }
 

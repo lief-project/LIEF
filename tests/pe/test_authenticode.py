@@ -831,3 +831,33 @@ def test_issue_1219():
     cert = pe.signatures[0].signers[0].cert
     assert cert is not None
     assert "JURISDICTION_OF_INCORPORATION_C=CN" in str(cert.subject)
+
+
+def test_page_hash_entries():
+    binary = parse_pe("PE/user32.dll")
+    indirect_data = binary.signatures[0].content_info.value
+
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+    assert indirect_data.page_hash_algorithm == lief.PE.ALGORITHMS.SHA_256
+
+    entries = indirect_data.page_hashes
+    assert len(entries) == 425
+    assert entries[0].offset == 0
+    assert entries[0].digest.hex() == (
+        "98c72183baed37c5a9591daab4d9ce00912ab1c59e12df2fb4290dc068e399d9"
+    )
+    assert entries[1].offset == 0x400
+    assert entries[1].digest.hex() == (
+        "de655f4e80606aac9da75c4bd9091a46e3f0759d652a9fa626df79b423c0dda8"
+    )
+    assert entries[-1].offset == 1721856
+    assert entries[-1].digest == bytes(32)
+
+
+def test_no_page_hash_entries():
+    binary = parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
+
+    indirect_data = binary.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+    assert indirect_data.page_hash_algorithm == lief.PE.ALGORITHMS.UNKNOWN
+    assert indirect_data.page_hashes == []

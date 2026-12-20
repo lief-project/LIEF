@@ -3446,11 +3446,24 @@ class GenericContent(ContentInfo.Content):
     pass
 
 class SpcIndirectData(ContentInfo.Content):
+    class PageHash:
+        @property
+        def offset(self) -> int: ...
+
+        @property
+        def digest(self) -> bytes: ...
+
     @property
     def digest_algorithm(self) -> ALGORITHMS: ...
 
     @property
     def digest(self) -> memoryview: ...
+
+    @property
+    def page_hash_algorithm(self) -> ALGORITHMS: ...
+
+    @property
+    def page_hashes(self) -> list[SpcIndirectData.PageHash]: ...
 
     @property
     def file(self) -> str: ...

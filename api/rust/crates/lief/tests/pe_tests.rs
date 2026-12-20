@@ -589,6 +589,24 @@ fn test_x509_is_trusted_by() {
 }
 
 #[test]
+fn test_authenticode_page_hashes() {
+    let path = utils::get_pe_sample("user32.dll").unwrap();
+    let binary = lief::pe::Binary::parse(&path).unwrap();
+    let signature = binary.signatures().next().unwrap();
+    let content = signature.content_info();
+    let Some(Content::SpcIndirectData(indirect)) = content.value() else {
+        panic!("expected Authenticode indirect data");
+    };
+
+    assert_eq!(indirect.page_hash_algorithm(), Algorithms::SHA_256);
+    let mut entries = indirect.page_hashes();
+    assert_eq!(entries.len(), 425);
+    assert_eq!(entries.next().unwrap().offset, 0);
+    assert_eq!(entries.next().unwrap().offset, 0x400);
+    assert!(entries.last().unwrap().digest.iter().all(|&byte| byte == 0));
+}
+
+#[test]
 fn test_offset_to_rva() {
     let path = utils::get_pe_sample("pe_reader.exe").unwrap();
     let pe = match Binary::parse(path.to_str().unwrap()) {
