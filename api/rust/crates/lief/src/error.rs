@@ -29,3 +29,5 @@ impl fmt::Display for Error {
         write!(f, "LIEF Error Occurred!")
     }
 }
+
+impl std::error::Error for Error {}
