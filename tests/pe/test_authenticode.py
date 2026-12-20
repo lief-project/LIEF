@@ -780,6 +780,47 @@ def test_timestamp_after_certificate_expiration(sample):
     assert signature.check(VERIFICATION_CHECKS.SKIP_CERT_TIME) == VERIFICATION_FLAGS.OK
 
 
+def test_timestamp_with_unsupported_certificate():
+    """
+    The timestamp starts with "Microsoft Time-Stamp PCA 2010", whose critical
+    certificate policies are not supported by mbedTLS
+    """
+    signature = parse_pe("PE/PE64_x86-64_binary_explorer.exe").signatures[0]
+    timestamp = signature.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.MS_COUNTER_SIGN
+    )
+    assert isinstance(timestamp, lief.PE.MsCounterSign)
+
+    assert [
+        str(crt.subject).rpartition("CN=")[2] for crt in timestamp.certificates
+    ] == ["Microsoft Time-Stamp Service"]
+
+    assert timestamp.signers[0].cert is not None
+    assert signature.check() == lief.PE.Signature.VERIFICATION_FLAGS.OK
+
+
+@pytest.mark.private
+def test_unparsable_certificate_is_skipped():
+    signature = parse_pe(
+        "PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe"
+    ).signatures[0]
+
+    certificates = [bytes(crt.raw) for crt in signature.certificates]
+    assert len(certificates) == 2
+
+    v3 = bytes.fromhex("a003020102")
+    unknown_version = bytes.fromhex("a00302017f")
+    assert certificates[0].count(v3) == 1
+    sample = get_sample("private/pkcs7/unparsable_certificate.p7b")
+
+    raw = Path(sample).read_bytes()
+    assert raw.count(certificates[0].replace(v3, unknown_version)) == 1
+
+    updated = lief.PE.Signature.parse(sample)
+    assert updated is not None
+    assert [bytes(crt.raw) for crt in updated.certificates] == certificates[1:]
+
+
 @pytest.mark.private
 def test_playready_signature():
     pe = parse_pe("private/PE/Windows.Media.Protection.PlayReady.dll")

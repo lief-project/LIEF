@@ -608,39 +608,36 @@ result<SignatureParser::x509_certificates_t>
     // CMS CertificateChoices (RFC 5652) allows non-X509 entries
     // tagged [0]..[3] IMPLICIT (extendedCertificate, v1AttrCert, v2AttrCert,
     // otherCertificateFormat). mbedtls only handles the plain X509 SEQUENCE,
-    // so peek the tag and skip those alternates.
+    // so peek the tag and skip those alternates, as well as the X509
+    // certificates that mbedtls rejects.
+    // TODO(romain): We might want to process these certificates
     const uint8_t tag = stream_get_tag(stream);
-    if ((tag & MBEDTLS_ASN1_CONTEXT_SPECIFIC) == MBEDTLS_ASN1_CONTEXT_SPECIFIC) {
-      // TODO(romain): We might want to process these certificates
-      auto skipped = asn1r.read_tag(tag);
-      if (!skipped) {
-        LIEF_WARN("Failed to skip non-X509 CertificateChoices entry "
-                  "(tag: {:#04x}, pos: {:d}, idx: {})",
-                  tag, stream.pos(), certificates.size());
-        return certificates;
+    if ((tag & MBEDTLS_ASN1_CONTEXT_SPECIFIC) != MBEDTLS_ASN1_CONTEXT_SPECIFIC) {
+      if (auto cert = asn1r.read_cert()) {
+        if constexpr (lief_logging_debug) {
+          std::array<char, 1024> buffer = {0};
+          mbedtls_x509_crt_info(buffer.data(), buffer.size(), "", cert->get());
+          LIEF_DEBUG("\n{}\n", buffer.data());
+        }
+        certificates.emplace_back(cert->release());
+        continue;
       }
-      LIEF_DEBUG("Skipping non-X509 CertificateChoices entry "
-                 "(tag: {:#04x}, size: {}, idx: {})",
-                 tag, *skipped, certificates.size());
-      stream.increment_pos(*skipped);
-      continue;
-    }
-    auto cert = asn1r.read_cert();
-    if (!cert) {
       LIEF_WARN("Failed to parse X509 cert pkcs7-signed-data.certificates (pos: "
                 "{:d}, idx: {})",
                 stream.pos(), certificates.size());
+    }
+
+    auto skipped = asn1r.read_tag(tag);
+    if (!skipped) {
+      LIEF_WARN("Failed to skip CertificateChoices entry "
+                "(tag: {:#04x}, pos: {:d}, idx: {})",
+                tag, stream.pos(), certificates.size());
       return certificates;
     }
-
-    std::unique_ptr<mbedtls_x509_crt> cert_p = std::move(cert.value());
-
-    if constexpr (lief_logging_debug) {
-      std::array<char, 1024> buffer = {0};
-      mbedtls_x509_crt_info(buffer.data(), buffer.size(), "", cert_p.get());
-      LIEF_DEBUG("\n{}\n", buffer.data());
-    }
-    certificates.emplace_back(cert_p.release());
+    LIEF_DEBUG("Skipping CertificateChoices entry "
+               "(tag: {:#04x}, size: {}, idx: {})",
+               tag, *skipped, certificates.size());
+    stream.increment_pos(*skipped);
   }
   return certificates;
 }
