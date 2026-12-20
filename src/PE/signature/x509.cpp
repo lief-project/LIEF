@@ -160,6 +160,12 @@ int lief_mbedtls_x509_dn_gets( char *buf, size_t size, const mbedtls_x509_name *
 
 namespace LIEF::PE {
 
+static std::string mbedtls_error_message(int error) {
+  std::array<char, 1024> message{};
+  mbedtls_strerror(error, message.data(), message.size());
+  return message.data();
+}
+
 inline x509::VERIFICATION_FLAGS from_mbedtls_err(uint32_t err) {
   CONST_MAP(uint32_t, x509::VERIFICATION_FLAGS, 20)
   MBEDTLS_ERR_TO_LIEF = {
@@ -200,6 +206,17 @@ inline x509::VERIFICATION_FLAGS from_mbedtls_err(uint32_t err) {
   return flags;
 }
 
+static x509::VERIFICATION_FLAGS verification_result(int ret, uint32_t flags) {
+  if (ret == 0) {
+    return x509::VERIFICATION_FLAGS::OK;
+  }
+  std::array<char, 1024> reasons{};
+  mbedtls_x509_crt_verify_info(reasons.data(), reasons.size(), "", flags);
+  LIEF_WARN("X509 verify failed with: {} ({:#x})\n{}", mbedtls_error_message(ret),
+            ret, reasons.data());
+  return from_mbedtls_err(flags);
+}
+
 inline x509::date_t from_mbedtls(const mbedtls_x509_time& time) {
   return {time.year, time.mon, time.day, time.hour, time.min, time.sec};
 }
@@ -229,9 +246,8 @@ x509::certificates_t x509::parse(const std::vector<uint8_t>& content) {
   int ret = mbedtls_x509_crt_parse(ca.get(), content.data(), content.size());
   if (ret != 0) {
     if (ret < 0) {
-      std::string strerr(1024, 0);
-      mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-      LIEF_WARN("Failed to parse certificate blob: '{}' ({})", strerr, ret);
+      LIEF_WARN("Failed to parse certificate blob: '{}' ({})",
+                mbedtls_error_message(ret), ret);
       return {};
     }
     // If ret > 0, it contains the number of certificates that the parser did not
@@ -460,9 +476,7 @@ bool x509::check_signature(const std::vector<uint8_t>& hash,
     }
   }
 
-  std::array<char, 256> error{};
-  mbedtls_strerror(ret, error.data(), error.size());
-  LIEF_INFO("Signature verification failed: '{}'", error.data());
+  LIEF_INFO("Signature verification failed: '{}'", mbedtls_error_message(ret));
   return false;
 }
 
@@ -480,7 +494,6 @@ x509::VERIFICATION_FLAGS x509::is_trusted_by(const std::vector<x509>& ca) const 
     ca_list[i].x509_cert_->next = ca_list[i + 1].x509_cert_;
   }
 
-  VERIFICATION_FLAGS result = VERIFICATION_FLAGS::OK;
   uint32_t flags = 0;
   mbedtls_x509_crt_profile profile = {
       MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_MD5) |
@@ -504,16 +517,7 @@ x509::VERIFICATION_FLAGS x509::is_trusted_by(const std::vector<x509>& ca) const 
       /* verification function */ nullptr,
       /* verification params   */ nullptr
   );
-
-  if (ret != 0) {
-    std::string strerr(1024, 0);
-    mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-    std::string out(1024, 0);
-    mbedtls_x509_crt_verify_info(const_cast<char*>(out.data()), out.size(), "",
-                                 flags);
-    LIEF_WARN("X509 verify failed with: {} ({:#x})\n{}", strerr, ret, out);
-    result = from_mbedtls_err(flags);
-  }
+  const VERIFICATION_FLAGS result = verification_result(ret, flags);
 
   // Clear the chain since ~x509() will delete each object
   for (size_t i = 0; i < ca_list.size(); ++i) { // NOLINT(modernize-loop-convert)
@@ -524,7 +528,6 @@ x509::VERIFICATION_FLAGS x509::is_trusted_by(const std::vector<x509>& ca) const 
 
 x509::VERIFICATION_FLAGS x509::verify(const x509& ca) const {
   uint32_t flags = 0;
-  VERIFICATION_FLAGS result = VERIFICATION_FLAGS::OK;
   mbedtls_x509_crt_profile profile = {
       MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA1) |
           MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA224) |
@@ -546,17 +549,7 @@ x509::VERIFICATION_FLAGS x509::verify(const x509& ca) const {
       /* verification function */ nullptr,
       /* verification params   */ nullptr
   );
-
-  if (ret != 0) {
-    std::string strerr(1024, 0);
-    mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-    std::string out(1024, 0);
-    mbedtls_x509_crt_verify_info(const_cast<char*>(out.data()), out.size(), "",
-                                 flags);
-    LIEF_WARN("X509 verify failed with: {} ({:#x})\n{}", strerr, ret, out);
-    result = from_mbedtls_err(flags);
-  }
-  return result;
+  return verification_result(ret, flags);
 }
 
 std::vector<oid_t> x509::ext_key_usage() const {
@@ -573,9 +566,7 @@ std::vector<oid_t> x509::ext_key_usage() const {
       LIEF_DEBUG("OID: {}", oid_str);
       oids.emplace_back(oid_str);
     } else {
-      std::string strerr(1024, 0);
-      mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-      LIEF_WARN("{}", strerr);
+      LIEF_WARN("{}", mbedtls_error_message(ret));
     }
     if (current->next == current) {
       break;
@@ -601,9 +592,7 @@ std::vector<oid_t> x509::certificate_policies() const {
     if (ret != MBEDTLS_ERR_ASN1_BUF_TOO_SMALL) {
       oids.emplace_back(oid_str);
     } else {
-      std::string strerr(1024, 0);
-      mbedtls_strerror(ret, const_cast<char*>(strerr.data()), strerr.size());
-      LIEF_WARN("{}", strerr);
+      LIEF_WARN("{}", mbedtls_error_message(ret));
     }
     if (current->next == current) {
       break;

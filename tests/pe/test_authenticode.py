@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sys
+from pathlib import Path
 from typing import cast
 
 import lief
@@ -20,6 +21,28 @@ def from_hex(x):
 
 def int_from_bytes(x):
     return int.from_bytes(x, byteorder="little")
+
+
+@pytest.mark.thread_unsafe
+def test_log_expired_publisher_to_file(tmp_path: Path):
+    signature = lief.PE.Signature.parse(get_sample("pkcs7/avast.p7b"))
+    assert signature is not None
+
+    authority, publisher = signature.certificates
+    expired = lief.PE.x509.VERIFICATION_FLAGS.BADCERT_EXPIRED
+
+    log = tmp_path / "verification.log"
+    lief.logging.set_path(log)
+    lief.logging.set_level(lief.logging.Level.Warn)
+    try:
+        assert authority.verify(publisher) == expired
+        assert publisher.is_trusted_by([authority]) == expired
+    finally:
+        lief.logging.reset()
+
+    text = log.read_text(encoding="utf-8")
+    assert "\0" not in text
+    assert text.splitlines().count("The certificate validity has expired") == 2
 
 
 def test_identify_code_signer_and_issuing_ca():
