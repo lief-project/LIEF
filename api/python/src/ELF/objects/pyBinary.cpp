@@ -290,7 +290,8 @@ void create<Binary>(nb::module_& m) {
           R"doc(
           Highest glibc version ``(major, minor)`` required by this binary.
 
-          Patch components are ignored and ``GLIBC_ABI_DT_RELR`` counts as ``glibc 2.36``.
+          Patch components are ignored. Some tags like ``GLIBC_ABI_DT_RELR`` are mapped
+          with their associated glibc version (e.g. ``2.36``).
 
           Returns ``(0, 0)`` if no glibc requirement is identified.
           )doc"_doc

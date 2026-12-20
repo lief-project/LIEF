@@ -32,10 +32,25 @@ def test_required_glibc_version(sample: str, expected: tuple[int, int]):
     assert parse_elf(sample).required_glibc_version == expected
 
 
+@pytest.mark.parametrize(
+    "name", ["GLIBC_ABI_GNU_TLS", "GLIBC_ABI_GNU2_TLS", "GLIBC_ABI_DT_X86_64_PLT"]
+)
+def test_required_glibc_version_abi_tags(name: str):
+    elf = parse_elf("ELF/lib_symbol_versions.so")
+    elf.symbols_version_requirement[0].get_auxiliary_symbols()[0].name = name
+    assert elf.required_glibc_version == (2, 43)
+
+
 def test_required_glibc_version_unknown_names():
     elf = parse_elf("ELF/lib_symbol_versions.so")
     aux = elf.symbols_version_requirement[0].get_auxiliary_symbols()[0]
-    for name in ("GLIBC_PRIVATE", "GLIBCXX_3.4", "GLIBC_2.99x", "GLIBC_4294967296.0"):
+    for name in (
+        "GLIBC_PRIVATE",
+        "GLIBC_ABI_GNU2_TLS_EXTRA",
+        "GLIBCXX_3.4",
+        "GLIBC_2.99x",
+        "GLIBC_4294967296.0",
+    ):
         aux.name = name
         assert elf.required_glibc_version == (0, 0), name
 

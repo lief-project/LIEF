@@ -90,6 +90,12 @@ static std::pair<uint32_t, uint32_t>
   if (name == "GLIBC_ABI_DT_RELR") {
     return {2, 36};
   }
+  // These tags were backported. Use Debian's glibc symbol mapping.
+  if (name == "GLIBC_ABI_GNU2_TLS" || name == "GLIBC_ABI_GNU_TLS" ||
+      name == "GLIBC_ABI_DT_X86_64_PLT")
+  {
+    return {2, 43};
+  }
 
   constexpr std::string_view PREFIX = "GLIBC_";
   if (name.substr(0, PREFIX.size()) != PREFIX) {
