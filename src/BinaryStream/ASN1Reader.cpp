@@ -99,6 +99,19 @@ result<size_t> ASN1Reader::read_tag(int tag) {
   return out;
 }
 
+result<size_t> ASN1Reader::read_tag_to_end(int tag) {
+  const size_t pos = stream_.pos();
+  auto len = read_tag(tag);
+  if (!len) {
+    return make_error_code(len.error());
+  }
+
+  if (stream_.pos() + *len != stream_.size()) {
+    stream_.setpos(pos);
+    return make_error_code(lief_errors::read_error);
+  }
+  return len;
+}
 
 result<size_t> ASN1Reader::read_len() {
   size_t len = 0;

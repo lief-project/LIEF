@@ -42,6 +42,9 @@ class ASN1Reader {
   result<bool> is_tag(int tag);
 
   result<size_t> read_tag(int tag);
+
+  result<size_t> read_tag_to_end(int tag);
+
   result<size_t> read_len();
   result<std::string> read_alg();
   result<std::string> read_oid();

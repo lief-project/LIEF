@@ -21,6 +21,7 @@
 
 #include "utils.hpp"
 
+#include <LIEF/BinaryStream/ASN1Reader.hpp>
 #include <LIEF/BinaryStream/BinaryStream.hpp>
 #include <LIEF/BinaryStream/FileStream.hpp>
 #include <LIEF/BinaryStream/MemoryStream.hpp>
@@ -383,5 +384,45 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
   SECTION("VectorStream-from_file-directory") {
     auto vs = VectorStream::from_file(test::get_sample_dir());
     CHECK_FALSE(vs);
+  }
+
+  SECTION("ASN1Reader-read_tag_to_end") {
+    // DER identifier octets (`MBEDTLS_ASN1_*`)
+    constexpr int OCTET_STRING = 0x04;
+    constexpr int SEQUENCE = 0x30;
+    constexpr int SET = 0x31;
+
+    SECTION("Nested elements") {
+      // SET { SEQUENCE { OCTET STRING { 0xaa } } }
+      std::vector<uint8_t> buffer = {0x31, 0x05, 0x30, 0x03, 0x04, 0x01, 0xaa};
+      SpanStream ss(buffer);
+      ASN1Reader reader(ss);
+      CHECK(reader.read_tag_to_end(SET) == 5u);
+      CHECK(reader.read_tag_to_end(SEQUENCE) == 3u);
+      CHECK(reader.read_tag_to_end(OCTET_STRING) == 1u);
+      CHECK(ss.pos() == 6);
+    }
+
+    SECTION("Data after the element") {
+      // SEQUENCE { OCTET STRING { 0xaa } }, NULL
+      std::vector<uint8_t> buffer = {0x30, 0x03, 0x04, 0x01, 0xaa, 0x05, 0x00};
+      SpanStream ss(buffer);
+      ASN1Reader reader(ss);
+      auto len = reader.read_tag_to_end(SEQUENCE);
+      REQUIRE_FALSE(len);
+      CHECK(len.error() == lief_errors::read_error);
+      CHECK(ss.pos() == 0);
+      CHECK(reader.read_tag(SEQUENCE) == 3u);
+    }
+
+    SECTION("Other tag") {
+      std::vector<uint8_t> buffer = {0x30, 0x03, 0x04, 0x01, 0xaa};
+      SpanStream ss(buffer);
+      ASN1Reader reader(ss);
+      auto len = reader.read_tag_to_end(SET);
+      REQUIRE_FALSE(len);
+      CHECK(len.error() == lief_errors::asn1_bad_tag);
+      CHECK(ss.pos() == 0);
+    }
   }
 }
