@@ -75,18 +75,10 @@ std::unique_ptr<DynamicFixupARM64Kernel>
       continue;
     }
 
-    const uint32_t payload_size = *BlockSize - HEADER_SIZE;
+    SpanStream block_strm = strm.read_slice(*BlockSize - HEADER_SIZE);
 
-    auto block_strm = strm.slice(strm.pos(), payload_size);
-    if (!block_strm) {
-      LIEF_DEBUG("Error: {}:{}", __FUNCTION__, __LINE__);
-      return fixup;
-    }
-
-    strm.increment_pos(payload_size);
-
-    while (*block_strm) {
-      auto value = block_strm->read<details::arm64e_kernel_reloc_t>();
+    while (block_strm) {
+      auto value = block_strm.read<details::arm64e_kernel_reloc_t>();
       if (!value) {
         return fixup;
       }

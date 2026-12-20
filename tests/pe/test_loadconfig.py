@@ -5,7 +5,14 @@ from textwrap import dedent
 import lief
 import pytest
 
-from utils import get_sample, parse_pe
+from utils import disable_logging, get_path_sample, get_sample, parse_pe
+
+
+def _truncate(
+    sample: str, table: int, size: int, options: lief.PE.ParserConfig | None = None
+) -> lief.PE.Binary:
+    raw = get_path_sample(sample).read_bytes()
+    return parse_pe(raw[: table + size], options)
 
 
 @lru_cache(maxsize=1)
@@ -444,6 +451,103 @@ def test_dynamic_relocations_4():
 
     assert len(generic.relocations) == 91
     assert generic.relocations[0].virtual_address == 0x00215000
+
+
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "size, symbols, calls",
+    [
+        (1279, [7],    set()),
+        (1280, [7, 8], set()),
+        (2403, [7, 8], set()),
+        (2404, [7, 8], {0x6314}),
+        (2415, [7, 8], {0x6314}),
+        (2416, [7, 8], {0x6314, 0x63F0}),
+        (2423, [7, 8], {0x6314, 0x63F0}),
+        (2424, [7, 8], {0x6314, 0x63F0, 0x6468}),
+    ],
+)  # fmt: off
+@disable_logging
+def test_identify_file_matching_calls_in_an_arm64_setup_driver_download(
+    size: int, symbols: list[int], calls: set[int]
+):
+    pe = _truncate("PE/winsetupmon.sys", 0x1FEC4, size)
+
+    config = pe.load_configuration
+    assert config is not None
+
+    kernel = pe.get_import("ntoskrnl.exe")
+    assert kernel is not None
+
+    iat = pe.iat_dir
+    assert iat is not None
+
+    matcher = kernel.get_entry("FsRtlIsNameInExpression")
+    assert matcher is not None
+
+    groups = list(config.dynamic_relocations)
+    assert [g.symbol for g in groups] == symbols
+
+    _ptr_size = 8
+
+    matching = {
+        entry.rva
+        for group in groups
+        if isinstance(fixups := group.fixups, lief.PE.DynamicFixupARM64Kernel)
+        for entry in fixups.relocations
+        if entry.indirect_call
+        and iat.rva + _ptr_size * entry.iat_index == matcher.iat_address
+    }
+    assert matching == calls
+
+
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "size, symbols, records, calls",
+    [
+        (19,   [],     0,   set()),
+        (20,   [3],    0,   set()),
+        (27,   [3],    0,   set()),
+        (31,   [3],    0,   set()),
+        (32,   [3],    1,   {0x32BAA1}),
+        (683,  [3],    119, {0x32BAA1}),
+        (684,  [3],    120, {0x32BAA1, 0x54C111}),
+        (695,  [3],    122, {0x32BAA1, 0x54C111}),
+        (696,  [3],    123, {0x32BAA1, 0x54C111, 0x54C353}),
+        (707,  [3],    125, {0x32BAA1, 0x54C111, 0x54C353}),
+        (708,  [3],    126, {0x32BAA1, 0x54C111, 0x54C353, 0x54C5A8}),
+        (2404, [3],    384, {0x32BAA1, 0x54C111, 0x54C353, 0x54C5A8}),
+        (2415, [3],    384, {0x32BAA1, 0x54C111, 0x54C353, 0x54C5A8}),
+        (2416, [3, 4], 384, {0x32BAA1, 0x54C111, 0x54C353, 0x54C5A8}),
+    ],
+)  # fmt: off
+@disable_logging
+def test_preview_boot_display_imports_during_download(
+    size: int, symbols: list[int], records: int, calls: set[int]
+):
+    options = lief.PE.ParserConfig()
+
+    options.parse_signature = False
+    options.parse_rsrc = False
+    options.parse_reloc = False
+    options.parse_exports = False
+
+    pe = _truncate("PE/ntoskrnl.exe", 0xB7C9C0, size, options)
+
+    config = pe.load_configuration
+    assert config is not None
+
+    groups = list(config.dynamic_relocations)
+    assert [g.symbol for g in groups] == symbols
+
+    sites = [
+        entry.rva
+        for group in groups
+        if isinstance(fixups := group.fixups, lief.PE.DynamicFixupControlTransfer)
+        for entry in fixups.relocations
+    ]
+    assert len(sites) == records
+    assert {0x32BAA1, 0x54C111, 0x54C353, 0x54C5A8}.intersection(sites) == calls
 
 
 def test_enclave_config():

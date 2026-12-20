@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 #include "LIEF/PE/LoadConfigurations/DynamicRelocation/DynamicRelocationV1.hpp"
-#include "LIEF/BinaryStream/BinaryStream.hpp"
 #include "LIEF/BinaryStream/SpanStream.hpp"
 #include "LIEF/PE/LoadConfigurations/DynamicRelocation/FunctionOverride.hpp"
 #include "LIEF/PE/Relocation.hpp"
@@ -25,8 +24,8 @@
 namespace LIEF::PE {
 
 template<class PE_T>
-std::unique_ptr<DynamicRelocationV1>
-    DynamicRelocationV1::parse(Parser& ctx, BinaryStream& strm) {
+std::unique_ptr<DynamicRelocationV1> DynamicRelocationV1::parse(Parser& ctx,
+                                                                SpanStream& strm) {
   using ptr_t = typename PE_T::uint;
   // typedef struct _IMAGE_DYNAMIC_RELOCATION32 {
   //     DWORD      Symbol;
@@ -55,13 +54,7 @@ std::unique_ptr<DynamicRelocationV1>
 
   LIEF_DEBUG("  Symbol={}, BaseRelocSize={}", *Symbol, *BaseRelocSize);
 
-  std::vector<uint8_t> buffer;
-  if (!strm.read_data(buffer, *BaseRelocSize)) {
-    LIEF_DEBUG("Error: {}: {}", __FUNCTION__, __LINE__);
-    return dyn_reloc;
-  }
-
-  SpanStream payload_strm(buffer);
+  SpanStream payload_strm = strm.read_slice(*BaseRelocSize);
   if (!DynamicFixup::parse(ctx, payload_strm, *dyn_reloc)) {
     LIEF_WARN("Dynamic relocation failed to parse fixup (Symbol={:#018x})",
               dyn_reloc->symbol());
@@ -86,8 +79,8 @@ std::string DynamicRelocationV1::to_string() const {
 }
 
 template std::unique_ptr<DynamicRelocationV1>
-    DynamicRelocationV1::parse<details::PE32>(Parser& ctx, BinaryStream&);
+    DynamicRelocationV1::parse<details::PE32>(Parser& ctx, SpanStream&);
 
 template std::unique_ptr<DynamicRelocationV1>
-    DynamicRelocationV1::parse<details::PE64>(Parser& ctx, BinaryStream&);
+    DynamicRelocationV1::parse<details::PE64>(Parser& ctx, SpanStream&);
 }

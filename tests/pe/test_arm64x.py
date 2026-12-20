@@ -5,8 +5,38 @@ from textwrap import dedent
 from typing import cast
 
 import lief
+import pytest
 
-from utils import get_sample
+from utils import disable_logging, get_sample
+
+
+def _truncate(size: int) -> lief.PE.Binary:
+    raw = Path(get_sample("PE/arm64x_PhotoViewer.dll")).read_bytes()
+    options = lief.PE.ParserConfig()
+
+    options.parse_signature = False
+    options.parse_rsrc = False
+    options.parse_reloc = False
+
+    _end = 0x259A60
+
+    pe = lief.PE.parse(raw[: _end + size], options)
+    assert pe is not None
+    return pe
+
+
+def _arm64x_fixups(
+    pe: lief.PE.Binary,
+) -> dict[int, lief.PE.DynamicFixupARM64X.reloc_entry_t]:
+    """ARM64X fixups of the only dynamic relocation group, by RVA"""
+
+    assert pe.load_configuration is not None
+    (group,) = pe.load_configuration.dynamic_relocations
+
+    fixups = group.fixups
+    assert isinstance(fixups, lief.PE.DynamicFixupARM64X)
+
+    return {entry.rva: entry for entry in fixups.relocations}
 
 
 def test_ms_win_security():
@@ -137,6 +167,63 @@ def test_photo():
       [0x00002060, 0x00002070] --> 0x00002060
       [0x00002070, 0x00002080] --> 0x00002070
     """)
+
+
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "size, patched",
+    [
+        (29, {}),
+        (31, {}),
+        (32, {0x104: 0x8664}),
+        (42, {0x104: 0x8664, 0x128: 0x2070}),
+        (43, {0x104: 0x8664, 0x128: 0x2070}),
+        (44, {0x104: 0x8664, 0x128: 0x2070, 0x188: 0x15C750}),
+    ],
+)
+@disable_logging
+def test_preview_alternate_header_during_download(size: int, patched: dict[int, int]):
+    fixups = _arm64x_fixups(_truncate(size))
+    values = {
+        rva: int.from_bytes(bytes(entry.raw_bytes), "little")
+        for rva, entry in fixups.items()
+    }
+    assert values == patched
+
+
+@pytest.mark.thread_unsafe
+@pytest.mark.parametrize(
+    "size, tables",
+    [
+        (6988, {}),
+        (6990, {}),
+        (6991, {}),
+        (6992, {"iat": 0x1760B8}),
+        (6994, {"iat": 0x1760B8}),
+        (6995, {"iat": 0x1760B8}),
+        (6996, {"iat": 0x1760B8, "names_table": 0x15BC80}),
+    ],
+)
+@disable_logging
+def test_preview_alternate_photobase_tables_during_download(
+    size: int, tables: dict[str, int]
+):
+    pe = _truncate(size)
+
+    (native,) = pe.delay_imports
+    assert native.name == "PhotoBase.dll"
+
+    fixups = _arm64x_fixups(pe)
+    alternate = {}
+
+    for name, rva, original in (
+        ("iat", 0x15BB94, native.iat),
+        ("names_table", 0x15BB98, native.names_table),
+    ):
+        if (patch := fixups.get(rva)) is not None:
+            assert patch.type == lief.PE.DynamicFixupARM64X.FIXUP_TYPE.DELTA
+            alternate[name] = original + patch.value
+    assert alternate == tables
 
 
 def test_empty_tls():

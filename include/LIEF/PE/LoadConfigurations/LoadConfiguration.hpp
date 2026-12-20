@@ -30,6 +30,7 @@
 
 namespace LIEF {
 class BinaryStream;
+class SpanStream;
 
 namespace PE {
 class Parser;
@@ -819,10 +820,10 @@ class LIEF_API LoadConfiguration : public Object {
                                                 LoadConfiguration& config);
 
   /// @private
-  template<uint8_t version, class PE_T>
-  LIEF_LOCAL static ok_error_t
-      parse_dyn_relocs_entries(Parser& ctx, BinaryStream& stream,
-                               LoadConfiguration& config, size_t size);
+  template<class PE_T>
+  LIEF_LOCAL static ok_error_t parse_dyn_relocs_entries(Parser& ctx,
+                                                        SpanStream& stream,
+                                                        LoadConfiguration& config);
 
   /// @private
   template<class PE_T>

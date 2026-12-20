@@ -74,16 +74,10 @@ std::unique_ptr<DynamicFixupARM64X> DynamicFixupARM64X::parse(Parser& ctx,
       break;
     }
 
-    auto block_strm = strm.slice(strm.pos(), (*BlockSize - 8));
-    if (!block_strm) {
-      LIEF_DEBUG("Error: {}:{}", __FUNCTION__, __LINE__);
-      return arm64x;
-    }
+    SpanStream block_strm = strm.read_slice(*BlockSize - 8);
 
-    strm.increment_pos(*BlockSize - 8);
-
-    while (*block_strm) {
-      auto record = block_strm->read<details::fixup_record>();
+    while (block_strm) {
+      auto record = block_strm.read<details::fixup_record>();
       if (!record) {
         break;
       }
@@ -111,10 +105,11 @@ std::unique_ptr<DynamicFixupARM64X> DynamicFixupARM64X::parse(Parser& ctx,
         {
           std::vector<uint8_t> data;
           const size_t size = 1 << record->size;
-          if (!block_strm->read_data(data, size)) {
+          if (!block_strm.read_data(data, size)) {
             LIEF_WARN(
                 "Failed to read data for IMAGE_DVRT_ARM64X_FIXUP_TYPE_VALUE"
             );
+            block_strm.setpos(block_strm.size());
             break;
           }
           arm64x->entries_.push_back({
@@ -134,11 +129,12 @@ std::unique_ptr<DynamicFixupARM64X> DynamicFixupARM64X::parse(Parser& ctx,
 
         case FIXUP_TYPE::DELTA:
         {
-          auto value = block_strm->read<uint16_t>();
+          auto value = block_strm.read<uint16_t>();
           if (!value) {
             LIEF_WARN(
                 "Failed to read value for IMAGE_DVRT_ARM64X_FIXUP_TYPE_DELTA"
             );
+            block_strm.setpos(block_strm.size());
             break;
           }
 

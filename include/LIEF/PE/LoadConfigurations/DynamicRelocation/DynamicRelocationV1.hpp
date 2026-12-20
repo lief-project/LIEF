@@ -22,7 +22,7 @@
 #include "LIEF/visibility.h"
 
 namespace LIEF {
-class BinaryStream;
+class SpanStream;
 
 namespace PE {
 class Parser;
@@ -55,7 +55,7 @@ class LIEF_API DynamicRelocationV1 : public DynamicRelocation {
   /// @private
   template<class PE_T>
   LIEF_LOCAL static std::unique_ptr<DynamicRelocationV1> parse(Parser& ctx,
-                                                               BinaryStream& strm);
+                                                               SpanStream& strm);
 };
 
 }

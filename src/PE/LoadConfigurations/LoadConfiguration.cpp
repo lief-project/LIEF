@@ -646,53 +646,35 @@ ok_error_t LoadConfiguration::parse_dyn_relocs(Parser& ctx,
 
   LIEF_DEBUG("Dynamic relocations. arch={}, version={}, size={:#x}",
              PE::to_string(ctx.bin().header().machine()), *version, *size);
-  const bool supported_version = *version == 1 || *version == 2;
-  if (!supported_version) {
+  if (*version == 2) {
+    LIEF_WARN("Dynamic (v2) dynamic relocation parsing not implemented");
+    return ok();
+  }
+  if (*version != 1) {
     LIEF_WARN("Dynamic relocations version {} is not supported", *version);
     return make_error_code(lief_errors::not_supported);
   }
-
+  auto entries = strm.read_slice(*size);
   if (ctx.bin().type() == PE_TYPE::PE32) {
-    return *version == 1 ?
-               parse_dyn_relocs_entries</*version=*/1, details::PE32>(ctx, strm,
-                                                                      lconf,
-                                                                      *size) :
-               parse_dyn_relocs_entries</*version=*/2, details::PE32>(ctx, strm,
-                                                                      lconf,
-                                                                      *size);
+    return parse_dyn_relocs_entries<details::PE32>(ctx, entries, lconf);
   }
   assert(ctx.bin().type() == PE_TYPE::PE32_PLUS);
-
-  return *version == 1 ?
-             parse_dyn_relocs_entries</*version=*/1, details::PE64>(ctx, strm,
-                                                                    lconf, *size) :
-             parse_dyn_relocs_entries</*version=*/2, details::PE64>(ctx, strm,
-                                                                    lconf, *size);
+  return parse_dyn_relocs_entries<details::PE64>(ctx, entries, lconf);
 }
 
 
-template<uint8_t version, class PE_T>
+template<class PE_T>
 ok_error_t LoadConfiguration::parse_dyn_relocs_entries(Parser& ctx,
-                                                       BinaryStream& stream,
-                                                       LoadConfiguration& config,
-                                                       size_t size) {
-  const size_t stream_start = stream.pos();
-  while (stream && stream.pos() < (stream_start + size)) {
-    if constexpr (version == 1) {
-      auto v1 = DynamicRelocationV1::parse<PE_T>(ctx, stream);
-      if (v1 == nullptr) {
-        LIEF_WARN("Dynamic (v1) relocation parsing failed at offset={:#06x}",
-                  stream.pos());
-        break;
-      }
-      config.dynamic_relocs_.push_back(std::move(v1));
-      continue;
-    }
-
-    if constexpr (version == 2) {
-      LIEF_WARN("Dynamic (v2) dynamic relocation parsing not implemented");
+                                                       SpanStream& stream,
+                                                       LoadConfiguration& config) {
+  while (stream) {
+    auto group = DynamicRelocationV1::parse<PE_T>(ctx, stream);
+    if (group == nullptr) {
+      LIEF_WARN("Dynamic (v1) relocation parsing failed at offset={:#06x}",
+                stream.pos());
       break;
     }
+    config.dynamic_relocs_.push_back(std::move(group));
   }
   return ok();
 }
