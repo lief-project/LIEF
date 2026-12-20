@@ -56,11 +56,11 @@ Header Header::create(PE_TYPE type) {
   Header hdr;
   const size_t sizeof_dirs = details::DEFAULT_NUMBER_DATA_DIRECTORIES *
                              sizeof(details::pe_data_directory);
+  const size_t sizeof_optional_header = type == PE_TYPE::PE32 ?
+                                            sizeof(details::pe32_optional_header) :
+                                            sizeof(details::pe64_optional_header);
   hdr.signature({'P', 'E', '\0', '\0'});
-  hdr.sizeof_optional_header(type == PE_TYPE::PE32 ?
-                                 sizeof(details::pe32_optional_header) :
-                                 sizeof(details::pe64_optional_header) +
-                                     sizeof_dirs);
+  hdr.sizeof_optional_header(sizeof_optional_header + sizeof_dirs);
   hdr.machine(MACHINE_TYPES::AMD64);
   return hdr;
 }
