@@ -555,5 +555,7 @@ if(LIEF_INSTALL)
     NAMESPACE LIEF::
     FILE LIEFExport-${lib_type}.cmake)
 
-  add_subdirectory(package)
+  if(NOT LIEF_DISABLE_PACKAGE)
+    add_subdirectory(package)
+  endif()
 endif()

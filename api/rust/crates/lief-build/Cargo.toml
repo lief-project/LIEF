@@ -8,13 +8,17 @@ license.workspace      = true
 rust-version.workspace = true
 
 [dependencies]
-miette      = { workspace = true }
-reqwest     = { workspace = true }
-zip         = { workspace = true }
-git-version = { workspace = true }
-semver      = { workspace = true }
+reqwest     = { workspace = true, optional = true }
+zip         = { workspace = true, optional = true }
+git-version = { workspace = true, optional = true }
+semver      = { workspace = true, optional = true }
+lief-src    = { workspace = true, optional = true }
 
 [features]
-default    = ["rustls-tls"]
+default = ["precompiled", "rustls-tls"]
+
+precompiled  = ["dep:reqwest", "dep:zip", "dep:git-version", "dep:semver"]
+build-source = ["dep:lief-src"]
+
 rustls-tls = ["reqwest/rustls"]
 native-tls = ["reqwest/native-tls"]

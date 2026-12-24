@@ -27,8 +27,12 @@ lief-ffi   = { workspace = true }
 tempfile = { workspace = true }
 
 [features]
-default = ["rustls-tls"]
+default = ["precompiled", "rustls-tls"]
+
+precompiled = ["lief-ffi/precompiled"]
+build-source = ["lief-ffi/build-source"]
 rustls-tls = ["lief-ffi/rustls-tls"]
+native-tls = ["lief-ffi/native-tls"]
 
 [lints.clippy]
 needless_doctest_main = "allow"
