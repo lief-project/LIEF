@@ -23,6 +23,7 @@
 #include "logging.hpp"
 #include "mbedtls/private/md5.h"
 
+#include "LIEF/BinaryStream/BinaryStream.hpp"
 #include "LIEF/BinaryStream/FileStream.hpp"
 #include "LIEF/BinaryStream/SpanStream.hpp"
 #include "LIEF/PE/Binary.hpp"
@@ -84,20 +85,19 @@ bool is_pe(const std::vector<uint8_t>& raw) {
 
 
 result<PE_TYPE> get_type_from_stream(BinaryStream& stream) {
-  const uint64_t cpos = stream.pos();
-  stream.setpos(0);
-  auto dos_hdr = stream.read<details::pe_dos_header>();
+  ScopedStream scoped(stream, 0);
+  auto dos_hdr = scoped->read<details::pe_dos_header>();
   if (!dos_hdr) {
     LIEF_ERR("Failed to read the DOS header structure");
     return make_error_code(dos_hdr.error());
   }
-  stream.setpos(dos_hdr->AddressOfNewExeHeader);
-  if (!stream.can_read<details::pe_header>()) {
+  scoped->setpos(dos_hdr->AddressOfNewExeHeader);
+  if (!scoped->can_read<details::pe_header>()) {
     LIEF_ERR("Failed to read the PE header");
     return make_error_code(lief_errors::read_error);
   }
 
-  auto header = stream.read<details::pe_header>();
+  auto header = scoped->read<details::pe_header>();
   if (!header) {
     LIEF_ERR("Failed to read the PE header");
     return make_error_code(header.error());
@@ -113,13 +113,12 @@ result<PE_TYPE> get_type_from_stream(BinaryStream& stream) {
     );
   }
 
-  auto opt_hdr = stream.read<details::pe32_optional_header>();
+  auto opt_hdr = scoped->read<details::pe32_optional_header>();
   if (!opt_hdr) {
     LIEF_ERR("Failed to read the PE optional header");
     return make_error_code(opt_hdr.error());
   }
   const auto type = static_cast<PE_TYPE>(opt_hdr->Magic);
-  stream.setpos(cpos); // Restore the original position
 
   /*
    * We first try to determine PE's type from the OptionalHeader's Magic.

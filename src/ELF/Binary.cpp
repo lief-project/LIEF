@@ -21,6 +21,7 @@
 #include <numeric>
 #include <sstream>
 
+#include "LIEF/BinaryStream/BinaryStream.hpp"
 #include "LIEF/DWARF/enums.hpp"
 
 #include "logging.hpp"
@@ -2681,63 +2682,57 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
     LIEF_DEBUG("Initial location: {:#x}", initial_location);
     LIEF_DEBUG("Address: {:#x}", address);
     LIEF_DEBUG("Bias: {:#x}", bias);
-    const size_t saved_pos = vs.pos();
     LIEF_DEBUG("Navigating to eh_frame_off + address - bias: {:#x}",
                eh_frame_off + address - bias);
-    // Go to the FDE structure
-    vs.setpos(eh_frame_off + address - bias);
     {
+      // Go to the FDE structure
+      ScopedStream scoped_fde(vs, eh_frame_off + address - bias);
       // Beginning of the FDE structure (to continue)
-      auto res_fde_length = vs.read<uint32_t>();
+      auto res_fde_length = scoped_fde->read<uint32_t>();
       if (!res_fde_length) {
         LIEF_ERR("Failed to read FDE length");
-        vs.setpos(saved_pos);
         continue;
       }
       uint64_t fde_length = *res_fde_length;
       if (fde_length == uint32_t(-1)) {
-        if (vs.can_read<uint64_t>()) {
-          fde_length = *vs.read<uint64_t>();
+        if (scoped_fde->can_read<uint64_t>()) {
+          fde_length = *scoped_fde->read<uint64_t>();
         }
       }
-      auto cie_pointer = vs.read<uint32_t>();
+      auto cie_pointer = scoped_fde->read<uint32_t>();
       if (!cie_pointer) {
         LIEF_ERR("Failed to read CIE pointer");
-        vs.setpos(saved_pos);
         continue;
       }
 
       if (*cie_pointer == 0) {
         LIEF_DEBUG("CIE pointer is null");
-        vs.setpos(saved_pos);
         continue;
       }
 
       const uint64_t cie_delta = uint64_t{*cie_pointer} + sizeof(uint32_t);
-      if (vs.pos() < cie_delta) {
+      if (scoped_fde->pos() < cie_delta) {
         LIEF_DEBUG("CIE pointer ({:#x}) points before the beginning of the "
                    ".eh_frame section",
                    *cie_pointer);
-        vs.setpos(saved_pos);
         continue;
       }
 
-      const uint64_t cie_offset = vs.pos() - cie_delta;
+      const uint64_t cie_offset = scoped_fde->pos() - cie_delta;
 
       LIEF_DEBUG("fde_length@{:#x}: {:#x}", address - bias, fde_length);
       LIEF_DEBUG("cie_pointer: {:#x}", *cie_pointer);
       LIEF_DEBUG("cie_offset: {:#x}", cie_offset);
 
 
-      // Go to CIE structure
       // uint8_t augmentation_data =
       // static_cast<uint8_t>(dwarf::EH_ENCODING::OMIT);
 
-      const size_t saved_pos = vs.pos();
       uint8_t augmentation_data = 0;
-      vs.setpos(cie_offset);
       {
-        auto res_cie_length = vs.read<uint32_t>();
+        // Go to CIE structure
+        ScopedStream scoped_cie(*scoped_fde, cie_offset);
+        auto res_cie_length = scoped_cie->read<uint32_t>();
         if (!res_cie_length) {
           LIEF_ERR("Failed to read CIE length");
           return functions;
@@ -2745,18 +2740,18 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
         uint64_t cie_length = *res_cie_length;
 
         if (cie_length == uint32_t(-1)) {
-          if (vs.can_read<uint64_t>()) {
-            cie_length = *vs.read<uint64_t>();
+          if (scoped_cie->can_read<uint64_t>()) {
+            cie_length = *scoped_cie->read<uint64_t>();
           }
         }
 
-        auto cie_id = vs.read<uint32_t>();
+        auto cie_id = scoped_cie->read<uint32_t>();
         if (!cie_id) {
           LIEF_ERR("Failed to read CIE ID");
           return functions;
         }
 
-        auto version = vs.read<uint8_t>();
+        auto version = scoped_cie->read<uint8_t>();
         if (!version) {
           LIEF_ERR("Failed to read CIE version");
           return functions;
@@ -2774,7 +2769,7 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
         LIEF_DEBUG("ID: {:d}", *cie_id);
         LIEF_DEBUG("Version: {:d}", *version);
 
-        auto res_cie_augmentation_string = vs.read_string();
+        auto res_cie_augmentation_string = scoped_cie->read_string();
         if (!res_cie_augmentation_string) {
           LIEF_ERR("Failed to read CIE augmentation string");
           return functions;
@@ -2785,26 +2780,26 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
         LIEF_DEBUG("CIE augmentation: {}", cie_augmentation_string);
         if (cie_augmentation_string.find("eh") != std::string::npos) {
           if (is64) {
-            vs.skip<uint64_t>(); // eh_data
+            scoped_cie->skip<uint64_t>(); // eh_data
           } else {
-            vs.skip<uint32_t>(); // eh_data
+            scoped_cie->skip<uint32_t>(); // eh_data
           }
         }
 
         if (*version >= 4) {
-          vs.skip<uint8_t>(); // address_size
-          vs.skip<uint8_t>(); // segment_selector_size
+          scoped_cie->skip<uint8_t>(); // address_size
+          scoped_cie->skip<uint8_t>(); // segment_selector_size
         }
 
-        vs.skip_uleb128(); // code_alignment
-        vs.skip_sleb128(); // data_alignment
+        scoped_cie->skip_uleb128(); // code_alignment
+        scoped_cie->skip_sleb128(); // data_alignment
         if (*version == 1) {
-          vs.skip<uint8_t>(); // return_address_register
+          scoped_cie->skip<uint8_t>(); // return_address_register
         } else {
-          vs.skip_uleb128(); // return_address_register
+          scoped_cie->skip_uleb128(); // return_address_register
         }
         if (cie_augmentation_string.find('z') != std::string::npos) {
-          vs.skip_uleb128(); // return_address_register
+          scoped_cie->skip_uleb128(); // return_address_register
         }
         LIEF_DEBUG("cie_augmentation_string: {}", cie_augmentation_string);
 
@@ -2812,7 +2807,7 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
         if (!cie_augmentation_string.empty() && cie_augmentation_string[0] == 'z')
         {
           if (cie_augmentation_string.find('R') != std::string::npos) {
-            auto aug_data = vs.read<uint8_t>();
+            auto aug_data = scoped_cie->read<uint8_t>();
             if (!aug_data) {
               LIEF_ERR("Failed to read augmentation data");
               return functions;
@@ -2824,17 +2819,16 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
           }
         }
       }
+      // scoped_cie: Go back to FDE Structure
       LIEF_DEBUG("Augmentation data: {:#x}", uint32_t{augmentation_data});
 
-      // Go back to FDE Structure
-      vs.setpos(saved_pos);
-      auto res = vs.read_dwarf_encoded(augmentation_data);
+      auto res = scoped_fde->read_dwarf_encoded(augmentation_data);
       if (!res) {
         LIEF_ERR("Failed to read DWARF-encoded function begin");
         return functions;
       }
-      int32_t function_begin = eh_frame_rva + vs.pos() + *res;
-      res = vs.read_dwarf_encoded(augmentation_data);
+      int32_t function_begin = eh_frame_rva + scoped_fde->pos() + *res;
+      res = scoped_fde->read_dwarf_encoded(augmentation_data);
       if (!res) {
         LIEF_ERR("Failed to read DWARF-encoded size");
         return functions;
@@ -2847,7 +2841,6 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
       functions.push_back(std::move(f));
       LIEF_DEBUG("PC@{:#x}:{:#x}", function_begin, size);
     }
-    vs.setpos(saved_pos);
   }
 
   return functions;

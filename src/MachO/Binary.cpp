@@ -21,6 +21,7 @@
 #include "Binary.tcc"
 #include "Object.tcc"
 
+#include "LIEF/BinaryStream/BinaryStream.hpp"
 #include "LIEF/BinaryStream/SpanStream.hpp"
 #include "LIEF/Visitor.hpp"
 #include "LIEF/utils.hpp"
@@ -2208,40 +2209,35 @@ LIEF::Binary::functions_t Binary::unwind_functions() const {
             second_lvl_off
         ))
     {
-      const size_t saved_pos = vs.pos();
-      {
-        vs.setpos(second_lvl_off);
-        const auto lvl_hdr =
-            vs.peek<details::unwind_info_regular_second_level_page_header>(
-                second_lvl_off
-            );
-        if (!lvl_hdr) {
+      ScopedStream scoped(vs, second_lvl_off);
+      const auto lvl_hdr =
+          scoped->peek<details::unwind_info_regular_second_level_page_header>();
+      if (!lvl_hdr) {
+        break;
+      }
+      if (lvl_hdr->kind == UNWIND_COMPRESSED) {
+        const auto lvl_compressed_hdr =
+            scoped
+                ->read<details::unwind_info_compressed_second_level_page_header>();
+        if (!lvl_compressed_hdr) {
+          LIEF_ERR("Failed to read lvl_compressed_hdr");
           break;
         }
-        if (lvl_hdr->kind == UNWIND_COMPRESSED) {
-          const auto lvl_compressed_hdr =
-              vs.read<details::unwind_info_compressed_second_level_page_header>();
-          if (!lvl_compressed_hdr) {
-            LIEF_ERR("Failed to read lvl_compressed_hdr");
+
+        scoped->setpos(second_lvl_off + lvl_compressed_hdr->entry_page_offset);
+        for (size_t j = 0; j < lvl_compressed_hdr->entry_count; ++j) {
+          auto entry = scoped->read<uint32_t>();
+          if (!entry) {
             break;
           }
-
-          vs.setpos(second_lvl_off + lvl_compressed_hdr->entry_page_offset);
-          for (size_t j = 0; j < lvl_compressed_hdr->entry_count; ++j) {
-            auto entry = vs.read<uint32_t>();
-            if (!entry) {
-              break;
-            }
-            uint32_t func_off = section_hdr->function_offset + (*entry & 0xffffff);
-            functions.emplace(func_off);
-          }
-        } else if (lvl_hdr->kind == UNWIND_UNCOMPRESSED) {
-          LIEF_WARN("UNWIND_UNCOMPRESSED is not yet supported");
-        } else {
-          LIEF_WARN("Unknown 2nd level kind: {:d}", lvl_hdr->kind);
+          uint32_t func_off = section_hdr->function_offset + (*entry & 0xffffff);
+          functions.emplace(func_off);
         }
+      } else if (lvl_hdr->kind == UNWIND_UNCOMPRESSED) {
+        LIEF_WARN("UNWIND_UNCOMPRESSED is not yet supported");
+      } else {
+        LIEF_WARN("Unknown 2nd level kind: {:d}", lvl_hdr->kind);
       }
-      vs.setpos(saved_pos);
     }
   }
 

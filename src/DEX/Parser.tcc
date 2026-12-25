@@ -14,6 +14,7 @@
  */
 #include "logging.hpp"
 
+#include "LIEF/BinaryStream/BinaryStream.hpp"
 #include "LIEF/utils.hpp"
 
 #include "DEX/Structures.hpp"
@@ -302,12 +303,11 @@ void Parser::parse_prototypes() {
     if (item.parameters_off > 0 &&
         stream_->can_read<uint32_t>(item.parameters_off))
     {
-      const size_t saved_pos = stream_->pos();
-      stream_->setpos(item.parameters_off);
-      const size_t nb_params = *stream_->read<uint32_t>();
+      ScopedStream scoped(*stream_, item.parameters_off);
+      const size_t nb_params = *scoped->read<uint32_t>();
 
       for (size_t i = 0; i < nb_params; ++i) {
-        const auto type_idx = stream_->read<uint16_t>();
+        const auto type_idx = scoped->read<uint16_t>();
         if (!type_idx) {
           break;
         }
@@ -319,7 +319,6 @@ void Parser::parse_prototypes() {
         Type* param_type = file_->types_[*type_idx].get();
         prototype->params_.push_back(param_type);
       }
-      stream_->setpos(saved_pos);
     }
 
     file_->prototypes_.push_back(std::move(prototype));
