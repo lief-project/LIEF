@@ -14,7 +14,8 @@
  */
 #include "LIEF/OAT/Header.hpp"
 #include "OAT/Structures.hpp"
-#include <string>
+#include <algorithm>
+#include <charconv>
 
 namespace LIEF::OAT {
 
@@ -49,10 +50,8 @@ Header::Header(const T* header) :
   if (std::all_of(std::begin(header->oat_version),
                   std::end(header->oat_version) - 1, ::isdigit))
   {
-    version_ = uint32_t(
-        std::stoi(std::string{reinterpret_cast<const char*>(header->oat_version),
-                              sizeof(header->oat_version)})
-    );
+    const auto* version = reinterpret_cast<const char*>(header->oat_version);
+    std::from_chars(version, version + sizeof(header->oat_version), version_);
   }
 }
 
@@ -91,10 +90,8 @@ Header::Header(const details::OAT_131::oat_header* header) :
   if (std::all_of(std::begin(header->oat_version),
                   std::end(header->oat_version) - 1, ::isdigit))
   {
-    version_ = uint32_t(
-        std::stoi(std::string{reinterpret_cast<const char*>(header->oat_version),
-                              sizeof(header->oat_version)})
-    );
+    const auto* version = reinterpret_cast<const char*>(header->oat_version);
+    std::from_chars(version, version + sizeof(header->oat_version), version_);
   }
 }
 

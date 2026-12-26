@@ -12,7 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
+#include <algorithm>
+#include <charconv>
 
 #include "ART/Structures.hpp"
 #include "LIEF/ART/EnumToString.hpp"
@@ -43,9 +44,8 @@ Header::Header(const details::ART_17::header* header) :
   if (std::all_of(header->version, header->version + sizeof(header->version) - 1,
                   ::isdigit))
   {
-    version_ = uint32_t(std::stoi(std::string{
-        reinterpret_cast<const char*>(header->version), sizeof(header->version)
-    }));
+    const auto* version = reinterpret_cast<const char*>(header->version);
+    std::from_chars(version, version + sizeof(header->version), version_);
   }
 }
 
@@ -77,9 +77,8 @@ Header::Header(const T* header) :
   if (std::all_of(header->version, header->version + sizeof(header->version) - 1,
                   ::isdigit))
   {
-    version_ = uint32_t(std::stoi(std::string{
-        reinterpret_cast<const char*>(header->version), sizeof(header->version)
-    }));
+    const auto* version = reinterpret_cast<const char*>(header->version);
+    std::from_chars(version, version + sizeof(header->version), version_);
   }
 
   LIEF_DEBUG("{}", to_string(storage_mode_));
