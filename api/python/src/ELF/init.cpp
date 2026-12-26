@@ -15,6 +15,7 @@
 #include "ELF/init.hpp"
 #include "ELF/enums.hpp"
 #include "ELF/pyELF.hpp"
+#include "pySafeString.hpp"
 
 #include "nanobind/extra/stl/pathlike.h"
 #include <nanobind/stl/pair.h>
@@ -116,12 +117,12 @@ inline void init_utils(nb::module_& m) {
 
   m.def(
       "check_layout",
-      [](const Binary& bin) -> std::pair<bool, std::string> {
+      [](const Binary& bin) -> std::pair<bool, nb::str> {
         std::string error;
         if (!check_layout(bin, &error)) {
-          return std::make_pair(false, std::move(error));
+          return {false, LIEF::py::escaped_string(error)};
         }
-        return std::make_pair(true, "");
+        return {true, nb::str("")};
       },
       "Check that the layout of the given binary is correct."_doc, "binary"_a
   );

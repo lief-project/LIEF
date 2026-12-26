@@ -533,3 +533,18 @@ def test_arm64_imagebase():
     x64.optional_header.imagebase = 0xFFFF0000
     _, err = lief.PE.check_layout(x64)
     assert not err.startswith("Image base")
+
+
+@pytest.mark.private
+def test_non_utf8_section_name():
+    pe = parse_pe("private/PE/check_layout_non_utf8_section_name.pe")
+    section = pe.sections[1]
+    assert section.name == b"\xff\xfe\xfd\xfc"
+    section.characteristics &= ~int(lief.PE.Section.CHARACTERISTICS.MEM_READ)
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert (
+        "ataport.SYS:AtaPortCopyMemory IAT: 0x00004010 -- Missing MEM_READ in the "
+        "pointed section ('\\xff\\xfe\\xfd\\xfc')"
+    ) in err

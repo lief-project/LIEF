@@ -30,5 +30,10 @@ struct safe_string_t : public nanobind::object {
 
 namespace LIEF::py {
 safe_string_t safe_string(std::string_view str);
+
+inline nanobind::str escaped_string(std::string_view str) {
+  const nanobind::bytes str_bytes(str.data(), str.size());
+  return nanobind::str(str_bytes.attr("decode")("utf-8", "backslashreplace"));
+}
 }
 #endif

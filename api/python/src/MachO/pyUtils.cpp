@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "MachO/pyMachO.hpp"
+#include "pySafeString.hpp"
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -50,7 +51,8 @@ void init_utils(nb::module_& m) {
       [](const Binary& bin) {
         std::string on_error;
         const bool is_valid = check_layout(bin, &on_error);
-        return std::pair<bool, std::string>{is_valid, on_error};
+        return std::pair<bool, nb::str>{is_valid,
+                                        LIEF::py::escaped_string(on_error)};
       },
       "Check the layout of the given Mach-O binary. It checks if it can be signed "
       "according to ``cctools-921/libstuff/checkout.c``"_doc,
@@ -62,7 +64,8 @@ void init_utils(nb::module_& m) {
       [](const FatBinary& bin) {
         std::string on_error;
         const bool is_valid = check_layout(bin, &on_error);
-        return std::pair<bool, std::string>{is_valid, on_error};
+        return std::pair<bool, nb::str>{is_valid,
+                                        LIEF::py::escaped_string(on_error)};
       },
       R"delim(
       Check the layout of the given FAT Mach-O by checking individually the layout
