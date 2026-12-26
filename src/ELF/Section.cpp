@@ -392,8 +392,13 @@ Section& Section::clear(uint8_t value) {
     return *this;
   }
   DataHandler::Node& node = res.value();
+  if (check_overflow(node.offset(), node.size(), binary_content.size())) {
+    LIEF_ERR("Section '{}' is out of the binary's bounds, it cannot be cleared",
+             name());
+    return *this;
+  }
 
-  std::fill_n(binary_content.begin() + node.offset(), size(), value);
+  std::fill_n(binary_content.begin() + node.offset(), node.size(), value);
   return *this;
 }
 

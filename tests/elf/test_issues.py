@@ -342,3 +342,29 @@ def test_patch_address_wraparound():
         preexec_fn=address_space_limiter(),
     )
     assert b"OK" in stdout
+
+
+@pytest.mark.parametrize("attribute", ["size", "offset"])
+@needs_linux
+def test_clear_section_out_of_bounds(attribute: str):
+    sample = Path(__file__).parent / "hello_lief.bin"
+
+    code = dedent(f"""\
+    import lief
+    import sys
+
+    lief.logging.disable()
+    elf = lief.ELF.parse(sys.argv[1])
+    section = elf.get_section(".text")
+    section.clear(0x41)
+    assert set(section.content) == {{0x41}}
+    section.{attribute} = 0x4000000
+    section.clear(0x42)
+    print("OK")""")
+
+    stdout = subprocess.check_output(
+        [sys.executable, "-c", code, str(sample)],
+        timeout=60.0,
+        preexec_fn=address_space_limiter(),
+    )
+    assert b"OK" in stdout
