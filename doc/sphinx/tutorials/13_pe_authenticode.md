@@ -238,9 +238,8 @@ You can also verify a PE binary with a **detached signature** by providing a
 
 {{ literalinclude("../../code/python/tuto_authenticode.py", "verify-detached", emphasize_lines="1,4") }}
 
-The verification process does not rely on external components (i.e., neither
-OpenSSL nor the WinTrust API). Instead, we attempt to reproduce the same checks
-described in the RFCs and official Authenticode documentation [^footnote-4].
+LIEF performs these integrity checks with its bundled cryptographic library
+using the RFCs and Authenticode documentation [^footnote-4].
 
 These checks include:
 
@@ -257,9 +256,10 @@ A. Verifying the integrity of the signature (:meth:`lief.PE.Signature.check()`):
       :class:`lief.PE.PKCS9MessageDigest` attribute whose
       :attr:`~lief.PE.PKCS9MessageDigest.digest` matches the hash of the
       :class:`~lief.PE.ContentInfo`.
-   5. If a countersignature exists in the **unauthenticated attributes**,
-      verifying its integrity and ensuring it includes a valid *timestamp*.
-   6. Checking certificate expiration relative to any *timestamp*.
+   5. Checking a PKCS #9 or RFC 3161 timestamp's signature, its binding to the
+      primary signature and the timestamp certificate's validity.
+   6. Checking the signer certificate's validity period at a verified timestamp,
+      or at the current time when a timestamp cannot be verified.
 
 B. If the signature is valid, confirming that :attr:`lief.PE.ContentInfo.digest`
    matches the computed :meth:`~lief.PE.Binary.authentihash`.

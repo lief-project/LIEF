@@ -197,13 +197,15 @@ LIEF supports PE Authenticode by providing an API for inspecting and
 
 PE Authenticode signatures can be accessed by iterating over
 {sub-ref}`lief-pe-binary-signatures`. The {sub-ref}`lief-pe-binary-verify_signature` function can
-be used to verify that a PE binary is correctly signed.
+verify the signature and compare its embedded digest with the PE file's
+Authenticode hash.
 
 :::{note}
 Typically, a signed PE executable contains a single signature, but the
 format allows for multiple signatures. Consequently,
 {sub-ref}`lief-pe-binary-signatures` returns an iterator rather than a single
-signature object.
+signature object. A signer's unauthenticated attributes can also contain
+secondary signatures.
 :::
 
 ::::{tabs}
