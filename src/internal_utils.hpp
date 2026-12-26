@@ -205,10 +205,6 @@ auto make_empty_iterator() {
                                           typename T::Iterator(std::move(end)));
 }
 
-inline bool is_hex_number(const std::string& str) {
-  return std::all_of(str.begin(), str.end(), ::isxdigit);
-}
-
 inline std::string hex_str(uint8_t c) {
   return fmt::format("{:02x}", c);
 }
