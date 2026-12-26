@@ -198,29 +198,27 @@ ok_error_t Parser::parse_rich_header() {
 }
 
 
-result<uint64_t> Parser::read_section_content(const details::pe_section& raw_sec,
-                                              uint32_t index, Section& section) {
-  uint32_t numberof_sections = binary_->header().numberof_sections();
+result<uint64_t> Parser::read_section_content(Section& section,
+                                              uint64_t next_offset) {
   uint32_t size_to_read = 0;
-  const uint32_t offset = raw_sec.PointerToRawData;
+  const uint64_t offset = section.pointerto_raw_data();
 
   const bool is_memory_view = stream_->is_memory_view();
 
   if (is_memory_view) {
-    size_to_read = raw_sec.VirtualSize;
+    size_to_read = section.virtual_size();
   } else {
-    size_to_read = raw_sec.VirtualSize > 0 ?
-                       std::min(raw_sec.VirtualSize,
-                                raw_sec.SizeOfRawData) : // According to Corkami
-                       raw_sec.SizeOfRawData;
+    size_to_read =
+        section.virtual_size() > 0 ?
+            std::min(section.virtual_size(), section.sizeof_raw_data()) :
+            section.sizeof_raw_data();
   }
 
   if (size_to_read == 0) {
     return 0;
   }
 
-  const uint64_t peek_target =
-      is_memory_view ? section.virtual_address() : (uint64_t)offset;
+  const uint64_t peek_target = is_memory_view ? section.virtual_address() : offset;
 
   if (peek_target < stream_->size() &&
       (peek_target + size_to_read) > stream_->size())
@@ -236,7 +234,7 @@ result<uint64_t> Parser::read_section_content(const details::pe_section& raw_sec
   if (!stream_->peek_data(section.content_, peek_target, size_to_read,
                           section.virtual_address()))
   {
-    LIEF_ERR("Corrupted section #{:d} ({})", index, section.name());
+    LIEF_ERR("Corrupted section '{}'", section.name());
   }
 
   uint64_t padding_size = 0;
@@ -244,26 +242,13 @@ result<uint64_t> Parser::read_section_content(const details::pe_section& raw_sec
     padding_size = section.size() - size_to_read;
   }
 
-  const uint64_t padding_offset = (uint64_t)offset + size_to_read;
+  const uint64_t padding_offset = offset + size_to_read;
 
   // Treat content between two sections (that is not wrapped in a section) as
   // 'padding'
-  uint64_t hole_size = 0;
-  if (!is_memory_view && index < numberof_sections - 1) {
-    // As we *read* at the beginning of the loop, the cursor is already on the next
-    // one
-    auto res_next_section = stream_->peek<details::pe_section>();
-    if (!res_next_section) {
-      LIEF_ERR("Failed to read section #{}", index + 1);
-    } else {
-      const details::pe_section& next_section = *res_next_section;
-      const uint64_t sec_offset = next_section.PointerToRawData;
-      if (padding_offset + padding_size < sec_offset) {
-        hole_size = sec_offset - (padding_offset + padding_size);
-      }
-    }
-  }
-
+  const uint64_t section_end = padding_offset + padding_size;
+  const uint64_t hole_size =
+      next_offset > section_end ? next_offset - section_end : 0;
   uint64_t padding_to_read = padding_size + hole_size;
   if (!is_memory_view && padding_to_read > MAX_PADDING_SIZE) {
     LIEF_WARN("Padding of section '{}' too large, "
@@ -286,7 +271,8 @@ result<uint64_t> Parser::read_section_content(const details::pe_section& raw_sec
 ok_error_t Parser::parse_sections() {
   constexpr uint64_t MAX_STREAM_SIZE = std::numeric_limits<uint64_t>::max() / 2;
   static constexpr size_t NB_MAX_SECTIONS = 1000;
-  static constexpr uint32_t SENTINEL = std::numeric_limits<uint32_t>::max();
+  constexpr auto NO_SECTION_OFFSET = std::numeric_limits<uint64_t>::max();
+
   LIEF_DEBUG("Parsing sections");
 
   const uint32_t pe_header_off = binary_->dos_header().addressof_new_exeheader();
@@ -294,8 +280,7 @@ ok_error_t Parser::parse_sections() {
   const uint32_t sections_offset =
       opt_header_off + binary_->header().sizeof_optional_header();
 
-  uint32_t first_section_offset = SENTINEL;
-
+  uint64_t first_section_offset = NO_SECTION_OFFSET;
   uint32_t numberof_sections = binary_->header().numberof_sections();
   if (numberof_sections > NB_MAX_SECTIONS) {
     LIEF_ERR("PE binary has {} sections, exceeding limit of {}. "
@@ -305,6 +290,11 @@ ok_error_t Parser::parse_sections() {
   }
 
   uint64_t max_cumulated_size = 2 * std::min(stream_->size(), MAX_STREAM_SIZE);
+
+  const bool is_memory_view = stream_->is_memory_view();
+
+  std::vector<Section*> file_sections;
+  file_sections.reserve(numberof_sections);
 
   stream_->setpos(sections_offset);
   for (size_t i = 0; i < numberof_sections; ++i) {
@@ -316,15 +306,8 @@ ok_error_t Parser::parse_sections() {
       break;
     }
     auto section = std::make_unique<Section>(raw_sec);
-    const uint32_t offset = raw_sec.PointerToRawData;
-    if (offset > 0) {
-      first_section_offset = std::min(first_section_offset, offset);
-    }
-
-    if (max_cumulated_size > 0) {
-      if (auto size = read_section_content(raw_sec, i, *section)) {
-        max_cumulated_size -= std::min(*size, max_cumulated_size);
-      }
+    if (is_memory_view || raw_sec.SizeOfRawData > 0) {
+      file_sections.push_back(section.get());
     }
 
     if (std::string_view name = section->name(); name.size() > 1 && name[0] == '/')
@@ -338,6 +321,30 @@ ok_error_t Parser::parse_sections() {
     binary_->sections_.push_back(std::move(section));
   }
 
+  if (!is_memory_view) {
+    // Sections can appear in a different order in the header table than on disk.
+    std::stable_sort(file_sections.begin(), file_sections.end(),
+                     [](const Section* lhs, const Section* rhs) {
+                       return lhs->offset() < rhs->offset();
+                     });
+  }
+
+  for (size_t i = 0; i < file_sections.size(); ++i) {
+    Section& section = *file_sections[i];
+    if (section.offset() > 0) {
+      first_section_offset = std::min(first_section_offset, section.offset());
+    }
+
+    const uint64_t next_offset =
+        i + 1 < file_sections.size() ? file_sections[i + 1]->offset() : 0;
+
+    if (max_cumulated_size > 0) {
+      if (auto size = read_section_content(section, next_offset)) {
+        max_cumulated_size -= std::min(*size, max_cumulated_size);
+      }
+    }
+  }
+
   // At this point we can bind the binary to the stream (if needed)
   stream_->bind_binary(*binary_);
 
@@ -345,7 +352,15 @@ ok_error_t Parser::parse_sections() {
       uint64_t{sections_offset} +
       uint64_t{numberof_sections} * sizeof(details::pe_section);
 
-  if (first_section_offset == SENTINEL ||
+  if (!is_memory_view && file_sections.empty()) {
+    first_section_offset = std::min<uint64_t>(
+        stream_->size(),
+        std::max<uint64_t>(last_section_header_offset,
+                           binary_->optional_header().sizeof_headers())
+    );
+  }
+
+  if (first_section_offset == NO_SECTION_OFFSET ||
       first_section_offset < last_section_header_offset)
   {
     binary_->available_sections_space_ = -1;
@@ -1248,7 +1263,8 @@ ok_error_t Parser::parse_signature() {
     return ok();
   }
 
-  static constexpr size_t SIZEOF_HEADER = 8;
+  static constexpr uint64_t SIZEOF_HEADER = 8;
+  static constexpr uint16_t PKCS_SIGNED_DATA = 2;
 
   /*** /!\ In this data directory, RVA is used as an **OFFSET** /!\ ****/
   /*********************************************************************/
@@ -1257,63 +1273,57 @@ ok_error_t Parser::parse_signature() {
     return make_error_code(lief_errors::not_found);
   }
 
-  const uint32_t signature_offset = cert_dir->RVA();
-  const uint32_t signature_size = cert_dir->size();
+  const uint64_t signature_offset = cert_dir->RVA();
+  const uint64_t signature_size = cert_dir->size();
   const uint64_t end_p = signature_offset + signature_size;
 
   LIEF_DEBUG("Signature Offset: {:#06x}", signature_offset);
   LIEF_DEBUG("Signature Size:   {:#06x}", signature_size);
 
-  stream_->setpos(signature_offset);
-  while (stream_->pos() < end_p) {
-    const uint64_t current_p = stream_->pos();
+  if (end_p > stream_->size()) {
+    LIEF_WARN("Certificate table extends beyond the end of the file");
+    return make_error_code(lief_errors::read_error);
+  }
 
-    uint32_t length = 0;
-    uint16_t revision = 0;
-    uint16_t certificate_type = 0;
-
-    if (auto res = stream_->read<uint32_t>()) {
-      length = *res;
-    } else {
-      return make_error_code(res.error());
+  for (uint64_t offset = signature_offset; offset < end_p;) {
+    const uint64_t remaining = end_p - offset;
+    if (remaining < SIZEOF_HEADER) {
+      LIEF_WARN("Truncated WIN_CERTIFICATE header");
+      return make_error_code(lief_errors::read_error);
     }
 
-    if (length <= SIZEOF_HEADER) {
-      LIEF_WARN("Signature appears corrupted");
-      break;
+    stream_->setpos(offset);
+    const auto length = stream_->read<uint32_t>();
+    const auto revision = stream_->read<uint16_t>();
+    const auto certificate_type = stream_->read<uint16_t>();
+
+    if (!length || !revision || !certificate_type) {
+      return make_error_code(lief_errors::read_error);
     }
 
-    if (auto res = stream_->read<uint16_t>()) {
-      revision = *res;
-    } else {
-      LIEF_ERR("Failed to parse signature revision");
-      break;
+    const uint64_t entry_size = align(uint64_t{*length}, 8);
+    if (*length < SIZEOF_HEADER || entry_size > remaining) {
+      LIEF_WARN("Invalid WIN_CERTIFICATE length");
+      return make_error_code(lief_errors::corrupted);
     }
 
-    if (auto res = stream_->read<uint16_t>()) {
-      certificate_type = *res;
-    } else {
-      LIEF_ERR("Failed to read certificate type");
-      break;
+    offset += entry_size;
+    LIEF_DEBUG("Signature {}r{:#x} ({:#x} bytes)", *certificate_type, *revision,
+               *length);
+    if (*certificate_type != PKCS_SIGNED_DATA || *length == SIZEOF_HEADER) {
+      continue;
     }
-
-    LIEF_DEBUG("Signature {}r{:#x} ({:#x} bytes)", certificate_type, revision,
-               length);
 
     std::vector<uint8_t> raw_signature;
-    if (!stream_->read_data(raw_signature, length - SIZEOF_HEADER)) {
-      LIEF_INFO("Failed to read {:#x} bytes", length);
-      break;
+    if (!stream_->read_data(raw_signature, *length - SIZEOF_HEADER)) {
+      LIEF_INFO("Failed to read {:#x} bytes", *length);
+      return make_error_code(lief_errors::read_error);
     }
 
     if (auto sign = SignatureParser::parse(std::move(raw_signature))) {
       binary_->signatures_.push_back(std::move(*sign));
     } else {
       LIEF_INFO("Failed to parse signature");
-    }
-    stream_->align(8);
-    if (stream_->pos() <= current_p) {
-      break;
     }
   }
   return ok();
@@ -1327,9 +1337,18 @@ ok_error_t Parser::parse_overlay() {
     return ok();
   }
 
+  const uint64_t headers_end =
+      uint64_t{binary_->dos_header().addressof_new_exeheader()} +
+      sizeof(details::pe_header) + binary_->header().sizeof_optional_header() +
+      binary_->sections_.size() * sizeof(details::pe_section) +
+      binary_->section_offset_padding_.size();
+
   const uint64_t last_section_offset = std::accumulate(
-      binary_->sections_.begin(), binary_->sections_.end(), uint64_t{0u},
+      binary_->sections_.begin(), binary_->sections_.end(), headers_end,
       [](uint64_t offset, const std::unique_ptr<Section>& section) {
+        if (section->size() == 0) {
+          return offset;
+        }
         return std::max<uint64_t>(section->offset() + section->size(), offset);
       }
   );

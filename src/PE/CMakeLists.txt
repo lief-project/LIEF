@@ -1,4 +1,5 @@
 target_sources(LIB_LIEF PRIVATE
+  AuthentiHash.cpp
   Binary.cpp
   Builder.cpp
   Builder.tcc

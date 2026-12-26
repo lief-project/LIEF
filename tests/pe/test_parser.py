@@ -1,5 +1,6 @@
 import hashlib
 import os
+import struct
 import subprocess
 import sys
 from hashlib import md5
@@ -11,11 +12,45 @@ import pytest
 
 from utils import (
     address_space_limiter,
+    get_path_sample,
     get_sample,
     is_64bits_platform,
     needs_linux,
     parse_pe,
 )
+
+
+def _authentihash_of_the_file(raw: bytes) -> bytes:
+    """
+    SHA-256 of the file without the excluded ranges:
+    1. checksum,
+    2. certificate table
+    3. directory of this table, which the PE SIP reads at a fixed offset from the PE signature
+    """
+    nt_offset = struct.unpack_from("<I", raw, 0x3C)[0]
+    optional_offset = nt_offset + 24
+    magic = struct.unpack_from("<H", raw, optional_offset)[0]
+    checksum = optional_offset + 64
+    certificate_directory = optional_offset + (112 if magic == 0x20B else 96) + 32
+    certificate_offset, certificate_size = struct.unpack_from(
+        "<II", raw, certificate_directory
+    )
+    excluded = [
+        (checksum, checksum + 4),
+        (certificate_directory, certificate_directory + 8),
+    ]
+    if certificate_offset > 0 and certificate_size > 0:
+        assert certificate_offset + certificate_size == len(raw)
+        excluded.append((certificate_offset, len(raw)))
+
+    content = b""
+    pos = 0
+    for start, end in sorted(excluded):
+        content += raw[pos:start]
+        pos = max(pos, end)
+    content += raw[pos:]
+
+    return hashlib.sha256(content + b"\x00" * (-len(raw) % 8)).digest()
 
 
 def test_dos_header():
@@ -929,6 +964,136 @@ def test_path_like():
 def test_issue_1049():
     pe = parse_pe("PE/issue_1049.exe")
     assert pe is not None
+    assert not pe.has_signatures
+    assert pe.authentihash_sha256 == b""
+
+
+@pytest.mark.private
+def test_certificate_table_skips_unsupported_entry():
+    path = get_path_sample("private/PE/certificate_table_unsupported_entry.pe")
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    # The signature follows a record whose type (0xFFFF) is not supported
+    table = pe.data_directory(lief.PE.DataDirectory.TYPES.CERTIFICATE_TABLE)
+    assert table is not None
+    assert struct.unpack_from("<IHH", raw, table.rva) == (8, 0x200, 0xFFFF)
+    assert struct.unpack_from("<HH", raw, table.rva + 12) == (0x200, 2)
+
+    assert len(pe.signatures) == 1
+    assert pe.verify_signature() == lief.PE.Signature.VERIFICATION_FLAGS.OK
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "number_of_directories", "certificate_table"),
+    [
+        ("4_directories", 4, (0, 0)),
+        ("16_directories", 16, (0, 0)),
+        # The directory of the certificate table is not among the 4 declared
+        ("undeclared_certificate", 4, (0xA08, 8)),
+    ],
+)
+def test_authentihash_file_layout(sample, number_of_directories, certificate_table):
+    path = get_path_sample(f"private/PE/authentihash_file_layout_{sample}.pe")
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    assert len(pe.data_directories) == number_of_directories
+
+    # 8 bytes follow the data directories in the optional header. The section
+    # table is not in file order and a gap separates the raw data of the
+    # sections, which an overlay follows
+    assert pe.header.sizeof_optional_header == 0xF0 + 8
+    assert [(s.name, s.offset, s.sizeof_raw_data) for s in pe.sections] == [
+        (".data1", 0x800, 0x200),
+        (".data0", 0x400, 0x200),
+    ]
+    assert bytes(pe.sections[1].padding) == b"G" * 0x200
+    assert bytes(pe.overlay).startswith(b"overlay")
+
+    optional_header = pe.dos_header.addressof_new_exeheader + 24
+    certificate_directory = optional_header + 112 + 4 * 8
+    assert struct.unpack_from("<II", raw, certificate_directory) == certificate_table
+
+    assert pe.authentihash_sha256 == _authentihash_of_the_file(raw)
+
+
+@pytest.mark.private
+def test_authentihash_truncated_section():
+    pe = parse_pe("private/PE/authentihash_file_layout_truncated.pe")
+
+    # The file ends one byte before the raw data of `.data1`
+    section = pe.sections[0]
+    assert (section.name, section.sizeof_raw_data) == (".data1", 0x200)
+    assert len(section.content) == 0x1FF
+
+    assert pe.authentihash_sha256 == b""
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "PE/PE32_x86_binary_winhello-mingw.exe",
+        "PE/PE64_x86-64_binary_winhello64-mingw.exe",
+        "PE/PE64_x86-64_binary_winenotepad.exe",
+        "PE/PE64_x86-64_library_libLIEF.dll",
+        "PE/sqlwid.dll",
+        "PE/weird/0a9d54312d7852e6c357c33b49e13152820fb386.exe",
+        "PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe",
+        "PE/user32.dll",
+    ],
+)
+def test_authentihash_of_the_file(sample):
+    raw = Path(get_sample(sample)).read_bytes()
+    assert parse_pe(sample).authentihash_sha256 == _authentihash_of_the_file(raw)
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "sizeof_optional_header", "certificate_table"),
+    [
+        # The section table starts on the directory, which is thus the name of
+        # the first section
+        ("section_name", 0x90, (0x608, 8)),
+
+        # The section table starts on LoaderFlags and ends on the directory
+        ("header_padding", 0x68, (0x608, 8)),
+
+        # The directory is the end of the section header: NumberOfRelocations
+        # and NumberOfLinenumbers (null offset), then Characteristics
+        ("section_characteristics", 0x70, (0, 0x60000020)),
+
+        # No section: the table starts at SizeOfHeaders, before its directory
+        # and the checksum
+        ("inside_the_table", 0x10, (0x118, 0x2E8)),
+
+        # The raw data of the section starts in the middle of the directory
+        ("split_by_section", 0x68, (0x3A0, 8)),
+    ],
+)  # fmt: off
+def test_authentihash_certificate_directory(
+    sample, sizeof_optional_header, certificate_table
+):
+    """
+    The PE SIP does not read SizeOfOptionalHeader to locate the directory of
+    the certificate table: this directory can be outside the optional header
+    """
+    path = Path(
+        get_sample(f"private/PE/authentihash_certificate_directory_{sample}.pe")
+    )
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    assert pe.header.sizeof_optional_header == sizeof_optional_header
+    assert len(pe.data_directories) <= 4
+
+    optional_header = pe.dos_header.addressof_new_exeheader + 24
+    directory = optional_header + 112 + 4 * 8
+    assert directory >= optional_header + sizeof_optional_header
+    assert struct.unpack_from("<II", raw, directory) == certificate_table
+
+    assert pe.authentihash_sha256 == _authentihash_of_the_file(raw)
 
 
 def test_xbox_file():
@@ -1174,13 +1339,12 @@ def test_issue_iat_hang():
 
 @pytest.mark.private
 def test_data_directories_overflow():
-    MAX_DATA_DIRECTORIES = 30
     sample = get_sample("private/PE/large_number_data_directories.pe")
 
     pe = lief.PE.parse(sample)
     assert pe is not None
     assert pe.optional_header.numberof_rva_and_size == 0x10000000
-    assert len(pe.data_directories) == MAX_DATA_DIRECTORIES
+    assert len(pe.data_directories) == 16
 
 
 @pytest.mark.private

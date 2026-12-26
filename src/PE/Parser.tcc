@@ -460,9 +460,14 @@ ok_error_t Parser::parse_headers() {
 template<typename PE_T>
 ok_error_t Parser::parse_data_directories() {
   using pe_optional_header = typename PE_T::pe_optional_header;
-  const uint32_t directories_offset =
-      binary_->dos_header().addressof_new_exeheader() +
-      sizeof(details::pe_header) + sizeof(pe_optional_header);
+
+  const auto hdr_off = uint64_t{binary_->dos_header().addressof_new_exeheader()};
+  const uint64_t opt_hdr_off = hdr_off + sizeof(details::pe_header);
+  const uint64_t directories_offset = opt_hdr_off + sizeof(pe_optional_header);
+  const uint64_t optional_header_end =
+      opt_hdr_off + binary_->header().sizeof_optional_header();
+  const uint64_t nb_dirs_hdr = binary_->optional_header().numberof_rva_and_size();
+
   static constexpr auto DEFAULT_NB = DataDirectory::DEFAULT_NB;
   static constexpr auto MAX_DATA_DIRECTORIES = 30;
   binary_->data_directories_.reserve(DEFAULT_NB);
@@ -474,7 +479,13 @@ ok_error_t Parser::parse_data_directories() {
   // Nevertheless, it seems that this requirement is not enforced by the PE loader.
   // The binary bc203f2b6a928f1457e9ca99456747bcb7adbbfff789d1c47e9479aac11598af
   // contains a non-null final data directory (watermarking?)
-  uint32_t nb_dir = binary_->optional_header().numberof_rva_and_size();
+  uint64_t available_directories = 0;
+  if (optional_header_end >= directories_offset) {
+    available_directories = (optional_header_end - directories_offset) /
+                            sizeof(details::pe_data_directory);
+  }
+
+  uint32_t nb_dir = std::min<uint64_t>(nb_dirs_hdr, available_directories);
   if (nb_dir > MAX_DATA_DIRECTORIES) {
     LIEF_WARN("The number of data directories ({}) is larger than the maximum "
               "value ({}). The extra entries are ignored",
@@ -498,6 +509,14 @@ ok_error_t Parser::parse_data_directories() {
       }
     }
     binary_->data_directories_.push_back(std::move(directory));
+  }
+
+  const uint64_t padding_offset = stream_->pos();
+  if (!stream_->is_memory_view() && padding_offset < optional_header_end &&
+      optional_header_end <= stream_->size())
+  {
+    stream_->peek_data(binary_->opt_hdr_padding_, padding_offset,
+                       optional_header_end - padding_offset);
   }
 
   // Import Table

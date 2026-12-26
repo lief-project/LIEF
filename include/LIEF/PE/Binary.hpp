@@ -61,6 +61,8 @@ class LIEF_API Binary : public LIEF::Binary {
   friend class Factory;
 
   public:
+  class AuthentiHash;
+
   /// Internal container for storing PE's Section
   using sections_t = std::vector<std::unique_ptr<Section>>;
 
@@ -381,7 +383,8 @@ class LIEF_API Binary : public LIEF::Binary {
                            Signature::VERIFICATION_CHECKS::DEFAULT) const;
 
   /// Compute the authentihash according to the algorithm provided in the first
-  /// parameter
+  /// parameter. Return an empty hash if the binary (or the crypto material) are
+  /// not consistent.
   std::vector<uint8_t> authentihash(ALGORITHMS algo) const;
 
   /// Return the Export object
@@ -919,6 +922,16 @@ class LIEF_API Binary : public LIEF::Binary {
     return nested_.get();
   }
 
+  /// Padding between the end of the DataDirectory entries and the end of
+  /// OptionalHeader
+  span<const uint8_t> optional_header_padding() const LIEF_LIFETIMEBOUND {
+    return opt_hdr_padding_;
+  }
+
+  span<uint8_t> optional_header_padding() LIEF_LIFETIMEBOUND {
+    return opt_hdr_padding_;
+  }
+
   /// Attempt to resolve the address of the function specified by `name`.
   result<uint64_t> get_function_address(std::string_view name) const override;
 
@@ -988,6 +1001,7 @@ class LIEF_API Binary : public LIEF::Binary {
   uint64_t overlay_offset_ = 0;
   std::vector<uint8_t> overlay_;
   std::vector<uint8_t> dos_stub_;
+  std::vector<uint8_t> opt_hdr_padding_;
   std::vector<uint8_t> section_offset_padding_;
 
   std::unique_ptr<RichHeader> rich_header_;
