@@ -712,7 +712,7 @@
 
 .. |lief-pe-builder-config| lief-api:: lief.PE.Builder.config_t
 
-    :rust:struct:`lief::pe::::builder::Config`
+    :rust:struct:`lief::pe::builder::Config`
     :py:class:`lief.PE.Builder.config_t`
     :cpp:class:`LIEF::PE::Builder::config_t`
 
