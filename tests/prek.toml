@@ -26,3 +26,13 @@ entry = "ruff check"
 args = ["--fix"]
 files = { glob = ["**/*.py"] }
 stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "sample-refs"
+name = "lint(tests) - sample references"
+language = "system"
+entry = "cargo run --quiet --locked --manifest-path ../internal/lief-lint/Cargo.toml -- sample-refs --root .."
+env = { RUSTUP_TOOLCHAIN = "nightly" }
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]
