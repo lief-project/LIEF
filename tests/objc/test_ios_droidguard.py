@@ -14,6 +14,7 @@ if not lief.__extended__:
     pytest.skip("skipping: extended version only", allow_module_level=True)
 
 
+@pytest.mark.private
 def test_droidguard():
     macho = parse_macho("private/MachO/Module_Framework").at(0)
     assert macho is not None

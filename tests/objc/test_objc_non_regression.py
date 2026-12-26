@@ -26,6 +26,7 @@ def test_small_method():
     assert _m0.address == 0x15B00
 
 
+@pytest.mark.private
 def test_issue_1353():
     """
     Non-regression for https://github.com/lief-project/LIEF/issues/1353

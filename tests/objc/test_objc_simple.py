@@ -33,6 +33,7 @@ def test_crypto():
     check_objc_dump(metadata, Path(get_sample("MachO/RNCryptor.objcdump")))
 
 
+@pytest.mark.private
 def test_ios_app():
     SP = parse_macho("private/MachO/SingPass").at(0)
     assert SP is not None

@@ -14,6 +14,7 @@ if not lief.__extended__:
     pytest.skip("skipping: extended version only", allow_module_level=True)
 
 
+@pytest.mark.private
 def test_dwo():
     target = lief.dwarf.load(get_sample("private/DWARF/binaryninja/dxp.debug"))
     assert target is not None
@@ -35,6 +36,7 @@ def test_dwo():
     assert ret_type.size == 4
 
 
+@pytest.mark.private
 def test_structures():
     binaryninja_dxp = lief.dwarf.load(get_sample("private/DWARF/binaryninja/dxp.debug"))
     assert binaryninja_dxp is not None
@@ -43,6 +45,7 @@ def test_structures():
     _dp_init_mp3_info = CU.find_function("dp_init_mp3_info")
 
 
+@pytest.mark.private
 def test_find():
     binaryninja_dxp = lief.dwarf.load(get_sample("private/DWARF/binaryninja/dxp.debug"))
     assert binaryninja_dxp is not None
@@ -55,6 +58,7 @@ def test_find():
     assert binaryninja_dxp.find_function(0x0004FB44) is not None
 
 
+@pytest.mark.private
 def test_types():
     binaryninja_liblinker = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/liblinker.debug")
@@ -74,6 +78,7 @@ def test_types():
     assert dp_get_env_info is not None
 
 
+@pytest.mark.private
 def test_variables():
     binaryninja_liblinker = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/liblinker.debug")
@@ -87,6 +92,7 @@ def test_variables():
     assert var_by_addr.name == "protected_lib"
 
 
+@pytest.mark.private
 def test_external_load():
     elf = parse_elf("private/DWARF/binaryninja/dexprotector/libdp.so")
     assert len(list(elf.disassemble("dp_sys_mprotect"))) == 0

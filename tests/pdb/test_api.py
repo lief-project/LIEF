@@ -169,6 +169,7 @@ def test_libobjc2():
     assert loc.line == 4004
 
 
+@pytest.mark.private
 def test_external_load():
     pe = parse_pe("private/PE/LIEF-arm64.dll")
     assert pe is not None

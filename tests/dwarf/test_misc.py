@@ -209,6 +209,7 @@ def test_imported_functions():
     assert len(functions) == 0
 
 
+@pytest.mark.private
 def test_disassembler():
     elf = parse_elf("private/DWARF/libLIEF.so")
 

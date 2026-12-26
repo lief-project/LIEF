@@ -163,6 +163,7 @@ def test_vars_1():
     assert inner_cst_type.name == "new_allocator<std::__detail::_Hash_node_base*>"
 
 
+@pytest.mark.private
 def test_lief():
     macho = parse_macho("private/DWARF/libLIEF.dylib").at(0)
     assert macho is not None
@@ -171,6 +172,7 @@ def test_lief():
     assert dbg_info is not None
 
 
+@pytest.mark.private
 def test_bitfield():
     elf = parse_elf("private/DWARF/libLIEF.so")
 
@@ -192,6 +194,7 @@ def test_bitfield():
     assert members[2].bit_offset == 40
 
 
+@pytest.mark.private
 def test_DW_TAG_reference_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_reference_type.o")
 
@@ -209,6 +212,7 @@ def test_DW_TAG_reference_type():
     assert ref.to_decl() == "int &"
 
 
+@pytest.mark.private
 def test_DW_TAG_atomic_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_atomic_type.o")
 
@@ -230,6 +234,7 @@ def test_DW_TAG_atomic_type():
     assert atomic.to_decl() == "_Atomic(int)"
 
 
+@pytest.mark.private
 def test_DW_TAG_template_alias():
     elf = parse_elf("private/DWARF/types/DW_TAG_template_alias.o")
 
@@ -262,6 +267,7 @@ def test_DW_TAG_template_alias():
     assert params[1].type.name == "int"
 
 
+@pytest.mark.private
 def test_DW_TAG_ptr_to_member_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_ptr_to_member_type.o")
 
@@ -281,6 +287,7 @@ def test_DW_TAG_ptr_to_member_type():
     assert isinstance(ptr_member.containing_type, lief.dwarf.types.Structure)
 
 
+@pytest.mark.private
 def test_DW_TAG_set_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_set_type.o")
 
@@ -301,6 +308,7 @@ def test_DW_TAG_set_type():
     assert set_ut.name == "Enum"
 
 
+@pytest.mark.private
 def test_DW_TAG_rvalue_reference_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_rvalue_reference_type.o")
 
@@ -331,6 +339,7 @@ def test_DW_TAG_rvalue_reference_type():
     assert rval_ref.underlying_type.name == "deleted"
 
 
+@pytest.mark.private
 def test_DW_TAG_immutable_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_immutable_type.o")
 
@@ -353,6 +362,7 @@ def test_DW_TAG_immutable_type():
     assert imm.underlying_type.name == "char"
 
 
+@pytest.mark.private
 def test_DW_TAG_subroutine_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_subroutine_type.o")
 
@@ -382,6 +392,7 @@ def test_DW_TAG_subroutine_type():
     assert p1_type.name == "int"
 
 
+@pytest.mark.private
 def test_DW_TAG_enumeration_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_enumeration_type.o")
 
@@ -419,6 +430,7 @@ def test_DW_TAG_enumeration_type():
     assert entries[0].value == 0
 
 
+@pytest.mark.private
 def test_DW_TAG_string_type_cobol():
     elf = parse_elf("private/DWARF/cobol_hello.o")
 
@@ -436,6 +448,7 @@ def test_DW_TAG_string_type_cobol():
     assert isinstance(string_ty, lief.dwarf.types.StringTy)
 
 
+@pytest.mark.private
 def test_DW_TAG_string_type_fortran():
     elf = parse_elf("private/DWARF/types/DW_TAG_string_type.o")
 
@@ -454,6 +467,7 @@ def test_DW_TAG_string_type_fortran():
     assert string_ty.size == 8
 
 
+@pytest.mark.private
 def test_DW_TAG_volatile_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_volatile_type.o")
 
@@ -470,6 +484,7 @@ def test_DW_TAG_volatile_type():
     assert volatile.underlying_type.name == "int"
 
 
+@pytest.mark.private
 def test_DW_TAG_restrict_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_restrict_type.o")
 
@@ -497,6 +512,7 @@ def test_DW_TAG_restrict_type():
     assert restrict_ut_inner.name == "double"
 
 
+@pytest.mark.private
 def test_DW_TAG_reference_type_alt():
     elf = parse_elf("private/DWARF/types/DW_TAG_reference_type.o")
 
@@ -513,6 +529,7 @@ def test_DW_TAG_reference_type_alt():
     assert ret.underlying_type.name == "int"
 
 
+@pytest.mark.private
 def test_DW_TAG_subrange_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_subrange_type.o")
 
@@ -534,6 +551,7 @@ def test_DW_TAG_subrange_type():
     assert array.underlying_type.name == "CHARACTER_2"
 
 
+@pytest.mark.private
 def test_DW_TAG_thrown_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_thrown_type.o")
 
@@ -561,6 +579,7 @@ def test_DW_TAG_thrown_type():
     assert thrown_types[1].underlying_type.name == "DifferentError"
 
 
+@pytest.mark.private
 def test_DW_TAG_packed_type():
     elf = parse_elf("private/DWARF/types/DW_TAG_packed_type.ps.o")
 
@@ -576,6 +595,7 @@ def test_DW_TAG_packed_type():
     assert member[5].offset == 10
 
 
+@pytest.mark.private
 def test_DW_TAG_shared_type():
     elf = parse_elf("private/DWARF/D_test.bin")
 
@@ -598,6 +618,7 @@ def test_DW_TAG_shared_type():
     assert shared.underlying_type.name == "int"
 
 
+@pytest.mark.private
 def test_DW_TAG_interface_type():
     elf = parse_elf("private/DWARF/java_Pig.o")
 

@@ -9,6 +9,7 @@ if not lief.__extended__:
     pytest.skip("skipping: extended version only", allow_module_level=True)
 
 
+@pytest.mark.private
 def test_lief():
     pdb = lief.pdb.load(get_sample("private/PDB/LIEF.pdb"))
     assert pdb is not None

@@ -9,6 +9,7 @@ if not lief.__extended__:
     pytest.skip("skipping: extended version only", allow_module_level=True)
 
 
+@pytest.mark.private
 def test_annotations():
     libdexprotector = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/libdexprotector.so.dwarf")
@@ -64,6 +65,7 @@ def test_annotations():
     }""")
 
 
+@pytest.mark.private
 def test_anonymous_enum():
     libdexprotector = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/libdexprotector.so.dwarf")
@@ -88,6 +90,7 @@ def test_anonymous_enum():
     }""")
 
 
+@pytest.mark.private
 def test_compilation_unit():
     libdexprotector = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/libdexprotector.so.dwarf")
@@ -112,6 +115,7 @@ def test_compilation_unit():
     assert isinstance(cu.to_decl(config), str)
 
 
+@pytest.mark.private
 def test_show_field_offsets():
     libdexprotector = lief.dwarf.load(
         get_sample("private/DWARF/binaryninja/libdexprotector.so.dwarf")

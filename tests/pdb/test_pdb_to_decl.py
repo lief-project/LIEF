@@ -40,6 +40,7 @@ def test_declopt():
     assert dict(opt.type_aliases) == {"std::__cxx11::basic_string": "std::string"}
 
 
+@pytest.mark.private
 def test_function_and_compilation_unit():
     pdb = lief.pdb.load(get_sample("private/PDB/LIEF.pdb"))
     assert isinstance(pdb, lief.pdb.DebugInfo)
