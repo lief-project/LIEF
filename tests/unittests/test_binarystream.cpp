@@ -12,6 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <array>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -192,6 +194,41 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
     REQUIRE(ss.read_objects(bytes, 2));
     CHECK(ss.pos() == ss.size());
     CHECK_FALSE(ss.can_read<uint8_t>());
+  }
+
+  SECTION("BinaryStream-read_array with multi-byte elements") {
+    const std::array<uint32_t, 2> expected = {0x11223344, 0x55667788};
+    std::vector<uint8_t> buffer(sizeof(expected) + 1, 0x99);
+    std::memcpy(buffer.data(), expected.data(), sizeof(expected));
+    SpanStream ss(buffer);
+
+    std::array<uint32_t, 2> values{};
+    REQUIRE(ss.peek_array(values));
+    CHECK(values == expected);
+    CHECK(ss.pos() == 0);
+
+    values = {};
+    REQUIRE(ss.read_array(values));
+    CHECK(values == expected);
+    CHECK(ss.pos() == sizeof(expected));
+
+    std::array<uint32_t, 1> last{};
+    CHECK_FALSE(ss.read_array(last));
+    CHECK(ss.pos() == sizeof(expected));
+  }
+
+  SECTION("BinaryStream-peek_array beyond the end of the stream") {
+    std::vector<uint8_t> buffer = {0, 1, 2, 3, 4, 5};
+    SpanStream ss(buffer);
+
+    std::array<uint32_t, 2> values{};
+    CHECK_FALSE(ss.peek_array(values));
+    CHECK_FALSE(ss.read_array(values));
+    CHECK(ss.pos() == 0);
+
+    std::array<uint8_t, 6> bytes{};
+    CHECK(ss.read_array(bytes));
+    CHECK(ss.pos() == buffer.size());
   }
 
   SECTION("BinaryStream-read_string") {

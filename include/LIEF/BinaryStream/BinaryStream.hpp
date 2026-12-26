@@ -224,22 +224,24 @@ class LIEF_API BinaryStream {
 
   template<class T, size_t N>
   ok_error_t peek_array(std::array<T, N>& dst) const {
-    if /*constexpr*/ (N == 0) {
+    static constexpr uint64_t SIZE = sizeof(T) * N;
+
+    if constexpr (N == 0) {
       return ok();
     }
     // Even though offset + size < ... => offset < ...
     // the addition could overflow so it's worth checking both
     const uint64_t offset = pos_;
     const bool read_ok = offset <= size() &&
-                         (offset + N) <= size()
+                         (offset + SIZE) <= size()
                          /* Check for an overflow */
-                         && (int64_t(offset) >= 0 && int64_t(N) >= 0) &&
-                         (int64_t(offset + N) >= 0);
+                         && (int64_t(offset) >= 0 && int64_t(SIZE) >= 0) &&
+                         (int64_t(offset + SIZE) >= 0);
 
     if (!read_ok) {
       return make_error_code(lief_errors::read_error);
     }
-    if (peek_in(dst.data(), pos_, N)) {
+    if (peek_in(dst.data(), pos_, SIZE)) {
       return ok();
     }
     return make_error_code(lief_errors::read_error);
@@ -251,7 +253,7 @@ class LIEF_API BinaryStream {
       return make_error_code(lief_errors::read_error);
     }
 
-    increment_pos(N);
+    increment_pos(sizeof(T) * N);
     return ok();
   }
 
