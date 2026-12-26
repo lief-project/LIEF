@@ -28,7 +28,7 @@ class Binary;
 class Segment;
 
 struct elf_file_info_t {
-  uintptr_t imagebase = -1llu;
+  uintptr_t imagebase = uintptr_t(-1);
   uint64_t end_address = 0;
   uintptr_t phdr_off = 0;
   std::optional<uintptr_t> phdr_vaddr;
