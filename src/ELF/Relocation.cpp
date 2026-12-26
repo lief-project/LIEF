@@ -398,7 +398,7 @@ std::ostream& operator<<(std::ostream& os, const Relocation& entry) {
       symbol_name = symbol->name();
     }
   }
-  if (entry.size() == uint64_t(-1)) {
+  if (entry.size() == size_t(-1)) {
     os << fmt::format("{:#08x} {} {:#06x} {:#04x} {}", entry.address(),
                       to_string(entry.type()), entry.addend(), entry.info(),
                       symbol_name);
