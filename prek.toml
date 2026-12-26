@@ -65,6 +65,15 @@ files = "\\.py$"
 stages = ["pre-commit"]
 
 [[repos.hooks]]
+id = "doc-api-coverage"
+name = "lint - API documentation coverage"
+language = "system"
+entry = "cargo run --quiet --locked --manifest-path internal/lief-lint/Cargo.toml -- doc-api-coverage"
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]
+
+[[repos.hooks]]
 id = "iwyu-lint"
 name = "IWYU"
 language = "system"
