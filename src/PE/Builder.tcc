@@ -833,6 +833,9 @@ ok_error_t Builder::build_load_config() {
   size_t write_sz = std::min<size_t>(lconf_dir->size(), ios.size());
 
   span<uint8_t> raw_lconf = lconf_dir->content();
+  if (write_sz > raw_lconf.size()) {
+    return make_error_code(lief_errors::read_out_of_bound);
+  }
   ios.copy_into(raw_lconf, write_sz);
   return ok();
 }

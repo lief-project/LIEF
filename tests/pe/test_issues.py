@@ -110,6 +110,22 @@ def test_remove_tls_wraparound():
     )
 
 
+def test_load_config_out_of_section(tmp_path: Path):
+    _run(
+        """\
+        import lief
+        import sys
+        lief.logging.disable()
+        pe = lief.PE.parse(sys.argv[1])
+        assert pe.load_configuration is not None
+        pe.load_config_dir.size = 0x1000000
+        pe.write(sys.argv[2])
+        print("OK")""",
+        get_sample("PE/AppVClient.exe"),
+        str(tmp_path / "out.exe"),
+    )
+
+
 @pytest.mark.parametrize("layout", ["content", "padding"])
 @pytest.mark.private
 def test_issue_1412(layout: str):

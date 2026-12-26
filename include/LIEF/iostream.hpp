@@ -16,7 +16,6 @@
 #define LIEF_OSTREAM_H
 #include <algorithm>
 #include <array>
-#include <cassert>
 #include <cstdint>
 #include <cstring>
 #include <ios>
@@ -300,7 +299,10 @@ class LIEF_API vector_iostream {
   }
 
   const vector_iostream& copy_into(const span<uint8_t>& sp, size_t sz) const {
-    assert(sz <= raw_->size());
+    if (sz > raw_->size() || sz > sp.size()) {
+      return *this;
+    }
+
     std::copy(raw_->data(), raw_->data() + sz, sp.data());
     return *this;
   }
