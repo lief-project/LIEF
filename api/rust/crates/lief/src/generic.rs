@@ -177,6 +177,15 @@ pub trait Binary {
         self.as_generic().has_nx()
     }
 
+    /// Names of the libraries imported by the binary
+    fn imported_libraries(&self) -> Vec<String> {
+        self.as_generic()
+            .imported_libraries()
+            .iter()
+            .map(|name| name.to_string())
+            .collect()
+    }
+
     /// Original file size of the binary
     fn original_size(&self) -> u64 {
         self.as_generic().original_size()

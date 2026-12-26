@@ -22,6 +22,7 @@
 #include <LIEF/rust/asm/Instruction.hpp>
 
 #include "LIEF/rust/error.hpp"
+#include "LIEF/rust/helpers.hpp"
 
 class AbstractBinary : public Mirror<LIEF::Binary> {
   public:
@@ -89,6 +90,10 @@ class AbstractBinary : public Mirror<LIEF::Binary> {
 
   auto has_nx() const {
     return get().has_nx();
+  }
+
+  auto imported_libraries() const {
+    return make_unique_vector<std::string>(get().imported_libraries());
   }
 
   uint8_t get_u8(uint64_t addr, uint32_t& err) const {

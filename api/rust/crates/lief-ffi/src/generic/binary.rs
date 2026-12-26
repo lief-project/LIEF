@@ -16,6 +16,7 @@ pub mod ffi {
         fn original_size(self: &AbstractBinary) -> u64;
         fn is_pie(self: &AbstractBinary) -> bool;
         fn has_nx(self: &AbstractBinary) -> bool;
+        fn imported_libraries(self: &AbstractBinary) -> UniquePtr<CxxVector<CxxString>>;
         fn offset_to_virtual_address(
             self: &AbstractBinary,
             offset: u64,
