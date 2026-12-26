@@ -167,7 +167,7 @@ std::string get_imphash_std(const Binary& binary) {
   }
   std::string lstr;
   bool first_entry = true;
-  hashstream hs(hashstream::HASH::MD5);
+  auto hs = hashstream::create(hashstream::HASH::MD5);
   for (const Import& imp : binary.imports()) {
     Import resolved = imp;
     if (auto resolution =

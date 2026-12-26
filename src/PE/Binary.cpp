@@ -731,7 +731,7 @@ std::vector<uint8_t> Binary::authentihash(ALGORITHMS algo) const {
   const size_t sizeof_ptr =
       type_ == PE_TYPE::PE32 ? sizeof(uint32_t) : sizeof(uint64_t);
   const hashstream::HASH hash_type = it_hash->second;
-  hashstream ios(hash_type);
+  auto ios = hashstream::create(hash_type);
   // vector_iostream ios;
   ios // Hash dos header
       .write(dos_header_.magic())

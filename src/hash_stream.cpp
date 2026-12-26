@@ -18,52 +18,63 @@
 
 namespace LIEF {
 
-inline mbedtls_md_context_t* cast(std::unique_ptr<intptr_t>& in) {
+template<class Ptr>
+static mbedtls_md_context_t* cast(const Ptr& in) {
   return reinterpret_cast<mbedtls_md_context_t*>(in.get());
 }
 
-hashstream::hashstream(HASH type) :
-  ctx_{reinterpret_cast<intptr_t*>(new mbedtls_md_context_t{})} {
+void hashstream::md_context_deleter::operator()(md_context_t* ctx) const {
+  auto* md = reinterpret_cast<mbedtls_md_context_t*>(ctx);
+  mbedtls_md_free(md);
+  delete md;
+}
+
+hashstream hashstream::create(HASH type) {
+  md_context_ptr_t ctx{
+      reinterpret_cast<md_context_t*>(new mbedtls_md_context_t{})
+  };
+  std::vector<uint8_t> output;
   int ret = 0;
-  mbedtls_md_init(cast(ctx_));
+  mbedtls_md_init(cast(ctx));
+
   switch (type) {
     case HASH::MD5:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_MD5);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
 
     case HASH::SHA1:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA1);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
 
     case HASH::SHA224:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA224);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
 
     case HASH::SHA256:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
 
     case HASH::SHA384:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA384);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
 
@@ -71,15 +82,17 @@ hashstream::hashstream(HASH type) :
     case HASH::SHA512:
     {
       const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA512);
-      ret = mbedtls_md_setup(cast(ctx_), info, 0);
-      this->output_.resize(mbedtls_md_get_size(info));
+      ret = mbedtls_md_setup(cast(ctx), info, 0);
+      output.resize(mbedtls_md_get_size(info));
       break;
     }
   }
-  mbedtls_md_starts(cast(this->ctx_));
+  mbedtls_md_starts(cast(ctx));
   if (ret != 0) {
     LIEF_WARN("Failed to set up hash function");
   }
+
+  return {std::move(output), std::move(ctx)};
 }
 
 hashstream& hashstream::write(const uint8_t* s, size_t n) {
@@ -100,11 +113,4 @@ hashstream& hashstream::flush() {
   }
   return *this;
 }
-
-hashstream::~hashstream() {
-  mbedtls_md_free(cast(ctx_));
-  delete reinterpret_cast<mbedtls_md_context_t*>(ctx_.release());
-}
-
-
 }

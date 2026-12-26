@@ -70,7 +70,7 @@ std::vector<uint8_t> RichHeader::hash(ALGORITHMS algo, uint32_t xor_key) const {
   }
 
   const hashstream::HASH hash_type = it_hash->second;
-  hashstream hs(hash_type);
+  auto hs = hashstream::create(hash_type);
   const std::vector<uint8_t> clear_raw = raw(xor_key);
   hs.write(clear_raw.data(), clear_raw.size());
   return hs.raw();

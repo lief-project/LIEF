@@ -18,6 +18,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "LIEF/span.hpp"
@@ -33,7 +34,22 @@ class hashstream {
     SHA384,
     SHA512,
   };
-  hashstream(HASH type);
+  static hashstream create(HASH type);
+
+  hashstream() = default;
+
+  hashstream(const hashstream&) = delete;
+  hashstream& operator=(const hashstream&) = delete;
+
+  hashstream(hashstream&&) noexcept = default;
+
+  hashstream& operator=(hashstream&& other) noexcept {
+    if (this != &other) {
+      output_ = std::move(other.output_);
+      ctx_ = std::move(other.ctx_);
+    }
+    return *this;
+  }
 
   hashstream& write(const uint8_t* s, size_t n);
   hashstream& put(uint8_t c) {
@@ -92,12 +108,22 @@ class hashstream {
     flush();
     return output_;
   }
-  ~hashstream();
+  ~hashstream() = default;
 
   private:
-  std::vector<uint8_t> output_;
+  /// Opaque `mbedtls_md_context_t`
   using md_context_t = intptr_t;
-  std::unique_ptr<md_context_t> ctx_;
+  struct md_context_deleter {
+    void operator()(md_context_t* ctx) const;
+  };
+  using md_context_ptr_t = std::unique_ptr<md_context_t, md_context_deleter>;
+
+  hashstream(std::vector<uint8_t> output, md_context_ptr_t ctx) :
+    output_(std::move(output)),
+    ctx_(std::move(ctx)) {}
+
+  std::vector<uint8_t> output_;
+  md_context_ptr_t ctx_;
 };
 
 
