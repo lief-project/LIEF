@@ -114,6 +114,8 @@
     silently dropped. Unpaired surrogates are now replaced with ``U+FFFD``.
   * Fix an out-of-bounds read on the ``CodeView`` entries whose PDB whose
     content is truncated (:pr:`1399` by :github_user:`bacescuandrei`)
+  * Fix ``ResourcesManager.add_icon`` and ``ResourcesManager.change_icon`` which
+    wrote icon groups that did not reference the right icon
 
 :MachO:
 
