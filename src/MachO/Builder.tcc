@@ -838,7 +838,7 @@ ok_error_t Builder::build(SymbolCommand& symbol_command) {
         ++isym;
       }
     }
-    nlist_table.align(binary_->is64_ ? 8 : 4);
+    nlist_table.align(binary_->ptr_size());
 
     raw_nlist_table = nlist_table.raw();
     symtab.symoff = linkedit_offset_ + linkedit_.size();

@@ -15,6 +15,7 @@
 #include <sstream> // IWYU pragma: keep
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "LIEF/PE/Binary.hpp"
@@ -53,6 +54,18 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     auto pe = PE::Parser::parse("/does/not/exists");
     CHECK(pe == nullptr);
   }
+
+  SECTION("ptr_size") {
+    auto [sample, expected] = GENERATE(table<std::string, uint8_t>({
+        {"PE32_x86_binary_HelloWorld.exe", 4},
+        {"PE64_x86-64_binary_HelloWorld.exe", 8},
+    }));
+    CAPTURE(sample);
+    auto pe = PE::Parser::parse(test::get_pe_sample(sample));
+    REQUIRE(pe != nullptr);
+    CHECK(pe->ptr_size() == expected);
+  }
+
   SECTION("hash") {
     std::string path =
         test::get_sample("PE", "PE64_x86-64_binary_mfc-application.exe");

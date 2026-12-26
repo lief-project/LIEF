@@ -972,7 +972,7 @@ DyldInfo& DyldInfo::update_rebase_info(vector_iostream& stream) {
 
     output.emplace_back(static_cast<uint8_t>(REBASE_OPCODES::DO_REBASE_ULEB_TIMES),
                         1);
-    address += binary_->pointer_size();
+    address += binary_->ptr_size();
 
     if (address >= current_segment_end) {
       address = 0;
@@ -1062,7 +1062,7 @@ DyldInfo& DyldInfo::update_rebase_info(vector_iostream& stream) {
   // Use immediate encodings
   // Based on ld64-274.2/src/ld/LinkEdit.hpp:303
   // ===========================================
-  const size_t pint_size = binary_->pointer_size();
+  const size_t pint_size = binary_->ptr_size();
   for (auto it = output.begin(); it->opcode != REBASE_OPCODES::DONE; ++it) {
 
     if (it->opcode == REBASE_OPCODES::ADD_ADDR_ULEB &&
@@ -1295,7 +1295,7 @@ DyldInfo&
   auto address = uint64_t(-1);
   std::string symbol_name;
   int64_t addend = 0;
-  const size_t pint_size = binary_->pointer_size();
+  const size_t pint_size = binary_->ptr_size();
 
 
   for (DyldBindingInfo* info : bindings) {
@@ -1359,7 +1359,7 @@ DyldInfo&
     }
 
     instructions.emplace_back(static_cast<uint8_t>(BIND_OPCODES::DO_BIND), 0);
-    address += binary_->pointer_size();
+    address += binary_->ptr_size();
   }
 
   instructions.emplace_back(static_cast<uint8_t>(BIND_OPCODES::DONE), 0);
@@ -1604,7 +1604,7 @@ DyldInfo&
         .write<uint8_t>(static_cast<uint8_t>(BIND_OPCODES::DONE));
   }
 
-  raw_output.align(binary_->pointer_size());
+  raw_output.align(binary_->ptr_size());
 
   LIEF_DEBUG("Lazy bind size: {:#x} vs {:#x}", raw_output.size(),
              lazy_bind_opcodes_.size());
@@ -1670,7 +1670,7 @@ DyldInfo& DyldInfo::update_standard_bindings_v1(
   int32_t ordinal = 0x80000000;
   std::string symbol_name;
   int64_t addend = 0;
-  const size_t pint_size = binary_->pointer_size();
+  const size_t pint_size = binary_->ptr_size();
 
   for (DyldBindingInfo* info : bindings) {
     if (info->library_ordinal() != ordinal) {
@@ -1737,7 +1737,7 @@ DyldInfo& DyldInfo::update_standard_bindings_v1(
     }
 
     instructions.emplace_back(uint8_t(BIND_OPCODES::DO_BIND), 0);
-    address += binary_->pointer_size();
+    address += binary_->ptr_size();
   }
 
   instructions.emplace_back(uint8_t(BIND_OPCODES::DONE), 0);
@@ -1949,7 +1949,7 @@ DyldInfo& DyldInfo::update_standard_bindings_v2(
   std::string symbol_name;
   int64_t addend = 0;
   auto num_bindings = uint64_t(-1);
-  const size_t pint_size = binary_->pointer_size();
+  const size_t pint_size = binary_->ptr_size();
 
   for (DyldBindingInfo* info : bindings) {
     bool made_changes = false;
@@ -2253,8 +2253,7 @@ DyldInfo& DyldInfo::update_standard_bindings_v2(
 
 
 DyldInfo& DyldInfo::update_export_trie(vector_iostream& stream) {
-  std::vector<uint8_t> raw_output =
-      create_trie(export_info_, binary_->pointer_size());
+  std::vector<uint8_t> raw_output = create_trie(export_info_, binary_->ptr_size());
   if (raw_output.size() > export_trie_.size()) {
     LIEF_INFO("New export trie exceeds original size: {:#08x} -> {:#08x}",
               export_trie_.size(), raw_output.size());

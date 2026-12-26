@@ -152,9 +152,7 @@ void Binary::remove_tls() {
     return;
   }
 
-  const size_t ptr_size = optional_header().magic() == PE_TYPE::PE32 ?
-                              sizeof(uint32_t) :
-                              sizeof(uint64_t);
+  const size_t ptr_size = this->ptr_size();
 
   const uint64_t imagebase = optional_header().imagebase();
 
@@ -615,8 +613,7 @@ ResourceNode* Binary::set_resources(std::unique_ptr<ResourceNode> root) {
 }
 
 uint32_t Binary::compute_checksum() const {
-  const size_t sizeof_ptr =
-      type_ == PE_TYPE::PE32 ? sizeof(uint32_t) : sizeof(uint64_t);
+  const size_t sizeof_ptr = ptr_size();
 
   ChecksumStream cs(optional_header_.checksum());
   cs // Hash dos header

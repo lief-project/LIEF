@@ -167,6 +167,15 @@ class LIEF_API Binary : public LIEF::Binary {
     return type_;
   }
 
+  /// Return the size of a pointer.
+  uint8_t ptr_size() const {
+    switch (type()) {
+      case PE_TYPE::PE32: return sizeof(uint32_t);
+      case PE_TYPE::PE32_PLUS: return sizeof(uint64_t);
+      default: return 0;
+    }
+  }
+
   /// Convert a Relative Virtual Address into an offset
   ///
   /// The conversion is performed by looking for the section that

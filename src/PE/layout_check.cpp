@@ -201,8 +201,7 @@ class LayoutChecker {
   }
 
   uint32_t ptr_size() const {
-    return pe.optional_header().magic() == PE_TYPE::PE32 ? sizeof(uint32_t) :
-                                                           sizeof(uint64_t);
+    return pe.ptr_size();
   }
 
   bool is_pe64() const {

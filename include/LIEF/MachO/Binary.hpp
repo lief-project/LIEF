@@ -246,6 +246,11 @@ class LIEF_API Binary : public LIEF::Binary {
     return header_;
   }
 
+  /// Return the size of a pointer
+  uint8_t ptr_size() const {
+    return is64_ ? sizeof(uint64_t) : sizeof(uint32_t);
+  }
+
   /// Return an iterator over the MachO LoadCommand present
   /// in the binary
   it_commands commands() LIEF_LIFETIMEBOUND {
@@ -1184,10 +1189,6 @@ class LIEF_API Binary : public LIEF::Binary {
 
   const relocations_t& relocations_list() const {
     return relocations_;
-  }
-
-  size_t pointer_size() const {
-    return is64_ ? sizeof(uint64_t) : sizeof(uint32_t);
   }
 
   bool is64_ = true;

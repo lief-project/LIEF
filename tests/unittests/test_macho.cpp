@@ -67,6 +67,23 @@ std::unique_ptr<MachO::Binary> reload(MachO::Binary& bin) {
 }
 
 TEST_CASE("lief.test.macho", "[lief][test][macho]") {
+  SECTION("ptr_size") {
+    const std::string path =
+        test::get_macho_sample("FAT_MachO_x86-x86-64-binary_fatall.bin");
+    auto fat = MachO::Parser::parse(path);
+    REQUIRE(fat != nullptr);
+
+    const LIEF::MachO::Binary* x86 = fat->get(MachO::Header::CPU_TYPE::X86);
+    REQUIRE(x86 != nullptr);
+
+    CHECK(x86->ptr_size() == 4);
+
+    const LIEF::MachO::Binary* x86_64 = fat->get(MachO::Header::CPU_TYPE::X86_64);
+    REQUIRE(x86_64 != nullptr);
+
+    CHECK(x86_64->ptr_size() == 8);
+  }
+
   SECTION("raw segment iteration from file") {
     const std::string path =
         test::get_macho_sample("FAT_MachO_x86-x86-64-binary_fatall.bin");

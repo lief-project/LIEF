@@ -1047,7 +1047,7 @@ ok_error_t Binary::shift(size_t value) {
 }
 
 LoadCommand* Binary::add(std::unique_ptr<LoadCommand> command) {
-  const int32_t size_aligned = align(command->size(), pointer_size());
+  const int32_t size_aligned = align(command->size(), ptr_size());
 
   // Check there is enough space between the
   // load command table and the raw content
@@ -1110,7 +1110,7 @@ LoadCommand* Binary::add(const LoadCommand& command, size_t index) {
     return add(command);
   }
 
-  const size_t size_aligned = align(command.size(), pointer_size());
+  const size_t size_aligned = align(command.size(), ptr_size());
   LIEF_DEBUG("available_command_space_: {:#08x} (required: {:#08x})",
              available_command_space_, size_aligned);
 
@@ -1273,7 +1273,7 @@ bool Binary::extend(const LoadCommand& command, uint64_t size) {
   }
 
   LoadCommand* cmd = it->get();
-  const size_t size_aligned = align(size, pointer_size());
+  const size_t size_aligned = align(size, ptr_size());
   if (auto result = ensure_command_space(size_aligned); is_err(result)) {
     LIEF_ERR("Failed to ensure command space {}: {}", size_aligned,
              to_string(get_error(result)));
@@ -1316,7 +1316,7 @@ bool Binary::extend_segment(const SegmentCommand& segment, size_t size) {
   const uint64_t last_va =
       target_segment->virtual_address() + target_segment->virtual_size();
 
-  const int32_t size_aligned = align(size, pointer_size());
+  const int32_t size_aligned = align(size, ptr_size());
 
   shift_command(size_aligned, last_offset - 4);
 
