@@ -23,6 +23,7 @@
 #include "LIEF/DEX/instructions.hpp"
 #include "LIEF/DEX/utils.hpp"
 #include "logging.hpp"
+#include "overflow_check.hpp"
 #include <string_view>
 #include <climits>
 #include <fstream>
@@ -81,7 +82,12 @@ std::vector<uint8_t> File::raw(bool deoptimize) const {
     if (method->bytecode().empty()) {
       continue;
     }
-    const uint32_t code_item_offset = method->code_offset();
+    const uint64_t code_item_offset = method->code_offset();
+    if (check_overflow(code_item_offset, uint64_t{method->bytecode().size()},
+                       raw.size()))
+    {
+      continue;
+    }
     const uint8_t* inst_start = raw.data() + code_item_offset;
     uint8_t* inst_ptr = raw.data() + code_item_offset;
     uint8_t* inst_end = inst_ptr + method->bytecode().size();

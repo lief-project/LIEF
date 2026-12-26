@@ -23,6 +23,7 @@
 #include "LIEF/VDEX/Parser.hpp"
 #include "LIEF/utils.hpp"
 #include "VDEX/Structures.hpp"
+#include "overflow_check.hpp"
 
 
 namespace LIEF::VDEX {
@@ -361,6 +362,12 @@ void Parser::parse_quickening_info<details::VDEX10>() {
       const std::vector<uint16_t>& quickinfo = it_quick->second;
 
       size_t nb_indexes = quickinfo.size();
+
+      if (check_overflow(method.code_offset(), uint64_t{method.bytecode().size()},
+                         raw.size()))
+      {
+        continue;
+      }
 
       const uint8_t* inst_start = raw.data() + method.code_offset();
       const uint8_t* inst_end = inst_start + method.bytecode().size();
