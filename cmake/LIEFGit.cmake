@@ -38,7 +38,8 @@ execute_process(
 
 string(COMPARE NOTEQUAL "${LIEF_GIT_COMMIT_TAGGED}" "" LIEF_IS_TAGGED)
 
-string(REGEX MATCHALL "([0-9]+)" VERSION_STRING "${LIEF_GIT_TAG}")
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+$" VERSION_STRING "${LIEF_GIT_TAG}")
+string(REPLACE "." ";" VERSION_STRING "${VERSION_STRING}")
 
 message(STATUS "Tagged: ${LIEF_IS_TAGGED}")
 if (LIEF_IS_TAGGED)
