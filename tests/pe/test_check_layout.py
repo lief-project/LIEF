@@ -199,6 +199,32 @@ def test_e_lfanew_beyond_section_alignment():
     assert err == "Section alignment must be at least a page with HVCI: 0x80"
 
 
+def test_tls_in_code_section():
+    # The x86 images whose `.rdata` is merged into `.text` (e.g.
+    # SysWOW64/fstx.dll) have the TLS directory in a code section
+    pe = parse_pe("PE/tls_callbacks.exe")
+    tls_dir = pe.data_directory(lief.PE.DataDirectory.TYPES.TLS_TABLE)
+    assert tls_dir is not None
+
+    section = tls_dir.section
+    assert section is not None
+
+    assert section.name == ".data"
+
+    section.characteristics &= ~int(CHARACTERISTICS_SECTION.CNT_INITIALIZED_DATA)
+    section.characteristics |= int(
+        CHARACTERISTICS_SECTION.CNT_CODE | CHARACTERISTICS_SECTION.MEM_EXECUTE
+    )
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    section.characteristics &= ~int(CHARACTERISTICS_SECTION.MEM_READ)
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Missing MEM_READ for TLS section: '.data'"
+
+
 def test_relocation_block_size():
     pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
 

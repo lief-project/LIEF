@@ -1263,14 +1263,11 @@ bool LayoutChecker::check_tls() {
     return error("Missing section associated with the TLS data directory");
   }
 
+  // ntdll only reads the TLS directory (`LdrpInitializeTls`,
+  // `LdrpHandleTlsData`): it can be in any readable section like `.text`
+  // in which the linker merged `.rdata`
   if (!tls_sec->has_characteristic(Section::CHARACTERISTICS::MEM_READ)) {
     return error("Missing MEM_READ for TLS section: '{}'", tls_sec->name());
-  }
-
-  if (!tls_sec->has_characteristic(Section::CHARACTERISTICS::CNT_INITIALIZED_DATA))
-  {
-    return error("Missing CNT_INITIALIZED_DATA for TLS section: '{}'",
-                 tls_sec->name());
   }
 
   if (tls->addressof_index() == 0) {
