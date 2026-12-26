@@ -41,6 +41,8 @@
 #include "LIEF/PE/debug/PDBChecksum.hpp"
 #include "LIEF/PE/debug/Pogo.hpp"
 #include "LIEF/PE/debug/Repro.hpp"
+#include "LIEF/PE/signature/RsaInfo.hpp"
+#include "LIEF/PE/signature/Signature.hpp"
 #include "LIEF/hash.hpp"
 
 #include "utils.hpp"
@@ -182,6 +184,30 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     std::ostringstream oss;
     oss << cfg;
     CHECK_FALSE(oss.str().empty());
+  }
+
+  SECTION("RsaInfo") {
+    auto bin = PE::Parser::parse(test::get_sample("PE", "AppVClient.exe"));
+    REQUIRE(bin != nullptr);
+    REQUIRE_FALSE(bin->signatures().empty());
+
+    const PE::Signature& signature = bin->signatures()[0];
+    REQUIRE_FALSE(signature.certificates().empty());
+
+    std::unique_ptr<PE::RsaInfo> info = signature.certificates()[0].rsa_info();
+    REQUIRE(info != nullptr);
+    const std::vector<uint8_t> modulus = info->N();
+    REQUIRE_FALSE(modulus.empty());
+
+    // The key must be owned by one object at a time
+    PE::RsaInfo moved = std::move(*info);
+    CHECK_FALSE(bool(*info));
+    CHECK(moved.N() == modulus);
+
+    PE::RsaInfo assigned = moved;
+    assigned = std::move(moved);
+    CHECK_FALSE(bool(moved));
+    CHECK(assigned.N() == modulus);
   }
 
   SECTION("str-coverage") {

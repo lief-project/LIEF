@@ -54,8 +54,8 @@ RsaInfo::RsaInfo(const RsaInfo& other) {
 }
 
 
-RsaInfo::RsaInfo(RsaInfo&& other) :
-  ctx_{other.ctx_} {}
+RsaInfo::RsaInfo(RsaInfo&& other) noexcept :
+  ctx_{std::exchange(other.ctx_, nullptr)} {}
 
 RsaInfo& RsaInfo::operator=(RsaInfo other) {
   swap(other);

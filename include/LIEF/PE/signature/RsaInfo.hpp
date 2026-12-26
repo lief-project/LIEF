@@ -34,7 +34,7 @@ class LIEF_API RsaInfo {
 
   public:
   RsaInfo(const RsaInfo& other);
-  RsaInfo(RsaInfo&& other);
+  RsaInfo(RsaInfo&& other) noexcept;
   RsaInfo& operator=(RsaInfo other);
 
   /// True if it embeds a public key
