@@ -13,15 +13,34 @@
  * limitations under the License.
  */
 #include "LIEF/PE/signature/SpcIndirectData.hpp"
+#include "LIEF/PE/Binary.hpp"
 #include "LIEF/PE/EnumToString.hpp"
 #include "LIEF/Visitor.hpp"
 
+#include "PE/PageHashes.hpp"
 #include "internal_utils.hpp"
 
 #include <spdlog/fmt/fmt.h>
+#include <algorithm>
+#include <vector>
 
 
 namespace LIEF::PE {
+
+bool SpcIndirectData::verify_page_hashes(const Binary& pe) const {
+  if (page_hashes_.empty()) {
+    return false;
+  }
+
+  Binary::PageHashes H(pe);
+  const std::vector<PageHash> pages = H.compute(page_hash_algorithm_);
+
+  return std::equal(pages.begin(), pages.end(), page_hashes_.begin(),
+                    page_hashes_.end(),
+                    [](const PageHash& lhs, const PageHash& rhs) {
+                      return lhs.offset == rhs.offset && lhs.digest == rhs.digest;
+                    });
+}
 
 void SpcIndirectData::accept(Visitor& visitor) const {
   visitor.visit(*this);

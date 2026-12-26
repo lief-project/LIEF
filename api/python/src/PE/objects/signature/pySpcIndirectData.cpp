@@ -14,6 +14,7 @@
  */
 #include "PE/pyPE.hpp"
 
+#include "LIEF/PE/Binary.hpp" // IWYU pragma: keep
 #include "LIEF/PE/signature/SpcIndirectData.hpp"
 
 #include <nanobind/extra/stl/lief_span.h>
@@ -58,9 +59,22 @@ void create<SpcIndirectData>(nb::module_& m) {
           R"doc(
           Entries in the signed page hash table.
 
-          The first entry describes the PE headers and the last entry records the
-          end of the last hashed section. This is expected to have an (all)zero digest.
+          The table starts with PE headers and the last entry records the end of the
+          last hashed section. This is expected to have an (all)zero digest.
           )doc"_doc
+      )
+      .def(
+          "verify_page_hashes", &SpcIndirectData::verify_page_hashes,
+          R"doc(
+          Check the page hash table against the given PE binary.
+
+          The page hashes are computed like Windows does.
+          It is then compared to :attr:`~.page_hashes` and the function returns
+          ``False`` if the table is missing or if an entry is different.
+
+          For a signature verification, see :meth:`lief.PE.Binary.verify_signature`
+          )doc"_doc,
+          "pe"_a
       )
       .def_prop_ro("file", &SpcIndirectData::file)
       .def_prop_ro("url", &SpcIndirectData::url)

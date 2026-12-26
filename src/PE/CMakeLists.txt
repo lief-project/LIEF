@@ -18,6 +18,7 @@ target_sources(LIB_LIEF PRIVATE
   Import.cpp
   ImportEntry.cpp
   OptionalHeader.cpp
+  PageHashes.cpp
   Parser.cpp
   Parser.tcc
   ParserConfig.cpp

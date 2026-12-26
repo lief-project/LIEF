@@ -34,7 +34,7 @@ namespace LIEF::PE {
 
 using AuthentiHash = Binary::AuthentiHash;
 
-static std::optional<hashstream::HASH> hash_algo(ALGORITHMS A) {
+std::optional<hashstream::HASH> AuthentiHash::hash_algo(ALGORITHMS A) {
   switch (A) {
     default: return std::nullopt;
     case ALGORITHMS::MD5: return hashstream::HASH::MD5;

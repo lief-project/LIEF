@@ -7,7 +7,7 @@ from typing import cast
 import lief
 import pytest
 
-from utils import get_sample, parse_pe
+from utils import get_path_sample, get_sample, parse_pe
 
 try:
     sys.set_int_max_str_digits(0)
@@ -21,6 +21,15 @@ def from_hex(x):
 
 def int_from_bytes(x):
     return int.from_bytes(x, byteorder="little")
+
+
+def _modified_offsets(original: bytes, modified: bytes) -> list[int]:
+    assert len(original) == len(modified)
+    return [
+        offset
+        for offset, (lhs, rhs) in enumerate(zip(original, modified))
+        if lhs != rhs
+    ]
 
 
 @pytest.mark.thread_unsafe
@@ -979,6 +988,27 @@ def test_page_hash_entries():
     assert entries[-1].digest == bytes(32)
 
 
+def test_verify_page_hashes():
+    binary = parse_pe("PE/user32.dll")
+
+    indirect_data = binary.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    assert indirect_data.verify_page_hashes(binary)
+
+
+@pytest.mark.private
+def test_verify_page_hashes_modified_page():
+    raw = Path(get_sample("PE/user32.dll")).read_bytes()
+    modified = get_path_sample("private/PE/user32_modified_page.dll")
+    indirect_data = parse_pe(raw).signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    page_offset = indirect_data.page_hashes[1].offset
+    assert _modified_offsets(raw, modified.read_bytes()) == [page_offset]
+    assert not indirect_data.verify_page_hashes(parse_pe(modified))
+
+
 def test_no_page_hash_entries():
     binary = parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
 
@@ -986,3 +1016,155 @@ def test_no_page_hash_entries():
     assert isinstance(indirect_data, lief.PE.SpcIndirectData)
     assert indirect_data.page_hash_algorithm == lief.PE.ALGORITHMS.UNKNOWN
     assert indirect_data.page_hashes == []
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "section_alignment", "regions"),
+    [
+        pytest.param(
+            "headers_on_two_pages",
+            0x1000,
+            [(0, 0x1400), (0x1400, 0x2800), (0x2800, 0x2E00)],
+            id="headers on two pages",
+        ),
+        pytest.param(
+            "gap_between_sections",
+            0x1000,
+            [(0, 0x1400), (0x1400, 0x2A00), (0x2A00, 0x3000)],
+            id="gap between sections",
+        ),
+        pytest.param(
+            "two_pages_alignment",
+            0x2000,
+            [(0, 0x1400), (0x1400, 0x2800), (0x2800, 0x2E00)],
+            id="two pages alignment",
+        ),
+    ],
+)
+def test_verify_page_hashes_layout(sample, section_alignment, regions):
+    """
+    The PE SIP of wintrust.dll hashes the pages of the headers, then those of
+    each raw section up to the start of the next section
+    """
+    PAGE_SIZE = 0x1000
+
+    path = get_path_sample(f"private/PE/page_hashes_{sample}.pe")
+    image = path.read_bytes()
+
+    pe = parse_pe(path)
+    assert pe.optional_header.section_alignment == section_alignment
+
+    text, data = pe.sections
+    assert (text.sizeof_raw_data, data.sizeof_raw_data) == (0x1400, 0x600)
+    assert regions == [
+        (0, text.pointerto_raw_data),
+        (text.pointerto_raw_data, data.pointerto_raw_data),
+        (data.pointerto_raw_data, data.pointerto_raw_data + data.sizeof_raw_data),
+    ]
+
+    indirect_data = pe.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+    assert [entry.offset for entry in indirect_data.page_hashes] == [
+        *(page for start, end in regions for page in range(start, end, PAGE_SIZE)),
+        regions[-1][1],
+    ]
+    assert indirect_data.verify_page_hashes(pe)
+
+    for _, region_end in regions:
+        modified = get_path_sample(
+            f"private/PE/page_hashes_{sample}_modified_{region_end - 1:#x}.pe"
+        )
+        assert _modified_offsets(image, modified.read_bytes()) == [region_end - 1]
+        assert not indirect_data.verify_page_hashes(parse_pe(modified))
+
+
+@pytest.mark.private
+def test_verify_page_hashes_section_alignment():
+    path = get_path_sample("private/PE/page_hashes_section_alignment_0x200.pe")
+
+    pe = parse_pe(path)
+
+    # The page hashes are those of the file: only its SectionAlignment, which
+    # is not a multiple of the page size, makes them invalid
+    assert pe.optional_header.section_alignment == 0x200
+
+    indirect_data = pe.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    assert len(indirect_data.page_hashes) == 6
+    assert not indirect_data.verify_page_hashes(pe)
+
+
+@pytest.mark.private
+def test_verify_page_hashes_no_raw_sections():
+    """
+    Without raw sections, the PE SIP of wintrust.dll hashes the pages of the
+    whole file
+    """
+    PAGE_SIZE = 0x1000
+
+    path = get_path_sample("private/PE/page_hashes_no_raw_sections.pe")
+    image = path.read_bytes()
+    pe = parse_pe(path)
+
+    assert [
+        (section.pointerto_raw_data, section.sizeof_raw_data) for section in pe.sections
+    ] == [(0, 0), (0, 0)]
+
+    indirect_data = pe.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    assert [entry.offset for entry in indirect_data.page_hashes] == [
+        *range(0, len(image), PAGE_SIZE),
+        len(image),
+    ]
+    assert indirect_data.verify_page_hashes(pe)
+
+    # The last byte that is hashed: the certificate table ends the file
+    certificate_table = pe.data_directory(lief.PE.DataDirectory.TYPES.CERTIFICATE_TABLE)
+    assert certificate_table is not None
+    assert certificate_table.rva + certificate_table.size == len(image)
+    offset = certificate_table.rva - 1
+    modified = get_path_sample(
+        f"private/PE/page_hashes_no_raw_sections_modified_{offset:#x}.pe"
+    )
+    assert _modified_offsets(image, modified.read_bytes()) == [offset]
+    assert not indirect_data.verify_page_hashes(parse_pe(modified))
+
+
+@pytest.mark.private
+def test_verify_page_hashes_same_raw_pointer():
+    """
+    The PE SIP of wintrust.dll sorts a section before those that start at the
+    same offset: the pages end with the raw data of `.data`, not of `.dup`
+    """
+    pe = parse_pe("private/PE/page_hashes_same_raw_pointer.pe")
+
+    _, data, dup = pe.sections
+    assert (data.name, dup.name) == (".data", ".dup")
+    assert dup.pointerto_raw_data == data.pointerto_raw_data
+    assert (data.sizeof_raw_data, dup.sizeof_raw_data) == (0x600, 0x200)
+
+    indirect_data = pe.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    assert indirect_data.page_hashes[-1].offset == (
+        data.pointerto_raw_data + data.sizeof_raw_data
+    )
+    assert indirect_data.verify_page_hashes(pe)
+
+
+@pytest.mark.private
+def test_verify_page_hashes_unsupported_architecture():
+    pe = parse_pe("private/PE/page_hashes_loongarch64.pe")
+
+    # The page hashes are those of the file with pages of 4 KiB, but the PE
+    # SIP of wintrust.dll doesn't know the page size of this architecture
+    assert pe.header.machine == lief.PE.Header.MACHINE_TYPES.LOONGARCH64
+
+    indirect_data = pe.signatures[0].content_info.value
+    assert isinstance(indirect_data, lief.PE.SpcIndirectData)
+
+    assert len(indirect_data.page_hashes) == 6
+    assert not indirect_data.verify_page_hashes(pe)

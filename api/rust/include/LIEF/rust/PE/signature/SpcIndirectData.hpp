@@ -14,6 +14,7 @@
  */
 #pragma once
 #include "LIEF/PE/signature/SpcIndirectData.hpp"
+#include "LIEF/rust/PE/Binary.hpp"
 #include "LIEF/rust/PE/signature/ContentInfo.hpp"
 #include "LIEF/rust/Span.hpp"
 #include "LIEF/rust/helpers.hpp"
@@ -44,6 +45,12 @@ class PE_SpcIndirectData : public PE_ContentInfo_Content {
 
   auto page_hash_digest(size_t index) const {
     return make_span(impl().page_hashes()[index].digest);
+  }
+
+  bool verify_page_hashes(const PE_Binary& pe) const {
+    return impl().verify_page_hashes(
+        static_cast<const LIEF::PE::Binary&>(pe.get())
+    );
   }
 
   auto file() const {

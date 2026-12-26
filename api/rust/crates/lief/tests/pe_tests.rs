@@ -602,8 +602,16 @@ fn test_authenticode_page_hashes() {
     let mut entries = indirect.page_hashes();
     assert_eq!(entries.len(), 425);
     assert_eq!(entries.next().unwrap().offset, 0);
-    assert_eq!(entries.next().unwrap().offset, 0x400);
+    let section_offset = entries.next().unwrap().offset as usize;
     assert!(entries.last().unwrap().digest.iter().all(|&byte| byte == 0));
+    assert!(indirect.verify_page_hashes(&binary));
+
+    let mut image = std::fs::read(&path).unwrap();
+    image[section_offset] ^= 1;
+    let Some(Binary::PE(modified)) = Binary::from(&mut Cursor::new(image)) else {
+        panic!("expected a PE binary");
+    };
+    assert!(!indirect.verify_page_hashes(&modified));
 }
 
 #[test]

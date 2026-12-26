@@ -14,6 +14,7 @@
  */
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "LIEF/PE/Binary.hpp"
@@ -38,9 +39,11 @@ class Binary::AuthentiHash {
   AuthentiHash(const Binary& pe LIEF_LIFETIMEBOUND) :
     pe(pe) {}
 
+  virtual ~AuthentiHash() = default;
+
   std::vector<uint8_t> compute(ALGORITHMS algo);
 
-  private:
+  protected:
   struct range_t {
     uint64_t offset = 0;
     uint64_t size = 0;
@@ -54,7 +57,9 @@ class Binary::AuthentiHash {
     }
   };
 
-  ok_error_t hash(uint64_t offset, span<const uint8_t> data);
+  static std::optional<hashstream::HASH> hash_algo(ALGORITHMS algo);
+
+  virtual ok_error_t hash(uint64_t offset, span<const uint8_t> data);
 
   ok_error_t hash_dos_header() {
     vector_iostream ios;

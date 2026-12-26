@@ -2,8 +2,9 @@ use std::marker::PhantomData;
 
 use lief_ffi as ffi;
 
-use crate::common::{FromFFI, into_optional};
+use crate::common::{AsFFI, FromFFI, into_optional};
 use crate::pe::Algorithms;
+use crate::pe::Binary;
 use crate::to_slice;
 
 pub struct ContentInfo<'a> {
@@ -143,8 +144,8 @@ impl SpcIndirectData<'_> {
 
     /// Entries in the signed page hash table.
     ///
-    /// The first entry describes the PE headers and the last entry records the
-    /// end of the last hashed section. This is expected to have an (all)zero digest.
+    /// The table starts with PE headers and the last entry records the end of the
+    /// last hashed section. This is expected to have an (all)zero digest.
     pub fn page_hashes(&self) -> impl ExactSizeIterator<Item = PageHash<'_>> + '_ {
         (0..self.ptr.page_hash_count()).map(|index| {
             let entry = self.ptr.page_hash_digest(index);
@@ -154,6 +155,17 @@ impl SpcIndirectData<'_> {
                 digest,
             }
         })
+    }
+
+    /// Check the page hash table against the given PE binary.
+    ///
+    /// The page hashes are computed like Windows does.
+    /// It is then compared to [`SpcIndirectData::page_hashes`] and the function returns
+    /// false if the table is missing or if an entry is different.
+    ///
+    /// For a signature verification, see [`crate::pe::Binary::verify_signature`]
+    pub fn verify_page_hashes(&self, pe: &Binary) -> bool {
+        self.ptr.verify_page_hashes(pe.as_ffi())
     }
 }
 

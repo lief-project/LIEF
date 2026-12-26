@@ -62,6 +62,7 @@ class LIEF_API Binary : public LIEF::Binary {
 
   public:
   class AuthentiHash;
+  class PageHashes;
 
   /// Internal container for storing PE's Section
   using sections_t = std::vector<std::unique_ptr<Section>>;
