@@ -1,0 +1,8 @@
+[package]
+name                   = "test-utils"
+description            = "Helpers shared by the tests of the tools"
+publish                = false
+edition.workspace      = true
+rust-version.workspace = true
+version.workspace      = true
+authors.workspace      = true

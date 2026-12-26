@@ -12,11 +12,13 @@ members = [
   "common",
   "lief-dwarfdump",
   "lief-patchelf",
+  "test-utils",
 ]
 resolver = "3"
 
 [workspace.dependencies]
 common        = { path = "common" }
+test-utils    = { path = "test-utils" }
 lief          = { path = "../api/rust/crates/lief" }
 anyhow        = "1.0.104"
 clap          = "4.6.7"

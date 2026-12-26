@@ -19,3 +19,6 @@ clap_complete = { workspace = true }
 clap_mangen   = { workspace = true }
 thiserror     = { workspace = true }
 indoc         = { workspace = true }
+
+[dev-dependencies]
+test-utils = { workspace = true }
