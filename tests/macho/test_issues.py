@@ -787,6 +787,23 @@ def test_add_linkedit():
     )
 
 
+def test_linkedit_exports_trie():
+    """The exports trie must follow the content of __LINKEDIT"""
+    _run(
+        """\
+        import lief
+        import sys
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        exports_trie = macho.dyld_exports_trie
+        expected = bytes(exports_trie.content)
+        assert len(expected) > 0
+        linkedit = macho.get_segment("__LINKEDIT")
+        linkedit.content = list(linkedit.content) + [0] * 0x100000
+        assert bytes(exports_trie.content) == expected""",
+        get_sample("MachO/deep_exports.bin"),
+    )
+
+
 @pytest.mark.private
 def test_issue_1412():
     sample = get_sample("private/MachO/issue_1412.macho")

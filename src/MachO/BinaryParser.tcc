@@ -176,6 +176,10 @@ ok_error_t BinaryParser::parse() {
     if (DyldChainedFixups* fixups = binary_->dyld_chained_fixups()) {
       linkedit.chained_fixups_ = fixups;
     }
+
+    if (DyldExportsTrie* exports = binary_->dyld_exports_trie()) {
+      linkedit.exports_trie_ = exports;
+    }
   }
 
 
