@@ -977,7 +977,7 @@ def _win_certificates(
     while offset + 8 <= table.rva + table.size:
         length, revision, certificate_type = struct.unpack_from("<IHH", raw, offset)
         records.append((length, revision, certificate_type))
-        offset += max(8, length + (-length % 8))
+        offset += max(8, length + (-(offset + length) % 8))
     return records
 
 
@@ -1030,6 +1030,30 @@ def test_certificate_table_unsupported_record(sample, records, nb_signatures, ex
 
     assert len(pe.signatures) == nb_signatures
     assert pe.verify_signature() == expected
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "alignment", "nb_records"),
+    [
+        pytest.param("without_padding", 0, 1, id="table on an 8-byte boundary"),
+        pytest.param("unaligned", 4, 2, id="table on a 4-byte boundary"),
+    ],
+)
+def test_certificate_table_without_padding(sample, alignment, nb_records):
+    path = get_path_sample(f"private/PE/certificate_table_{sample}.pe")
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    table = pe.data_directory(lief.PE.DataDirectory.TYPES.CERTIFICATE_TABLE)
+    assert table is not None
+    assert table.rva % 8 == alignment
+    assert table.rva + table.size == len(raw)
+    assert _win_certificates(raw, table) == [(0x2591, 0x200, 2)] * nb_records
+
+    assert len(pe.signatures) == nb_records
+    for signature in pe.signatures:
+        assert signature.check() == lief.PE.Signature.VERIFICATION_FLAGS.OK
 
 
 @pytest.mark.private

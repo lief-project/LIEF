@@ -1302,13 +1302,13 @@ ok_error_t Parser::parse_signature() {
       return make_error_code(lief_errors::read_error);
     }
 
-    const uint64_t entry_size = align(uint64_t{*length}, 8);
-    if (*length < SIZEOF_HEADER || entry_size > remaining) {
+    if (*length < SIZEOF_HEADER || *length > remaining) {
       LIEF_WARN("Invalid WIN_CERTIFICATE length");
       return make_error_code(lief_errors::corrupted);
     }
 
-    offset += entry_size;
+    // `imagehlp.dll` aligns the file offset
+    offset = align(offset + *length, 8);
     LIEF_DEBUG("Signature {}r{:#x} ({:#x} bytes)", *certificate_type, *revision,
                *length);
     if (*revision != REVISION_2_0 || *certificate_type != PKCS_SIGNED_DATA ||
