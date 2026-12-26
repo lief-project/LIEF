@@ -1096,6 +1096,30 @@ def test_authentihash_certificate_directory(
     assert pe.authentihash_sha256 == _authentihash_of_the_file(raw)
 
 
+@pytest.mark.private
+def test_data_directories_beyond_the_optional_header():
+    """
+    The loader reads NumberOfRvaAndSizes directories even when the section
+    table, located by SizeOfOptionalHeader, starts before their end
+    """
+    path = get_path_sample("private/PE/data_directories_beyond_the_optional_header.pe")
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    # The section table starts on the last of the 16 data directories
+    assert pe.optional_header.numberof_rva_and_size == 16
+    assert pe.header.sizeof_optional_header == 0xF0 - 8
+    assert [section.name for section in pe.sections] == [".text"]
+    assert len(pe.data_directories) == 16
+    last_directory = pe.data_directories[15]
+
+    assert (last_directory.rva, last_directory.size) == struct.unpack(
+        "<II", b".text\x00\x00\x00"
+    )
+
+    assert pe.authentihash_sha256 == _authentihash_of_the_file(raw)
+
+
 def test_xbox_file():
     pe = parse_pe("PE/backcompat.exe")
     assert pe.header.machine == lief.PE.Header.MACHINE_TYPES.POWERPCBE
@@ -1344,7 +1368,7 @@ def test_data_directories_overflow():
     pe = lief.PE.parse(sample)
     assert pe is not None
     assert pe.optional_header.numberof_rva_and_size == 0x10000000
-    assert len(pe.data_directories) == 16
+    assert len(pe.data_directories) == 30
 
 
 @pytest.mark.private

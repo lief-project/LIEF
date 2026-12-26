@@ -466,7 +466,7 @@ ok_error_t Parser::parse_data_directories() {
   const uint64_t directories_offset = opt_hdr_off + sizeof(pe_optional_header);
   const uint64_t optional_header_end =
       opt_hdr_off + binary_->header().sizeof_optional_header();
-  const uint64_t nb_dirs_hdr = binary_->optional_header().numberof_rva_and_size();
+  uint64_t nb_dir = binary_->optional_header().numberof_rva_and_size();
 
   static constexpr auto DEFAULT_NB = DataDirectory::DEFAULT_NB;
   static constexpr auto MAX_DATA_DIRECTORIES = 30;
@@ -485,13 +485,17 @@ ok_error_t Parser::parse_data_directories() {
                             sizeof(details::pe_data_directory);
   }
 
-  uint32_t nb_dir = std::min<uint64_t>(nb_dirs_hdr, available_directories);
   if (nb_dir > MAX_DATA_DIRECTORIES) {
     LIEF_WARN("The number of data directories ({}) is larger than the maximum "
               "value ({}). The extra entries are ignored",
               nb_dir, MAX_DATA_DIRECTORIES);
     nb_dir = MAX_DATA_DIRECTORIES;
   }
+
+  // Like the loader, read the directories that overlap the section table:
+  // `ntoskrnl.exe!RtlImageDirectoryEntryToData` and `MiVerifyImageHeader` only
+  // check an index against `NumberOfRvaAndSizes`, while `MiCreateImageFileMap`
+  // locates the section table with `SizeOfOptionalHeader` alone.
   for (size_t i = 0; i < nb_dir; ++i) {
     auto raw_dir = stream_->read<details::pe_data_directory>();
     if (!raw_dir) {
@@ -511,7 +515,9 @@ ok_error_t Parser::parse_data_directories() {
     binary_->data_directories_.push_back(std::move(directory));
   }
 
-  const uint64_t padding_offset = stream_->pos();
+  const uint64_t padding_offset =
+      directories_offset + std::min<uint64_t>(nb_dir, available_directories) *
+                               sizeof(details::pe_data_directory);
   if (!stream_->is_memory_view() && padding_offset < optional_header_end &&
       optional_header_end <= stream_->size())
   {
