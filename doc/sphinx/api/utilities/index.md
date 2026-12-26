@@ -94,6 +94,16 @@ To get details about the version of the current extended build:
 .. doxygenfunction:: LIEF::extended_version_info
 ```
 
+```{eval-rst}
+.. autoclass:: lief.lief_version_t
+```
+
+## Platform
+
+```{eval-rst}
+.. autoclass:: lief.PLATFORMS
+```
+
 ## Android Platform
 
 ```{eval-rst}
@@ -121,6 +131,34 @@ To get details about the version of the current extended build:
 
 ```{eval-rst}
 .. doxygenenum:: LIEF::Android::ANDROID_VERSIONS
+```
+
+## Python Streams
+
+```{eval-rst}
+.. autoclass:: lief.BinaryStream
+```
+
+```{eval-rst}
+.. autoclass:: lief.FileStream
+```
+
+```{eval-rst}
+.. autoclass:: lief.SpanStream
+```
+
+```{eval-rst}
+.. autoclass:: lief.VectorStream
+```
+
+```{eval-rst}
+.. autoclass:: lief.WriteStream
+```
+
+## Address Range
+
+```{eval-rst}
+.. autoclass:: lief.range_t
 ```
 
 ## Python Leaks

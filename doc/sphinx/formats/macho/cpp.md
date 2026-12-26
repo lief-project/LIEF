@@ -147,6 +147,15 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+## LinkEdit
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::LinkEdit
+   :project: lief
+```
+
+______________________________________________________________________
+
 ## Symbol
 
 ```{eval-rst}
@@ -279,6 +288,20 @@ ______________________________________________________________________
 
 ```{eval-rst}
 .. doxygenclass:: LIEF::MachO::RelocationFixup
+   :project: lief
+```
+
+______________________________________________________________________
+
+## Binding Info
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::BindingInfo
+   :project: lief
+```
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::BindingInfoIterator
    :project: lief
 ```
 
@@ -441,6 +464,15 @@ ______________________________________________________________________
 
 ```{eval-rst}
 .. doxygenclass:: LIEF::MachO::DyldChainedFixups
+   :project: lief
+```
+
+______________________________________________________________________
+
+## Chained Pointer Analysis
+
+```{eval-rst}
+.. doxygenclass:: LIEF::MachO::ChainedPointerAnalysis
    :project: lief
 ```
 

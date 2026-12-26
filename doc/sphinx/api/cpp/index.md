@@ -50,3 +50,23 @@ You can also find the Doxygen documentation [here](../../doxygen/)
 ```{eval-rst}
 .. doxygenclass:: LIEF::MemoryStream
 ```
+
+```{eval-rst}
+.. doxygenclass:: LIEF::DumpStream
+```
+
+## Output Stream
+
+```{eval-rst}
+.. doxygenclass:: LIEF::vector_iostream
+```
+
+## Visitors
+
+```{eval-rst}
+.. doxygenclass:: LIEF::Visitor
+```
+
+```{eval-rst}
+.. doxygenclass:: LIEF::Hash
+```
