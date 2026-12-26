@@ -326,6 +326,12 @@ class LIEF_LOCAL ExeLayout : public Layout {
     const uint32_t maskwords = gnu_hash->maskwords();
     const uint32_t shift2 = gnu_hash->shift2();
 
+    if (symndx > binary_->dynamic_symbols_.size()) {
+      LIEF_ERR("The index of the first exported symbol is out of bounds ({:#x})",
+               symndx);
+      return 0;
+    }
+
     const std::vector<uint64_t>& filters = gnu_hash->bloom_filters();
     if (!filters.empty() && filters[0] == 0) {
       LIEF_DEBUG("Bloom filter is null");
