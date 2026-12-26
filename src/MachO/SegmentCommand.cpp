@@ -25,6 +25,7 @@
 #include "LIEF/MachO/SegmentCommand.hpp"
 #include "MachO/Structures.hpp"
 
+#include "overflow_check.hpp"
 
 namespace LIEF::MachO {
 
@@ -252,6 +253,11 @@ void SegmentCommand::update_data(const SegmentCommand::update_fnc_t& f) {
 void SegmentCommand::update_data(const SegmentCommand::update_fnc_ws_t& f,
                                  size_t where, size_t size) {
   f(data_, where, size);
+}
+
+bool SegmentCommand::is_within_segment(uint64_t offset, uint64_t size) const {
+  return offset >= file_offset() &&
+         !check_overflow<uint64_t>(offset - file_offset(), size, data_.size());
 }
 
 const char* to_string(SegmentCommand::FLAGS flag) {

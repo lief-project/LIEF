@@ -626,6 +626,130 @@ def test_add_section_corrupted_file_size(tmp_path: Path, file_size: int):
     )
 
 
+@needs_linux
+def test_add_section_out_of_segment():
+    """
+    By default, the content of a new section is located after the load commands:
+    it can't be added in a segment which does not wrap this area
+    """
+    subprocess.check_call(
+        [
+            sys.executable,
+            "-c",
+            dedent("""\
+            import lief
+            import sys
+            lief.logging.disable()
+            macho = lief.MachO.parse(sys.argv[1]).at(0)
+            data = macho.get_segment("__DATA")
+            text = macho.get_segment("__TEXT")
+            content = bytes(data.content)
+            command_size = data.size
+
+            section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
+            assert macho.add_section(data, section) is None
+            assert bytes(data.content) == content
+            assert data.size == command_size
+            assert data.numberof_sections == len(data.sections)
+
+            # The binary is not modified to make room for a section that is refused
+            large = lief.MachO.Section.create("__lief", [0x41] * 0x10000)
+            offsets = [s.file_offset for s in macho.segments]
+            assert macho.add_section(data, large) is None
+            assert [s.file_offset for s in macho.segments] == offsets
+
+            section.offset = data.file_offset
+            assert macho.add_section(text, section) is None
+
+            section.offset = data.file_offset + 0x10
+            assert macho.add_section(data, section) is not None
+            assert bytes(data.content[0x10:0x110]) == b"A" * 0x100
+
+            # The space located after the load commands is not in __TEXT
+            text.content = list(text.content)[: 32 + macho.header.sizeof_cmds + 1]
+            assert macho.add_section(text, large) is None
+            assert [s.file_offset for s in macho.segments] == offsets"""),
+            get_sample("MachO/MachO64_x86-64_binary_id.bin"),
+        ],
+        timeout=30.0,
+        preexec_fn=address_space_limiter(),
+    )
+
+
+def test_add_section_without_content():
+    """
+    Any segment can have a section like __bss, which has no content in the file
+    """
+    macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert macho is not None
+
+    data = macho.get_segment("__DATA")
+    assert data is not None
+
+    content = bytes(data.content)
+    nb_sections = len(macho.sections)
+    end = max(s.virtual_address + s.size for s in data.sections)
+
+    section = lief.MachO.Section.create("__lief")
+    assert section is not None
+
+    section.type = lief.MachO.Section.TYPE.ZEROFILL
+    section.virtual_address = end
+    section.size = 0x20
+    assert macho.add_section(data, section) is not None
+
+    assert bytes(data.content) == content
+
+    new = parse_macho(macho.write_to_bytes()).at(0)
+    assert new is not None
+
+    checked, msg = lief.MachO.check_layout(new)
+    assert checked, msg
+    assert len(new.sections) == nb_sections + 1
+
+    added = new.get_section("__lief")
+    assert added is not None
+
+    assert added.type == lief.MachO.Section.TYPE.ZEROFILL
+    assert added.segment_name == "__DATA"
+    assert added.virtual_address == end
+    assert added.size == 0x20
+
+
+@pytest.mark.private
+@pytest.mark.parametrize("file_size", [0x100, 0x40000000000])
+@needs_linux
+def test_add_section_truncated_text(file_size: int):
+    """
+    The ``__TEXT`` segment of the binary does not wrap its load commands
+    """
+    sample = get_sample(f"private/MachO/text_file_size_{file_size:#x}.macho")
+
+    macho = parse_macho(sample).at(0)
+    assert macho is not None
+
+    text = macho.get_segment("__TEXT")
+    assert text is not None
+    assert text.file_size == file_size
+
+    subprocess.check_call(
+        [
+            sys.executable,
+            "-c",
+            dedent("""\
+            import lief
+            import sys
+            lief.logging.disable()
+            macho = lief.MachO.parse(sys.argv[1]).at(0)
+            section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
+            assert macho.add_section(section) is None"""),
+            sample,
+        ],
+        timeout=30.0,
+        preexec_fn=address_space_limiter(),
+    )
+
+
 @pytest.mark.private
 @pytest.mark.parametrize(
     "filename, cmdsize",

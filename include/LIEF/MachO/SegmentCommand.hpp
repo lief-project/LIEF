@@ -271,6 +271,10 @@ class LIEF_API SegmentCommand : public LoadCommand {
 
   std::ostream& print(std::ostream& os) const override;
 
+  /// Check if the content pointer by `[offset, offset + size)` is wrapped by
+  /// the segment (with overflow checks)
+  bool is_within_segment(uint64_t offset, uint64_t size) const;
+
   void accept(Visitor& visitor) const override;
 
   static bool classof(const LoadCommand* cmd) {

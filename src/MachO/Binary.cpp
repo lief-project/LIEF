@@ -1548,11 +1548,27 @@ Section* Binary::add_section(const SegmentCommand& segment,
 
   auto new_section = section.clone();
 
+  const size_t hdr_size =
+      is64_ ? sizeof(details::section_64) : sizeof(details::section_32);
+  const uint64_t loadcommands_start =
+      is64_ ? sizeof(details::mach_header_64) : sizeof(details::mach_header);
+
+  const bool has_content = !content.empty();
+
   if (section.offset() == 0) {
     // Section offset is not defined: we need to allocate space enough to fit its
     // content.
-    const size_t hdr_size =
-        is64_ ? sizeof(details::section_64) : sizeof(details::section_32);
+    if (has_content &&
+        !target_segment->is_within_segment(
+            loadcommands_start + header().sizeof_cmds(), available_command_space_
+        ))
+    {
+      LIEF_ERR("The segment '{}' does not wrap the space located after the load "
+               "commands: the offset of the section '{}' is required",
+               segment.name(), section.name());
+      return nullptr;
+    }
+
     const size_t alignment = size_t{1} << section.alignment();
     const size_t needed_size = hdr_size + content.size() + alignment;
 
@@ -1564,24 +1580,32 @@ Section* Binary::add_section(const SegmentCommand& segment,
       return nullptr;
     }
 
-    if (!extend(*target_segment, hdr_size)) { // adjusts available_command_space_
-      LIEF_ERR("Unable to extend segment '{}' by {:#x}", segment.name(), hdr_size);
-      return nullptr;
-    }
-
-    const uint64_t loadcommands_start =
-        is64_ ? sizeof(details::mach_header_64) : sizeof(details::mach_header);
-    const uint64_t loadcommands_end = loadcommands_start + header().sizeof_cmds();
-
     // let new_offset supposedly point to the contents of the first section
-    uint64_t new_offset = loadcommands_end + available_command_space_;
+    uint64_t new_offset =
+        loadcommands_start + header().sizeof_cmds() + available_command_space_;
     new_offset -= content.size();
     new_offset = align_down(new_offset, alignment);
 
     // put section data in front of the first section
     new_section->offset(new_offset);
+  }
 
-    available_command_space_ = new_offset - loadcommands_end;
+  if (has_content &&
+      !target_segment->is_within_segment(new_section->offset(), content.size()))
+  {
+    LIEF_ERR("Section '{}' ({:#x} bytes at {:#x}) is not within the segment '{}'",
+             section.name(), content.size(), new_section->offset(),
+             segment.name());
+    return nullptr;
+  }
+
+  if (section.offset() == 0) {
+    if (!extend(*target_segment, hdr_size)) { // adjusts available_command_space_
+      LIEF_ERR("Unable to extend segment '{}' by {:#x}", segment.name(), hdr_size);
+      return nullptr;
+    }
+    const uint64_t loadcommands_end = loadcommands_start + header().sizeof_cmds();
+    available_command_space_ = new_section->offset() - loadcommands_end;
   }
 
   // Compute offset, virtual address etc. for the new section
@@ -1602,11 +1626,13 @@ Section* Binary::add_section(const SegmentCommand& segment,
   sections_.push_back(new_section.get());
 
   // Copy data to segment
-  const uint64_t relative_offset =
-      new_section->offset() - target_segment->file_offset();
+  if (has_content) {
+    const uint64_t relative_offset =
+        new_section->offset() - target_segment->file_offset();
 
-  std::move(content.begin(), content.end(),
-            target_segment->data_.begin() + relative_offset);
+    std::move(content.begin(), content.end(),
+              target_segment->data_.begin() + relative_offset);
+  }
 
   target_segment->sections_.push_back(std::move(new_section));
   return target_segment->sections_.back().get();
