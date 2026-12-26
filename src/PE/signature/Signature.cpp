@@ -102,35 +102,21 @@ static bool signature_algorithm_matches(const SignerInfo& signer,
 /// Verify the authenticated data associated with the given \p signer
 static Flags
     verify_authenticated_attributes(const SignerInfo& signer, const x509& cert,
-                                    const std::vector<uint8_t>& content_digest,
-                                    std::string_view expected_type,
-                                    bool require_content_type = true) {
+                                    const std::vector<uint8_t>& content_digest) {
   const span<const uint8_t> raw = signer.raw_auth_data();
   if (raw.empty()) {
     return Flags::CORRUPTED_AUTH_DATA;
   }
 
-  const ContentType* type = nullptr;
   const PKCS9MessageDigest* digest = nullptr;
 
   for (const Attribute& attr : signer.authenticated_attributes()) {
-    if (const auto* content_type = attr.cast<ContentType>()) {
-      if (type != nullptr || content_type->oid() != expected_type) {
-        return Flags::CORRUPTED_AUTH_DATA;
-      }
-      type = content_type;
-    }
-
     if (const auto* message_digest = attr.cast<PKCS9MessageDigest>()) {
       if (digest != nullptr) {
         return Flags::CORRUPTED_AUTH_DATA;
       }
       digest = message_digest;
     }
-  }
-
-  if (type == nullptr && require_content_type) {
-    return Flags::CORRUPTED_AUTH_DATA;
   }
 
   if (digest == nullptr) {
@@ -265,10 +251,7 @@ static bool check_pkcs9_countersignature(const SignerInfo& signer,
     return false;
   }
 
-  static constexpr auto PKCS7_DATA = "1.2.840.113549.1.7.1";
-  const Flags F =
-      verify_authenticated_attributes(tsa, *tsa_cert, digest, PKCS7_DATA,
-                                      /*require_content_type=*/false);
+  const Flags F = verify_authenticated_attributes(tsa, *tsa_cert, digest);
   return F == Flags::OK;
 }
 
@@ -416,8 +399,7 @@ Signature::VERIFICATION_FLAGS Signature::check(VERIFICATION_CHECKS checks) const
 
   if (!signer.raw_auth_data().empty()) {
     Flags attr_result =
-        verify_authenticated_attributes(signer, cert, content_digest,
-                                        SpcIndirectData::SPC_INDIRECT_DATA_OBJID);
+        verify_authenticated_attributes(signer, cert, content_digest);
 
     if (attr_result != VERIFICATION_FLAGS::OK) {
       return attr_result;
@@ -493,8 +475,7 @@ Signature::VERIFICATION_FLAGS Signature::check(VERIFICATION_CHECKS checks) const
             hash(info->encoded_content(), tsa.digest_algorithm());
         !digest.empty())
     {
-      Flags F = verify_authenticated_attributes(tsa, *tsa_cert, digest,
-                                                PKCS9TSTInfo::PKCS9_TSTINFO_OBJID);
+      Flags F = verify_authenticated_attributes(tsa, *tsa_cert, digest);
       if (F == VERIFICATION_FLAGS::OK) {
         return F;
       }

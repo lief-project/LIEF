@@ -5,6 +5,11 @@ from utils import get_sample, parse_pe
 
 FLAGS = lief.PE.Signature.VERIFICATION_FLAGS
 SKIP_CERT_TIME = lief.PE.Signature.VERIFICATION_CHECKS.SKIP_CERT_TIME
+LIFETIME_SIGNING = lief.PE.Signature.VERIFICATION_CHECKS.LIFETIME_SIGNING
+
+PKCS7_DATA = "1.2.840.113549.1.7.1"
+SPC_INDIRECT_DATA = "1.3.6.1.4.1.311.2.1.4"
+TST_INFO = "1.2.840.113549.1.9.16.1.4"
 
 
 def _rsa_public_operation(signer: lief.PE.SignerInfo) -> bytes:
@@ -62,6 +67,111 @@ def test_rsa_signature_with_data_after_the_digest():
     digest_info_end = digest_info_offset + 2 + encoded_message[digest_info_offset + 1]
     assert digest_info_end < len(encoded_message)
     assert signature.check(SKIP_CERT_TIME) == FLAGS.BAD_SIGNATURE
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "content_type"),
+    [
+        ("signer_without_content_type.p7b", None),
+        ("signer_content_type_indirect_data.p7b", SPC_INDIRECT_DATA),
+        ("signer_content_type_pkcs7_data.p7b", PKCS7_DATA),
+    ],
+    ids=["no content type", "indirect data", "another content type"],
+)
+def test_content_type_attribute(sample, content_type):
+    """
+    As crypt32.dll and the Windows kernel, only require the message digest
+    among the authenticated attributes
+    """
+    signature = lief.PE.Signature.parse(get_sample(f"private/pkcs7/{sample}"))
+    assert signature is not None
+
+    (signer,) = signature.signers
+    attribute = signer.get_auth_attribute(lief.PE.Attribute.TYPE.CONTENT_TYPE)
+    if content_type is None:
+        assert attribute is None
+    else:
+        assert isinstance(attribute, lief.PE.ContentType)
+        assert attribute.oid == content_type
+    assert signature.check() == FLAGS.OK
+
+
+@pytest.mark.parametrize(
+    ("sample", "content_type"),
+    [
+        pytest.param(
+            "private/pkcs7/countersignature_content_type_pkcs7_data.p7b",
+            PKCS7_DATA,
+            marks=pytest.mark.private,
+            id="PKCS #7 data",
+        ),
+        pytest.param(
+            "private/pkcs7/countersignature_content_type_tst_info.p7b",
+            TST_INFO,
+            marks=pytest.mark.private,
+            id="TSTInfo",
+        ),
+        # Signed in 2018: its timestamp authority issued this content type
+        pytest.param("pkcs7/cert12.p7b", TST_INFO, id="TSTInfo in the wild"),
+    ],
+)
+def test_countersignature_content_type(sample, content_type):
+    """
+    Some timestamp authorities declare the TSTInfo content type in their PKCS #9
+    countersignatures: Windows accepts them
+    """
+    signature = lief.PE.Signature.parse(get_sample(sample))
+    assert signature is not None
+
+    timestamp = signature.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.PKCS9_COUNTER_SIGNATURE
+    )
+    assert isinstance(timestamp, lief.PE.PKCS9CounterSignature)
+    attribute = timestamp.signer.get_auth_attribute(lief.PE.Attribute.TYPE.CONTENT_TYPE)
+    assert isinstance(attribute, lief.PE.ContentType)
+    assert attribute.oid == content_type
+
+    # The certificate of the signer has expired since the timestamp
+    assert signature.check(LIFETIME_SIGNING) == FLAGS.CERT_EXPIRED
+    assert signature.check() == FLAGS.OK
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "content_type"),
+    [
+        ("rfc3161_content_type_tst_info.p7b", TST_INFO),
+        ("rfc3161_content_type_pkcs7_data.p7b", PKCS7_DATA),
+        ("rfc3161_without_content_type.p7b", None),
+    ],
+    ids=["TSTInfo", "another content type", "no content type"],
+)
+def test_rfc3161_content_type(sample, content_type):
+    """
+    Windows verifies the signer of an RFC 3161 token as the other signers: only
+    its message digest attribute is required
+    """
+    signature = lief.PE.Signature.parse(get_sample(f"private/pkcs7/{sample}"))
+    assert signature is not None
+
+    timestamp = signature.signers[0].get_unauth_attribute(
+        lief.PE.Attribute.TYPE.MS_COUNTER_SIGN
+    )
+    assert isinstance(timestamp, lief.PE.MsCounterSign)
+    assert isinstance(timestamp.content_info.value, lief.PE.PKCS9TSTInfo)
+
+    (timestamp_signer,) = timestamp.signers
+    attribute = timestamp_signer.get_auth_attribute(lief.PE.Attribute.TYPE.CONTENT_TYPE)
+    if content_type is None:
+        assert attribute is None
+    else:
+        assert isinstance(attribute, lief.PE.ContentType)
+        assert attribute.oid == content_type
+
+    # The certificate of the signer has expired since the timestamp
+    assert signature.check(LIFETIME_SIGNING) == FLAGS.CERT_EXPIRED
+    assert signature.check() == FLAGS.OK
 
 
 def test_rsa_signature_shorter_than_the_modulus():
