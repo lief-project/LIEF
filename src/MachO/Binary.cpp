@@ -49,7 +49,6 @@
 #include "LIEF/MachO/FunctionVariants.hpp"
 #include "LIEF/MachO/IndirectBindingInfo.hpp" // IWYU pragma: keep
 #include "LIEF/MachO/LazyLoadDylibInfo.hpp"
-#include "LIEF/MachO/LinkEdit.hpp"
 #include "LIEF/MachO/LinkerOptHint.hpp"
 #include "LIEF/MachO/MainCommand.hpp"
 #include "LIEF/MachO/NoteCommand.hpp"
@@ -1836,11 +1835,6 @@ size_t Binary::add_cached_segment(SegmentCommand& segment) {
   }
 
   offset_seg_[segment.file_offset()] = &segment;
-  if (LinkEdit::segmentof(segment)) {
-    auto& linkedit = static_cast<LinkEdit&>(segment);
-    linkedit.dyld_ = dyld_info();
-    linkedit.chained_fixups_ = dyld_chained_fixups();
-  }
   refresh_seg_offset();
   return segment.index();
 }

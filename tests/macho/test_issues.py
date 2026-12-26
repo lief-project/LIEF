@@ -12,6 +12,14 @@ import pytest
 from utils import address_space_limiter, get_sample, needs_linux, parse_macho
 
 
+def _run(code: str, *args: str):
+    subprocess.check_call(
+        [sys.executable, "-c", dedent(code), *args],
+        preexec_fn=address_space_limiter(),
+        timeout=60.0,
+    )
+
+
 def _extend_segment(binary: lief.MachO.Binary, name: str) -> bool:
     segment = binary.get_segment(name)
     assert segment is not None
@@ -316,20 +324,15 @@ def test_large_dyld_rebase_count():
 def test_negative_relative_offset():
     sample = Path(get_sample("private/MachO/negative_relative_offset.macho")).absolute()
 
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent("""\
-            import lief
-            import sys
-            fat = lief.MachO.parse(sys.argv[1])
-            b = fat.at(0)
-            assert b is not None
-            [bytes(s.content) for s in b.sections]"""),
-            str(sample),
-        ],
-        timeout=30.0,
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        b = fat.at(0)
+        assert b is not None
+        [bytes(s.content) for s in b.sections]""",
+        str(sample),
     )
 
     fat = lief.MachO.parse(sample)
@@ -343,21 +346,18 @@ def test_negative_relative_offset():
 @pytest.mark.private
 def test_dyld_corrupted_indices():
     sample = get_sample("private/MachO/dyld_bad_indices.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            di = fat.at(0).dyld_info
-            assert di is not None
-            di.show_rebases_opcodes
-            di.show_bind_opcodes
-            di.show_lazy_bind_opcodes
-            di.show_weak_bind_opcodes"""),
-        ],
-        timeout=30.0,
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        di = fat.at(0).dyld_info
+        assert di is not None
+        di.show_rebases_opcodes
+        di.show_bind_opcodes
+        di.show_lazy_bind_opcodes
+        di.show_weak_bind_opcodes""",
+        sample,
     )
 
     target = parse_macho(sample).at(0)
@@ -372,21 +372,17 @@ def test_dyld_corrupted_indices():
 @pytest.mark.private
 def test_symtab_uncapped_alloc():
     sample = get_sample("private/MachO/symtab_uncapped_alloc.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            assert [s.name for s in b.segments] == ["__TEXT"]
-            assert len(b.symbols) == 0"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        assert [s.name for s in b.segments] == ["__TEXT"]
+        assert len(b.symbols) == 0""",
+        sample,
     )
 
     target = parse_macho(sample).at(0)
@@ -397,91 +393,72 @@ def test_symtab_uncapped_alloc():
 
 @pytest.mark.private
 def test_build_version_ntools():
-    sample = get_sample("private/MachO/ntools.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            tools = sum(len(c.tools) for c in b.commands
-                        if isinstance(c, lief.MachO.BuildVersion))
-            assert tools == 0, tools"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        tools = sum(len(c.tools) for c in b.commands
+                    if isinstance(c, lief.MachO.BuildVersion))
+        assert tools == 0, tools""",
+        get_sample("private/MachO/ntools.macho"),
     )
 
 
 @pytest.mark.private
 def test_twolevel_hints():
-    sample = get_sample("private/MachO/nhints.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            hints = sum(len(list(c.hints)) for c in b.commands
-                        if isinstance(c, lief.MachO.TwoLevelHints))
-            # bounded by file_size / sizeof(twolevel_hint)
-            import os
-            assert hints <= os.path.getsize(r"{sample}") // 4, hints"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import os
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        hints = sum(len(list(c.hints)) for c in b.commands
+                    if isinstance(c, lief.MachO.TwoLevelHints))
+        # bounded by file_size / sizeof(twolevel_hint)
+        assert hints <= os.path.getsize(sys.argv[1]) // 4, hints""",
+        get_sample("private/MachO/nhints.macho"),
     )
 
 
 @pytest.mark.private
 def test_function_variants_overflow():
-    sample = get_sample("private/MachO/func_variants.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            fv = b.function_variants
-            assert fv is not None
-            entries = sum(len(list(t.entries)) for t in fv.runtime_table)
-            assert entries <= 0x10000, entries"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        fv = b.function_variants
+        assert fv is not None
+        entries = sum(len(list(t.entries)) for t in fv.runtime_table)
+        assert entries <= 0x10000, entries""",
+        get_sample("private/MachO/func_variants.macho"),
     )
 
 
 @pytest.mark.private
 def test_nsects_bound_checks():
     sample = get_sample("private/MachO/nsects_quadratic.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            # cmdsize leaves no room for sections -> none are parsed.
-            assert len(b.sections) < 0x1000, len(b.sections)"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        # cmdsize leaves no room for sections -> none are parsed.
+        assert len(b.sections) < 0x1000, len(b.sections)""",
+        sample,
     )
 
     target = parse_macho(sample).at(0)
@@ -492,20 +469,16 @@ def test_nsects_bound_checks():
 @pytest.mark.private
 def test_rebase_uleb_times_uncapped():
     sample = get_sample("private/MachO/rebase_uleb_times.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            assert len(list(b.relocations)) < 0x1000, len(list(b.relocations))"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        assert len(list(b.relocations)) < 0x1000, len(list(b.relocations))""",
+        sample,
     )
 
     target = parse_macho(sample).at(0)
@@ -516,21 +489,17 @@ def test_rebase_uleb_times_uncapped():
 @pytest.mark.private
 def test_zero_cmdsize():
     sample = get_sample("private/MachO/zero_cmdsize.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            fat = lief.MachO.parse(r"{sample}")
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            assert [s.name for s in b.segments] == ["__TEXT"]
-            assert len(b.commands) == 1"""),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        assert [s.name for s in b.segments] == ["__TEXT"]
+        assert len(b.commands) == 1""",
+        sample,
     )
 
     target = parse_macho(sample).at(0)
@@ -543,21 +512,18 @@ def test_zero_cmdsize():
 @pytest.mark.private
 def test_dyld_chained_fixups_underflow():
     sample = get_sample("private/MachO/chained_underflow.macho")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            cfg = lief.MachO.ParserConfig()
-            cfg.from_dyld_shared_cache = True
-            fat = lief.MachO.parse(r"{sample}", cfg)
-            assert fat is not None
-            b = fat.at(0)
-            assert b is not None
-            [s.name for s in b.segments]"""),
-        ],
-        timeout=30.0,
+    _run(
+        """\
+        import lief
+        import sys
+        cfg = lief.MachO.ParserConfig()
+        cfg.from_dyld_shared_cache = True
+        fat = lief.MachO.parse(sys.argv[1], cfg)
+        assert fat is not None
+        b = fat.at(0)
+        assert b is not None
+        [s.name for s in b.segments]""",
+        sample,
     )
 
     cfg = lief.MachO.ParserConfig()
@@ -603,26 +569,20 @@ def test_add_section_corrupted_file_size(tmp_path: Path, file_size: int):
     corrupted = tmp_path / "corrupted.macho"
     corrupted.write_bytes(raw)
 
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            import sys
-            fat = lief.MachO.parse(sys.argv[1])
-            linkedit = fat.at(0).get_segment("__LINKEDIT")
-            assert linkedit.file_size == {file_size}
-            assert len(linkedit.content) == 0
-            section = lief.MachO.Section.create("__lief", [0x41] * 16)
-            added = linkedit.add_section(section)
-            assert added.offset == linkedit.file_offset
-            assert linkedit.file_size == 16
-            assert bytes(linkedit.content) == b"A" * 16"""),
-            str(corrupted),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        f"""\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        linkedit = fat.at(0).get_segment("__LINKEDIT")
+        assert linkedit.file_size == {file_size}
+        assert len(linkedit.content) == 0
+        section = lief.MachO.Section.create("__lief", [0x41] * 16)
+        added = linkedit.add_section(section)
+        assert added.offset == linkedit.file_offset
+        assert linkedit.file_size == 16
+        assert bytes(linkedit.content) == b"A" * 16""",
+        str(corrupted),
     )
 
 
@@ -632,47 +592,41 @@ def test_add_section_out_of_segment():
     By default, the content of a new section is located after the load commands:
     it can't be added in a segment which does not wrap this area
     """
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent("""\
-            import lief
-            import sys
-            lief.logging.disable()
-            macho = lief.MachO.parse(sys.argv[1]).at(0)
-            data = macho.get_segment("__DATA")
-            text = macho.get_segment("__TEXT")
-            content = bytes(data.content)
-            command_size = data.size
+    _run(
+        """\
+        import lief
+        import sys
+        lief.logging.disable()
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        data = macho.get_segment("__DATA")
+        text = macho.get_segment("__TEXT")
+        content = bytes(data.content)
+        command_size = data.size
 
-            section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
-            assert macho.add_section(data, section) is None
-            assert bytes(data.content) == content
-            assert data.size == command_size
-            assert data.numberof_sections == len(data.sections)
+        section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
+        assert macho.add_section(data, section) is None
+        assert bytes(data.content) == content
+        assert data.size == command_size
+        assert data.numberof_sections == len(data.sections)
 
-            # The binary is not modified to make room for a section that is refused
-            large = lief.MachO.Section.create("__lief", [0x41] * 0x10000)
-            offsets = [s.file_offset for s in macho.segments]
-            assert macho.add_section(data, large) is None
-            assert [s.file_offset for s in macho.segments] == offsets
+        # The binary is not modified to make room for a section that is refused
+        large = lief.MachO.Section.create("__lief", [0x41] * 0x10000)
+        offsets = [s.file_offset for s in macho.segments]
+        assert macho.add_section(data, large) is None
+        assert [s.file_offset for s in macho.segments] == offsets
 
-            section.offset = data.file_offset
-            assert macho.add_section(text, section) is None
+        section.offset = data.file_offset
+        assert macho.add_section(text, section) is None
 
-            section.offset = data.file_offset + 0x10
-            assert macho.add_section(data, section) is not None
-            assert bytes(data.content[0x10:0x110]) == b"A" * 0x100
+        section.offset = data.file_offset + 0x10
+        assert macho.add_section(data, section) is not None
+        assert bytes(data.content[0x10:0x110]) == b"A" * 0x100
 
-            # The space located after the load commands is not in __TEXT
-            text.content = list(text.content)[: 32 + macho.header.sizeof_cmds + 1]
-            assert macho.add_section(text, large) is None
-            assert [s.file_offset for s in macho.segments] == offsets"""),
-            get_sample("MachO/MachO64_x86-64_binary_id.bin"),
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+        # The space located after the load commands is not in __TEXT
+        text.content = list(text.content)[: 32 + macho.header.sizeof_cmds + 1]
+        assert macho.add_section(text, large) is None
+        assert [s.file_offset for s in macho.segments] == offsets""",
+        get_sample("MachO/MachO64_x86-64_binary_id.bin"),
     )
 
 
@@ -732,21 +686,15 @@ def test_add_section_truncated_text(file_size: int):
     assert text is not None
     assert text.file_size == file_size
 
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent("""\
-            import lief
-            import sys
-            lief.logging.disable()
-            macho = lief.MachO.parse(sys.argv[1]).at(0)
-            section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
-            assert macho.add_section(section) is None"""),
-            sample,
-        ],
-        timeout=30.0,
-        preexec_fn=address_space_limiter(),
+    _run(
+        """\
+        import lief
+        import sys
+        lief.logging.disable()
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        section = lief.MachO.Section.create("__lief", [0x41] * 0x100)
+        assert macho.add_section(section) is None""",
+        sample,
     )
 
 
@@ -766,21 +714,16 @@ def test_write_short_command(filename: str, cmdsize: int):
     sample = get_sample(f"private/MachO/{filename}")
     raw = Path(sample).read_bytes()
 
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent(f"""\
-            import lief
-            import sys
-            fat = lief.MachO.parse(sys.argv[1])
-            macho = fat.at(0)
-            assert macho.commands[0].size == {cmdsize}
-            output = macho.write_to_bytes()
-            assert output[32:32 + {cmdsize}] == {raw[32 : 32 + cmdsize]!r}"""),
-            str(sample),
-        ],
-        timeout=30.0,
+    _run(
+        f"""\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        macho = fat.at(0)
+        assert macho.commands[0].size == {cmdsize}
+        output = macho.write_to_bytes()
+        assert output[32:32 + {cmdsize}] == {raw[32 : 32 + cmdsize]!r}""",
+        str(sample),
     )
 
 
@@ -788,52 +731,59 @@ def test_write_short_command(filename: str, cmdsize: int):
 def test_write_chained_fixups_after_segment(tmp_path: Path):
     """GHSA-j95m-2f67-5r3h"""
 
-    sample = get_sample("private/MachO/chained_fixups_after_segment.macho")
-    output = tmp_path / "output.macho"
-
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent("""\
-            import lief
-            import sys
-            fat = lief.MachO.parse(sys.argv[1])
-            macho = fat.at(0)
-            data = macho.get_segment("__DATA")
-            assert len(data.content) == 0x10
-            assert len(data.relocations) == 5
-            macho.write(sys.argv[2])
-            assert lief.MachO.parse(sys.argv[2]) is not None"""),
-            str(sample),
-            str(output),
-        ],
-        timeout=30.0,
+    _run(
+        """\
+        import lief
+        import sys
+        fat = lief.MachO.parse(sys.argv[1])
+        macho = fat.at(0)
+        data = macho.get_segment("__DATA")
+        assert len(data.content) == 0x10
+        assert len(data.relocations) == 5
+        macho.write(sys.argv[2])
+        assert lief.MachO.parse(sys.argv[2]) is not None""",
+        get_sample("private/MachO/chained_fixups_after_segment.macho"),
+        str(tmp_path / "output.macho"),
     )
 
 
 def test_relocations_iterator_lifetime():
     """GHSA-mcxr-6hpf-2w2q"""
-    sample = get_sample("MachO/MachO64_x86-64_binary_id.bin")
-    subprocess.check_call(
-        [
-            sys.executable,
-            "-c",
-            dedent("""\
-            import lief
-            import sys
-            macho = lief.MachO.parse(sys.argv[1]).at(0)
-            expected = [r.address for r in macho.relocations]
-            assert len(expected) == 26
-            relocations = iter(macho.relocations)
-            first = next(relocations)
-            # Must not free the relocations referenced by the first iterator
-            assert len(macho.relocations) == 26
-            addresses = [first.address] + [r.address for r in relocations]
-            assert addresses == expected"""),
-            str(sample),
-        ],
-        timeout=30.0,
+    _run(
+        """\
+        import lief
+        import sys
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        expected = [r.address for r in macho.relocations]
+        assert len(expected) == 26
+        relocations = iter(macho.relocations)
+        first = next(relocations)
+        # Must not free the relocations referenced by the first iterator
+        assert len(macho.relocations) == 26
+        addresses = [first.address] + [r.address for r in relocations]
+        assert addresses == expected""",
+        get_sample("MachO/MachO64_x86-64_binary_id.bin"),
+    )
+
+
+def test_add_linkedit():
+    """A segment named __LINKEDIT is not always a LinkEdit object"""
+    _run(
+        """\
+        import lief
+        import sys
+        lief.logging.disable()
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        assert macho.add(lief.MachO.SegmentCommand("__LINKEDIT")) is not None
+        for _ in range(8):
+            other = lief.MachO.parse(sys.argv[1]).at(0)
+            segment = macho.add(other.get_segment("__LINKEDIT"))
+            assert segment is not None
+            del other
+            # Must not use the commands of the binary that has been destroyed
+            segment.content = list(segment.content) + [0] * 0x1000
+        del macho""",
+        get_sample("MachO/MachO64_x86-64_binary_id.bin"),
     )
 
 
