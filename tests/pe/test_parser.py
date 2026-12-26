@@ -1103,6 +1103,53 @@ def test_authentihash_truncated_section():
     assert pe.authentihash_sha256 == b""
 
 
+@pytest.mark.private
+@pytest.mark.parametrize(
+    ("sample", "raw_pointer", "sizeof_raw_data", "is_hashed"),
+    [
+        pytest.param(
+            "in_the_section_table",
+            -3 * 40, 0x1208, False,
+            id="raw data from the section table to the end of the headers",
+        ),
+        pytest.param(
+            "empty_section",
+            -1, 0, False,
+            id="no raw data, pointer on the last byte of the section table",
+        ),
+        pytest.param(
+            "after_the_section_table",
+            0, 0, True,
+            id="no raw data, pointer at the end of the section table",
+        ),
+    ],
+)  # fmt: off
+def test_authentihash_raw_pointer(sample, raw_pointer, sizeof_raw_data, is_hashed):
+    """
+    wintrust.dll and ci.dll don't hash a file with a section whose raw pointer
+    is before the end of the section table
+    """
+    path = get_path_sample(f"private/PE/authentihash_raw_pointer_{sample}.pe")
+    raw = path.read_bytes()
+    pe = parse_pe(path)
+
+    nt_headers = pe.dos_header.addressof_new_exeheader
+    section_table_end = (
+        nt_headers + 24 + pe.header.sizeof_optional_header + 40 * len(pe.sections)
+    )
+    assert len(pe.sections) == pe.header.numberof_sections == 3
+
+    section = pe.sections[2]
+    assert section.pointerto_raw_data == section_table_end + raw_pointer
+    assert section.sizeof_raw_data == sizeof_raw_data
+    assert section.pointerto_raw_data + sizeof_raw_data <= len(raw)
+
+    if is_hashed:
+        assert pe.authentihash_sha256 == _authentihash_of_the_file(raw)
+    else:
+        assert pe.authentihash_sha256 == b""
+
+
 @pytest.mark.parametrize(
     "sample",
     [

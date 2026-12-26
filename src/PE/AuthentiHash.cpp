@@ -199,6 +199,17 @@ ok_error_t AuthentiHash::hash_sections() {
   sections.reserve(pe.sections_.size());
 
   for (const Section& section : pe.sections()) {
+    // According to `wintrust.dll!ParsePeImageAndBuildDigestExclusions` and
+    // `ci.dll!CiParsePeImageForHashing` reject a section which points
+    // before the end of the section table
+    const uint32_t offset = section.pointerto_raw_data();
+    if (offset != 0 && offset < sections_end) {
+      LIEF_WARN("Invalid Authenticode section offset {:#x}: the section table "
+                "ends at {:#x}",
+                offset, sections_end);
+      return make_error_code(lief_errors::corrupted);
+    }
+
     if (section.sizeof_raw_data() > 0) {
       sections.push_back(&section);
     }
