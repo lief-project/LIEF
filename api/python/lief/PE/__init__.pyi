@@ -4925,6 +4925,9 @@ class Binary(lief.Binary):
     @property
     def is_arm64x(self) -> bool: ...
 
+    @property
+    def is_kernel_driver(self) -> bool: ...
+
     @overload
     def write(self, output_path: Union[str | os.PathLike]) -> None: ...
 

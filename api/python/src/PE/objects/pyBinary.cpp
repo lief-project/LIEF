@@ -527,6 +527,9 @@ void create<Binary>(nb::module_& m) {
           ARM64EC)doc"_doc
       )
 
+      .def_prop_ro("is_kernel_driver", &Binary::is_kernel_driver,
+                   "True if this binary is a Windows kernel driver"_doc)
+
       .def(
           "write", [](Binary& self, nb::PathLike path) { self.write(path); },
           "Build the binary and write the result in the given ``output`` file"_doc,

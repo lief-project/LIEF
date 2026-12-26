@@ -584,6 +584,12 @@
     :py:attr:`lief.PE.Binary.is_arm64x`
     :cpp:func:`LIEF::PE::Binary::is_arm64x`
 
+.. |lief-pe-binary-is_kernel_driver| lief-api:: lief.PE.Binary.is_kernel_driver()
+
+    :rust:method:`lief::pe::Binary::is_kernel_driver [struct]`
+    :py:attr:`lief.PE.Binary.is_kernel_driver`
+    :cpp:func:`LIEF::PE::Binary::is_kernel_driver`
+
 .. |lief-pe-binary-nested_pe_binary| lief-api:: lief.PE.Binary.nested_pe_binary()
 
     :rust:method:`lief::pe::Binary::nested_pe_binary [struct]`

@@ -581,6 +581,11 @@ impl Binary {
         self.ptr.is_arm64x()
     }
 
+    /// True if this binary is a Windows kernel driver
+    pub fn is_kernel_driver(&self) -> bool {
+        self.ptr.is_kernel_driver()
+    }
+
     /// If the current binary contains dynamic relocations
     /// (e.g. LIEF::PE::DynamicFixupARM64X), this function returns the
     /// **relocated** view of the current PE.

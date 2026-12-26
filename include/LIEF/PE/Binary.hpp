@@ -904,6 +904,9 @@ class LIEF_API Binary : public LIEF::Binary {
   /// ARM64EC code)
   bool is_arm64x() const;
 
+  /// True if this binary is a Windows kernel driver.
+  bool is_kernel_driver() const;
+
   /// If the current binary contains dynamic relocations
   /// (e.g. LIEF::PE::DynamicFixupARM64X), this function returns the
   /// **relocated** view of the current PE.

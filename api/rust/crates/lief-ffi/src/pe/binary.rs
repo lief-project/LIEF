@@ -120,6 +120,7 @@ pub mod ffi {
         fn find_exception_at(self: &PE_Binary, rva: u32) -> UniquePtr<PE_ExceptionInfo>;
         fn is_arm64x(self: &PE_Binary) -> bool;
         fn is_arm64ec(self: &PE_Binary) -> bool;
+        fn is_kernel_driver(self: &PE_Binary) -> bool;
         fn nested_pe_binary(self: &PE_Binary) -> UniquePtr<PE_Binary>;
         fn write(self: Pin<&mut PE_Binary>, output: &CxxString);
         fn write_with_config(

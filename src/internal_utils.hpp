@@ -34,6 +34,14 @@
 namespace LIEF {
 std::string printable_string(std::string_view str);
 
+inline std::string to_lower(std::string_view name) {
+  std::string lower(name);
+  for (char& c : lower) {
+    c = ('A' <= c && c <= 'Z') ? char(c - 'A' + 'a') : c;
+  }
+  return lower;
+}
+
 inline bool is_printable(char c) {
   return ' ' <= c && c <= '~';
 }

@@ -690,3 +690,26 @@ fn test_resources_manager_collected_items() {
     assert_eq!(icons[0].pixels().len(), 1640);
     assert!(icons[0].pixels().starts_with(&[40, 0, 0, 0]));
 }
+
+fn parse_pe_without_signature(name: &str) -> lief::pe::Binary {
+    let path = utils::get_pe_sample(name).unwrap();
+    let config = ParserConfig {
+        parse_signature: false,
+        ..ParserConfig::default()
+    };
+    lief::pe::Binary::parse_with_config(path, &config).expect("Can't parse the PE binary")
+}
+
+#[test]
+fn test_is_kernel_driver() {
+    for (sample, expected) in [
+        ("PE64_x86-64_atapi.sys", true),
+        ("netio.sys", true),
+        ("ntoskrnl.exe", true),
+        ("PE64_x86-64_binary_HelloWorld.exe", false),
+        ("SFAPE.dll", false),
+    ] {
+        let pe = parse_pe_without_signature(sample);
+        assert_eq!(pe.is_kernel_driver(), expected, "{sample}");
+    }
+}

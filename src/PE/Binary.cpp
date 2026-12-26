@@ -63,6 +63,41 @@
 
 namespace LIEF::PE {
 
+
+// DLL that only user-mode programs can import
+static bool is_user_mode_module(std::string_view name) {
+  return name == "ntdll.dll" || name == "kernel32.dll" ||
+         name == "kernelbase.dll" || name.substr(0, 11) == "api-ms-win-";
+}
+
+// Modules that only kernel-mode images can import
+static bool is_kernel_mode_module(std::string_view name) {
+  static constexpr std::string_view SYS_EXT = ".sys";
+  if (name == "ntoskrnl.exe" || name == "hal.dll") {
+    return true;
+  }
+
+  const bool is_sys_ext = (name.size() > SYS_EXT.size() &&
+                           name.substr(name.size() - SYS_EXT.size()) == SYS_EXT);
+  return is_sys_ext;
+}
+
+// The sections of a driver
+static bool is_driver_section(const Section& section) {
+  const std::string_view name = section.name();
+  if (section.has_characteristic(Section::CHARACTERISTICS::MEM_NOT_PAGED)) {
+    return true;
+  }
+
+  if (name.substr(0, 4) == "PAGE") {
+    return true;
+  }
+
+  return name == "INIT" &&
+         section.has_characteristic(Section::CHARACTERISTICS::MEM_DISCARDABLE);
+}
+
+
 Binary::~Binary() = default;
 Binary::Binary() :
   LIEF::Binary(Binary::FORMATS::PE) {}
@@ -1188,6 +1223,47 @@ bool Binary::is_arm64ec() const {
 bool Binary::is_arm64x() const {
   return has_hybrid_metadata_ptr(*this) &&
          header().machine() == Header::MACHINE_TYPES::ARM64;
+}
+
+
+bool Binary::is_kernel_driver() const {
+  if (optional_header().subsystem() != OptionalHeader::SUBSYSTEM::NATIVE) {
+    return false;
+  }
+
+  std::vector<std::string> modules;
+  modules.reserve(imports_.size() + delay_imports_.size());
+
+  for (const Import& imp : imports()) {
+    modules.push_back(to_lower(imp.name()));
+  }
+
+  for (const DelayImport& imp : delay_imports()) {
+    modules.push_back(to_lower(imp.name()));
+  }
+
+  // Kernel driver do not import userland-only DLL like `ntdll.dll`
+  if (std::any_of(modules.begin(), modules.end(), is_user_mode_module)) {
+    return false;
+  }
+
+  // And some are kernel-only like `hal.dll`
+  if (std::any_of(modules.begin(), modules.end(), is_kernel_mode_module)) {
+    return true;
+  }
+
+  if (optional_header().has(OptionalHeader::DLL_CHARACTERISTICS::WDM_DRIVER)) {
+    return true;
+  }
+
+  for (const Section& section : sections()) {
+    if (is_driver_section(section)) {
+      return true;
+    }
+  }
+  // NOTE(romain): why might miss some cases (packed, stripped, ...) but so far
+  // it should be decent.
+  return false;
 }
 
 void Binary::accept(Visitor& visitor) const {

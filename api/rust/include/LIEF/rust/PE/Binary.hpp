@@ -658,6 +658,10 @@ class PE_Binary : public AbstractBinary {
     return impl().is_arm64ec();
   }
 
+  auto is_kernel_driver() const {
+    return impl().is_kernel_driver();
+  }
+
   auto nested_pe_binary() const {
     return details::try_unique<PE_Binary>(
         const_cast<lief_t&>(impl()).move_nested_pe_binary()
