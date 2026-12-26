@@ -886,7 +886,7 @@ void Binary::fill_address(uint64_t address, size_t size, uint8_t value,
   }
   const uint64_t offset = rva - section_topatch->virtual_address();
   span<uint8_t> content = section_topatch->writable_content();
-  if (offset + size > content.size()) {
+  if (offset > content.size() || size > content.size() - offset) {
     LIEF_ERR("Cannot write {} bytes at {:#x} (limit: {:#x})", size, offset,
              content.size());
     return;
@@ -917,7 +917,7 @@ void Binary::patch_address(uint64_t address,
   const uint64_t offset = rva - section_topatch->virtual_address();
 
   span<uint8_t> content = section_topatch->writable_content();
-  if (offset + patch_value.size() > content.size()) {
+  if (offset > content.size() || patch_value.size() > content.size() - offset) {
     LIEF_ERR("Patch value ({} bytes @{:#x}) out of section bounds (limit: {:#x})",
              patch_value.size(), offset, content.size());
     return;
