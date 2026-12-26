@@ -19,6 +19,7 @@
 #include "LIEF/DEX/Prototype.hpp"
 #include "LIEF/DEX/enums.hpp"
 #include "LIEF/DEX/hash.hpp"
+#include "internal_utils.hpp"
 
 #include <numeric>
 #include <utility>
@@ -133,9 +134,7 @@ std::ostream& operator<<(std::ostream& os, const Method& method) {
   std::string flags_str =
       std::accumulate(aflags.begin(), aflags.end(), std::string{},
                       [](const std::string& l, ACCESS_FLAGS r) {
-                        std::string str = to_string(r);
-                        std::transform(str.begin(), str.end(), str.begin(),
-                                       ::tolower);
+                        const std::string str = to_lower(to_string(r));
                         return l.empty() ? str : l + " " + str;
                       });
 

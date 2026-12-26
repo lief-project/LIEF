@@ -45,12 +45,6 @@ namespace LIEF::PE {
 static constexpr size_t SIZEOF_OPT_HEADER_32 = 0xE0;
 static constexpr size_t SIZEOF_OPT_HEADER_64 = 0xF0;
 
-inline std::string to_lower(std::string_view str) {
-  std::string lower{str};
-  std::transform(str.begin(), str.end(), lower.begin(), ::tolower);
-  return lower;
-}
-
 bool is_pe(BinaryStream& stream) {
   using signature_t = std::array<char, sizeof(details::PE_Magic)>;
   ScopedStream scoped(stream, 0);
