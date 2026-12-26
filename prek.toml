@@ -74,6 +74,15 @@ always_run = true
 stages = ["pre-commit"]
 
 [[repos.hooks]]
+id = "cross-api-resolve"
+name = "lint - cross-API links"
+language = "system"
+entry = "cargo run --quiet --locked --manifest-path internal/lief-lint/Cargo.toml -- cross-api-resolve"
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]
+
+[[repos.hooks]]
 id = "iwyu-lint"
 name = "IWYU"
 language = "system"
