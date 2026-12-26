@@ -1502,6 +1502,13 @@
     :py:func:`lief.PE.check_layout`
     :cpp:func:`LIEF::PE::check_layout`
     :rust:func:`lief::pe::check_layout`
+    :rust:func:`lief::pe::check_layout_with_mode`
+
+.. |lief-pe-layout_mode| lief-api:: lief.PE.LAYOUT_MODE
+
+    :py:class:`lief.PE.LAYOUT_MODE`
+    :cpp:enum:`LIEF::PE::LAYOUT_MODE`
+    :rust:enum:`lief::pe::LayoutMode`
 
 .. |lief-macho-check_layout| lief-api:: lief.MachO.check_layout()
 

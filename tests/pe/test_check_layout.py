@@ -9,6 +9,15 @@ CHARACTERISTICS = lief.PE.Header.CHARACTERISTICS
 DLL_CHARACTERISTICS = lief.PE.OptionalHeader.DLL_CHARACTERISTICS
 IMAGE_GUARD = lief.PE.LoadConfiguration.IMAGE_GUARD
 BASE_RELOCATION_TABLE = lief.PE.DataDirectory.TYPES.BASE_RELOCATION_TABLE
+IAT = lief.PE.DataDirectory.TYPES.IAT
+CHARACTERISTICS_SECTION = lief.PE.Section.CHARACTERISTICS
+LAYOUT_MODE = lief.PE.LAYOUT_MODE
+
+
+def _section(pe: lief.PE.Binary, name: str) -> lief.PE.Section:
+    section = pe.get_section(name)
+    assert section is not None
+    return section
 
 
 def _winapp_load_configuration() -> tuple[lief.PE.Binary, lief.PE.LoadConfiguration]:
@@ -542,9 +551,231 @@ def test_non_utf8_section_name():
     assert section.name == b"\xff\xfe\xfd\xfc"
     section.characteristics &= ~int(lief.PE.Section.CHARACTERISTICS.MEM_READ)
 
-    ok, err = lief.PE.check_layout(pe)
+    # Only the user-mode loader requires the IAT slots to be readable
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.USER)
     assert not ok
     assert (
         "ataport.SYS:AtaPortCopyMemory IAT: 0x00004010 -- Missing MEM_READ in the "
         "pointed section ('\\xff\\xfe\\xfd\\xfc')"
     ) in err
+
+
+@pytest.mark.parametrize(
+    "sample", ["PE/PE64_x86-64_atapi.sys", "PE/winsetupmon.sys", "PE/netio.sys"]
+)
+def test_driver_layout(sample: str):
+    pe = parse_pe(sample)
+    assert pe.is_kernel_driver
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+
+def test_driver_iat_slots():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    iat_dir = pe.data_directory(IAT)
+    assert iat_dir is not None
+
+    assert pe.imports[0].entries[-1].iat_address == 0x40C0
+    iat_dir.size = 0xC0
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "ataport.SYS:AtaPortRequestCallback IAT slot 0x000040c0 is outside the "
+        "IAT directory [0x00004000, 0x000040c0)"
+    )
+
+    iat_dir.size = 0xD0
+    iat_dir.rva = pe.optional_header.sizeof_image - 0x10
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "IAT directory is beyond the image size: RVA=0x8ff0, Size=0xd0"
+
+
+def test_user_mode_iat_slots():
+    # The user-mode loader requires the IAT slots outside of the IAT directory
+    # to be writable
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    iat_dir = pe.data_directory(IAT)
+    assert iat_dir is not None
+    iat_dir.size = 0xC0
+
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.USER)
+    assert not ok
+    assert "Missing MEM_WRITE" in err
+
+
+def test_driver_without_iat_directory():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    iat_dir = pe.data_directory(IAT)
+    assert iat_dir is not None
+
+    iat_dir.rva = 0
+    iat_dir.size = 0
+
+    # The kernel makes the address table of each import writable
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    _section(pe, ".rdata").characteristics |= int(CHARACTERISTICS_SECTION.MEM_EXECUTE)
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "ataport.SYS:AtaPortCopyMemory IAT slot 0x00004010 is in the executable "
+        "section '.rdata'"
+    )
+
+    # The user-mode loader requires the IAT directory
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.USER)
+    assert not ok
+    assert err == "IAT directory is not set"
+
+
+def test_driver_hvci_alignment():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    pe.optional_header.section_alignment = 0x200
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Section alignment must be at least a page with HVCI: 0x200"
+
+    # The size of the sections no longer matches SizeOfImage
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert not ok
+    assert err == "Section size mismatch"
+
+
+@pytest.mark.private
+def test_x86_driver_hvci():
+    # A driver for x86 (PE32) whose section alignment is 0x200
+    pe = parse_pe("private/PE/driver_x86_low_alignment.sys")
+    assert pe.header.machine == lief.PE.Header.MACHINE_TYPES.I386
+    assert pe.optional_header.section_alignment == 0x200
+    assert pe.is_kernel_driver
+
+    # HVCI doesn't exist on x86
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+
+def test_driver_hvci_writable_code():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+
+    init = _section(pe, "INIT")
+    assert init.has_characteristic(CHARACTERISTICS_SECTION.MEM_WRITE)
+    assert init.has_characteristic(CHARACTERISTICS_SECTION.MEM_EXECUTE)
+    assert init.has_characteristic(CHARACTERISTICS_SECTION.MEM_DISCARDABLE)
+
+    _section(pe, ".text").characteristics |= int(CHARACTERISTICS_SECTION.MEM_WRITE)
+
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Section '.text' is both writable and executable"
+
+    # The rules of HVCI only apply to the kernel drivers
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.USER)
+    assert ok, err
+
+
+def test_user_mode_executable_iat():
+    # The IAT of this executable is in a section that the kernel can't make
+    # writable with HVCI
+    pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
+    _section(pe, ".rdata").characteristics |= int(CHARACTERISTICS_SECTION.MEM_EXECUTE)
+    assert not pe.is_kernel_driver
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    # The rules of the kernel only apply to a user-mode image on request
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.KERNEL)
+    assert not ok
+    assert err == "The IAT directory is in the executable section '.rdata'"
+
+    ok, err = lief.PE.check_layout(pe, mode=LAYOUT_MODE.KERNEL, hvci=False)
+    assert ok, err
+
+
+def test_driver_hvci_code_raw_size():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+
+    text = _section(pe, ".text")
+    assert text.virtual_size == 0x2BE4
+    text.sizeof_raw_data = 0x1C00
+
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Executable section '.text' has more pages in memory than in the file: "
+        "SizeOfRawData=0x1c00, VirtualSize=0x2be4"
+    )
+
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    init = _section(pe, "INIT")
+    init.sizeof_raw_data = 0
+
+    ok, err = lief.PE.check_layout(pe)
+    assert ok, err
+
+    init.characteristics &= ~int(
+        CHARACTERISTICS_SECTION.MEM_WRITE | CHARACTERISTICS_SECTION.MEM_DISCARDABLE
+    )
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Executable section 'INIT' has more pages in memory than in the file: "
+        "SizeOfRawData=0x0, VirtualSize=0x42a"
+    )
+
+
+def test_driver_hvci_executable_iat():
+    pe = parse_pe("PE/PE64_x86-64_atapi.sys")
+    _section(pe, ".rdata").characteristics |= int(CHARACTERISTICS_SECTION.MEM_EXECUTE)
+
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "The IAT directory is in the executable section '.rdata'"
+
+
+def test_driver_hvci_load_configuration():
+    pe = parse_pe("PE/winsetupmon.sys")
+    config = pe.load_configuration
+    assert config is not None
+
+    text = _section(pe, ".text")
+    config.guard_cf_dispatch_function_pointer = pe.imagebase + text.virtual_address
+
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == (
+        "Guard CF dispatch function pointer is in the executable section '.text'"
+    )
+
+
+@pytest.mark.private
+def test_driver_non_utf8_section_name():
+    # See test_non_utf8_section_name()
+    pe = parse_pe("private/PE/check_layout_non_utf8_section_name.pe")
+    pe.sections[1].characteristics |= int(CHARACTERISTICS_SECTION.MEM_EXECUTE)
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert (
+        err == "The IAT directory is in the executable section '\\xff\\xfe\\xfd\\xfc'"
+    )

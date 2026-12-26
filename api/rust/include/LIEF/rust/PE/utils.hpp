@@ -26,9 +26,10 @@ class PE_Utils {
     return LIEF::PE::is_pe(file);
   }
 
-  static auto check_layout(const PE_Binary& bin, std::string* error) {
+  static auto check_layout(const PE_Binary& bin, std::string* error, uint32_t mode,
+                           bool hvci) {
     return LIEF::PE::check_layout(static_cast<const LIEF::PE::Binary&>(bin.get()),
-                                  error);
+                                  error, LIEF::PE::LAYOUT_MODE(mode), hvci);
   }
 
   static uint32_t get_type(const std::string& file) {

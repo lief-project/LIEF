@@ -143,10 +143,29 @@ pub fn parse_with_config<P: AsRef<Path>>(path: P, config: &ParserConfig) -> Opti
 
 /// Check that the layout of the given binary is correct from the Windows loader
 /// perspective
+///
+/// A kernel driver ([`Binary::is_kernel_driver`]) is also
+/// checked with the rules of HVCI.
+/// See [`check_layout_with_mode`] to select the rules that are checked.
 pub fn check_layout(binary: &Binary) -> Result<(), String> {
+    check_layout_with_mode(binary, LayoutMode::AUTO, true)
+}
+
+/// Check that the layout of the given binary is correct from the Windows loader
+/// perspective
+///
+/// If `hvci` is true, a kernel driver is also checked with
+/// the rules that Windows enforces when Hypervisor-protected Code Integrity
+/// (HVCI, *Memory integrity*) is enabled.
+pub fn check_layout_with_mode(binary: &Binary, mode: LayoutMode, hvci: bool) -> Result<(), String> {
     cxx::let_cxx_string!(error = "");
     unsafe {
-        if ffi::PE_Utils::check_layout(binary.as_ffi(), error.as_mut().get_unchecked_mut()) {
+        if ffi::PE_Utils::check_layout(
+            binary.as_ffi(),
+            error.as_mut().get_unchecked_mut(),
+            mode.into(),
+            hvci,
+        ) {
             return Ok(());
         }
     }
@@ -224,5 +243,18 @@ enum_from_int! {
         DEFAULT = 0x00000000,
         /// Use pefile algorithm (same as VirusTotal)
         PEFILE = 0x00000001,
+    }
+}
+
+enum_from_int! {
+    /// Rules that [`check_layout_with_mode`] checks
+    #[allow(non_camel_case_types)]
+    LayoutMode: u32 {
+        /// Try to infer the PE type and run the appropriated rules
+        AUTO = 0x00000000,
+        /// Rules for a user-mode binary
+        USER = 0x00000001,
+        /// Rules for a kernel (driver) binary
+        KERNEL = 0x00000002,
     }
 }

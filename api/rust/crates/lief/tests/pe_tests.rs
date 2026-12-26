@@ -12,7 +12,7 @@ use lief::pe::resources::{Node, NodeBase};
 use lief::pe::signature::Signature;
 use lief::pe::signature::attributes::Attribute;
 use lief::pe::signature::content_info::{Content, ContentTrait, PKCS9TSTInfo};
-use lief::pe::{Algorithms, data_directory, signature};
+use lief::pe::{Algorithms, LayoutMode, check_layout_with_mode, data_directory, signature};
 use std::env;
 use std::fmt::format;
 use std::io::Cursor;
@@ -712,4 +712,27 @@ fn test_is_kernel_driver() {
         let pe = parse_pe_without_signature(sample);
         assert_eq!(pe.is_kernel_driver(), expected, "{sample}");
     }
+}
+
+#[test]
+fn test_check_layout_mode() {
+    let atapi = parse_pe_without_signature("PE64_x86-64_atapi.sys");
+    assert!(atapi.is_kernel_driver());
+    assert_eq!(lief::pe::check_layout(&atapi), Ok(()));
+    for mode in [LayoutMode::AUTO, LayoutMode::USER, LayoutMode::KERNEL] {
+        assert_eq!(check_layout_with_mode(&atapi, mode, true), Ok(()));
+        assert_eq!(check_layout_with_mode(&atapi, mode, false), Ok(()));
+    }
+
+    // This packed executable has no IAT directory, which only the rules of the
+    // user-mode loader require
+    let upx = parse_pe_without_signature("PE32_x86_binary_cmd-upx.exe");
+    assert!(!upx.is_kernel_driver());
+    let error = Err("IAT directory is not set".to_string());
+    assert_eq!(lief::pe::check_layout(&upx), error);
+    assert_eq!(check_layout_with_mode(&upx, LayoutMode::USER, true), error);
+    assert_eq!(
+        check_layout_with_mode(&upx, LayoutMode::KERNEL, true),
+        Ok(())
+    );
 }

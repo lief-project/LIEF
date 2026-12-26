@@ -800,6 +800,10 @@ ______________________________________________________________________
 ```
 
 ```{eval-rst}
+.. doxygenenum:: LIEF::PE::LAYOUT_MODE
+```
+
+```{eval-rst}
 .. doxygenfunction:: LIEF::PE::get_type(std::string_view)
 ```
 

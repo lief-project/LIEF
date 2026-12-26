@@ -20,6 +20,11 @@ pub mod ffi {
         #[Self = "PE_Utils"]
         fn resolve_ordinals(imp: &PE_Import, strict: bool, use_std: bool) -> UniquePtr<PE_Import>;
         #[Self = "PE_Utils"]
-        unsafe fn check_layout(bin: &PE_Binary, error: *mut CxxString) -> bool;
+        unsafe fn check_layout(
+            bin: &PE_Binary,
+            error: *mut CxxString,
+            mode: u32,
+            hvci: bool,
+        ) -> bool;
     }
 }

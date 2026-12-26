@@ -1141,6 +1141,10 @@ ______________________________________________________________________
 ```
 
 ```{eval-rst}
+.. autoclass:: lief.PE.LAYOUT_MODE
+```
+
+```{eval-rst}
 .. autofunction:: lief.is_pe
 ```
 

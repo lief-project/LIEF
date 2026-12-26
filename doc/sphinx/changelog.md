@@ -107,6 +107,9 @@
 
 :PE:
 
+  * |lief-pe-check_layout| checks the kernel drivers with the rules of the
+    Windows kernel and with HVCI. |lief-pe-layout_mode| forces the rules of the
+    kernel or those of the user-mode loader.
   * Fix the parsing of the base relocations of the first page of the PE image
   * Fix the UTF-8 conversion of the resource strings (e.g. the names of
     |lief-pe-resource-node|) and of the Authenticode program names: the

@@ -45,6 +45,18 @@ enum class IMPHASH_MODE {
 
 };
 
+/// Enum to define the rules that LIEF::PE::check_layout checks
+enum class LAYOUT_MODE {
+  /// Try to infer the PE type and run the appropriated rules
+  AUTO = 0,
+
+  /// Rules for a user-mode binary
+  USER,
+
+  /// Rules for a kernel (driver) binary
+  KERNEL,
+};
+
 /// Check if the given stream wraps a PE binary
 LIEF_API bool is_pe(BinaryStream& stream);
 
@@ -102,7 +114,12 @@ LIEF_API ALGORITHMS algo_from_oid(std::string_view oid);
 
 /// Check that the layout of the given Binary is correct from the Windows loader
 /// perspective
-LIEF_API bool check_layout(const Binary& bin, std::string* error_info = nullptr);
+///
+/// If `hvci` is true, a kernel driver is also checked with
+/// the rules that Windows enforces when Hypervisor-protected Code Integrity
+/// (HVCI, *Memory integrity*) is enabled.
+LIEF_API bool check_layout(const Binary& bin, std::string* error_info = nullptr,
+                           LAYOUT_MODE mode = LAYOUT_MODE::AUTO, bool hvci = true);
 
 }
 }

@@ -42,6 +42,16 @@ void init_utils(nb::module_& m) {
       .value("VT", IMPHASH_MODE::VT,
              "Same as PEFILE since Virus Total is using pefile");
 
+  nb::enum_<LAYOUT_MODE>(
+      m, "LAYOUT_MODE",
+      "Enum to define the rules that :func:`~lief.PE.check_layout` checks"_doc
+  )
+      .value("AUTO", LAYOUT_MODE::AUTO,
+             "Try to infer the PE type and run the appropriated rules"_doc)
+      .value("USER", LAYOUT_MODE::USER, "Rules for a user-mode binary"_doc)
+      .value("KERNEL", LAYOUT_MODE::KERNEL,
+             "Rules for a kernel (driver) binary"_doc);
+
   m.def("oid_to_string", &oid_to_string,
         "Convert an OID to a human-readable string"_doc);
 
@@ -121,9 +131,10 @@ void init_utils(nb::module_& m) {
 
   m.def(
       "check_layout",
-      [](const Binary& bin) -> std::pair<bool, nb::str> {
+      [](const Binary& bin, LAYOUT_MODE mode,
+         bool hvci) -> std::pair<bool, nb::str> {
         std::string error;
-        if (!check_layout(bin, &error)) {
+        if (!check_layout(bin, &error, mode, hvci)) {
           return {false, LIEF::py::escaped_string(error)};
         }
         return {true, nb::str("")};
@@ -131,8 +142,12 @@ void init_utils(nb::module_& m) {
       R"doc(
       Check that the layout of the given binary is correct from the Windows loader
       perspective.
+
+      If ``hvci`` is true, a kernel driver is also checked with
+      the rules that Windows enforces when Hypervisor-protected Code Integrity
+      (HVCI, *Memory integrity*) is enabled.
       )doc"_doc,
-      "binary"_a
+      "binary"_a, "mode"_a = LAYOUT_MODE::AUTO, "hvci"_a = true
   );
 }
 }

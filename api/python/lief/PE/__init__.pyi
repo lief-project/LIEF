@@ -5020,6 +5020,13 @@ class IMPHASH_MODE(enum.Enum):
 
     VT = 1
 
+class LAYOUT_MODE(enum.Enum):
+    AUTO = 0
+
+    USER = 1
+
+    KERNEL = 2
+
 def oid_to_string(arg: str, /) -> str: ...
 
 @overload
@@ -5032,4 +5039,4 @@ def get_imphash(binary: Binary, mode: IMPHASH_MODE = IMPHASH_MODE.DEFAULT) -> st
 
 def resolve_ordinals(imp: Import, strict: bool = False, use_std: bool = False) -> Union[Import, lief.lief_errors]: ...
 
-def check_layout(binary: Binary) -> tuple[bool, str]: ...
+def check_layout(binary: Binary, mode: LAYOUT_MODE = LAYOUT_MODE.AUTO, hvci: bool = True) -> tuple[bool, str]: ...

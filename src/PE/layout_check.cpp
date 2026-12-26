@@ -33,6 +33,11 @@
 
 namespace LIEF::PE {
 
+static std::string format_entry_name(const ImportEntry& entry) {
+  return entry.is_ordinal() ? fmt::format("#{:04d}", entry.ordinal()) :
+                              std::string(entry.name());
+}
+
 class LayoutChecker {
   public:
   static constexpr uint32_t DEFAULT_PAGE_SIZE = 0x1000;
@@ -40,7 +45,7 @@ class LayoutChecker {
   static constexpr uint64_t MIN_ARM64_IMAGEBASE = uint64_t{1} << 32;
 
   LayoutChecker() = delete;
-  LayoutChecker(const Binary& bin) :
+  LayoutChecker(const Binary& bin, LAYOUT_MODE mode, bool hvci) :
     pe(bin),
     arch(bin.header().machine()),
     e_lfanew(bin.dos_header().addressof_new_exeheader()),
@@ -49,7 +54,23 @@ class LayoutChecker {
     file_alignment(bin.optional_header().file_alignment()),
     sizeof_headers(bin.optional_header().sizeof_headers()),
     vaddr_start(bin.imagebase()),
-    vaddr_end(bin.imagebase() + bin.virtual_size()) {}
+    vaddr_end(bin.imagebase() + bin.virtual_size()),
+    is_driver(is_checked_as_driver(bin, mode)),
+    hvci(is_driver && hvci && supports_hvci(arch)) {}
+
+  static bool is_checked_as_driver(const Binary& bin, LAYOUT_MODE mode) {
+    switch (mode) {
+      case LAYOUT_MODE::USER: return false;
+      case LAYOUT_MODE::KERNEL: return true;
+      case LAYOUT_MODE::AUTO: break;
+    }
+    return bin.is_kernel_driver();
+  }
+
+  static bool supports_hvci(Header::MACHINE_TYPES arch) {
+    return arch == Header::MACHINE_TYPES::AMD64 ||
+           arch == Header::MACHINE_TYPES::ARM64;
+  }
 
   bool check_dos_header();
   bool check_header();
@@ -65,6 +86,11 @@ class LayoutChecker {
   bool check_guard_table(const LoadConfiguration& config, const char* name,
                          uint64_t table, uint32_t count);
   bool check_imports();
+  bool check_strong_code();
+  bool check_driver_imports();
+  bool check_driver_iat(const DataDirectory& iat_dir);
+  bool check_driver_thunks();
+  bool check_driver_load_config();
   bool check_tls();
   bool check_relocations();
   bool check_relocation_dir(const DataDirectory& dir);
@@ -137,6 +163,37 @@ class LayoutChecker {
                         offsetof(details::pe32_optional_header, ImageBase));
   }
 
+  // Return the first executable section that shares a page with the range
+  // [rva, rva + size)
+  const Section* find_executable_section(uint64_t rva, uint64_t size) const {
+    if (size == 0) {
+      return nullptr;
+    }
+
+    const uint64_t start = align_down(rva, DEFAULT_PAGE_SIZE);
+    const uint64_t end = align(rva + size, DEFAULT_PAGE_SIZE);
+
+    for (const Section& section : pe.sections()) {
+      if (!section.has_characteristic(Section::CHARACTERISTICS::MEM_EXECUTE)) {
+        continue;
+      }
+
+      const uint32_t vsize = section.virtual_size() != 0 ?
+                                 section.virtual_size() :
+                                 section.sizeof_raw_data();
+      const uint64_t section_start =
+          align_down(section.virtual_address(), DEFAULT_PAGE_SIZE);
+
+      const uint64_t section_end =
+          section.virtual_address() + align(vsize, section_alignment);
+
+      if (section_start < end && start < section_end) {
+        return &section;
+      }
+    }
+    return nullptr;
+  }
+
   bool check() {
     if (filesz == 0) {
       return error("Invalid filesz");
@@ -166,11 +223,19 @@ class LayoutChecker {
       return false;
     }
 
+    if (hvci && !check_strong_code()) {
+      return false;
+    }
+
     if (!check_load_config()) {
       return false;
     }
 
-    if (!check_imports()) {
+    if (is_driver ? !check_driver_imports() : !check_imports()) {
+      return false;
+    }
+
+    if (hvci && !check_driver_load_config()) {
       return false;
     }
 
@@ -234,6 +299,8 @@ class LayoutChecker {
   uint64_t sizeof_headers = 0;
   uint64_t vaddr_start = 0;
   uint64_t vaddr_end = 0;
+  bool is_driver = false;
+  bool hvci = false;
 };
 
 
@@ -359,6 +426,13 @@ bool LayoutChecker::check_opt_header() {
 
   if (section_alignment < file_alignment) {
     return error("Section alignment must be larger than file alignment");
+  }
+
+  // `MiBuildImageControlArea` rejects these images when it creates the image
+  // section of a driver with HVCI
+  if (section_alignment < DEFAULT_PAGE_SIZE && hvci) {
+    return error("Section alignment must be at least a page with HVCI: {:#x}",
+                 section_alignment);
   }
 
   if (section_alignment < DEFAULT_PAGE_SIZE && !is_legacy_arch()) {
@@ -959,9 +1033,7 @@ bool LayoutChecker::check_imports() {
   for (const Import& imp : imports) {
     for (const ImportEntry& entry : imp.entries()) {
       const uint32_t iat_address = entry.iat_address(); // RVA
-      std::string entry_name = entry.is_ordinal() ?
-                                   fmt::format("#{:04d}", entry.ordinal()) :
-                                   std::string(entry.name());
+      const std::string entry_name = format_entry_name(entry);
       // 2-byte alignment seems sufficient
       if (iat_address % sizeof(uint16_t) != 0) {
         return error("{}:{} IAT is wrongly aligned: {:#010x}", imp.name(),
@@ -1039,6 +1111,155 @@ bool LayoutChecker::check_imports() {
     }
   }
   return true;
+}
+
+// `MiValidateStrongCodeDriverImage`: with HVCI, the kernel rejects a driver
+// whose code could be modified or would not entirely come from the file
+bool LayoutChecker::check_strong_code() {
+  for (const Section& section : pe.sections()) {
+    if (!section.has_characteristic(Section::CHARACTERISTICS::MEM_EXECUTE)) {
+      continue;
+    }
+
+    const bool is_discardable = section.is_discardable();
+    if (section.has_characteristic(Section::CHARACTERISTICS::MEM_WRITE) &&
+        !is_discardable)
+    {
+      return error("Section '{}' is both writable and executable", section.name());
+    }
+
+    const uint32_t raw_size = section.sizeof_raw_data();
+    const bool larger_memory_page =
+        align(raw_size, DEFAULT_PAGE_SIZE) <
+        align(section.virtual_size(), DEFAULT_PAGE_SIZE);
+
+    if (larger_memory_page && (raw_size != 0 || !is_discardable)) {
+      return error("Executable section '{}' has more pages in memory than in "
+                   "the file: SizeOfRawData={:#x}, VirtualSize={:#x}",
+                   section.name(), raw_size, section.virtual_size());
+    }
+  }
+  return true;
+}
+
+// `MiSetImportTableProtection`: the kernel makes the import address table
+// writable while it resolves the imports of a driver
+bool LayoutChecker::check_driver_imports() {
+  const DataDirectory* iat_dir = pe.iat_dir();
+  if (iat_dir != nullptr && iat_dir->RVA() != 0 && iat_dir->size() != 0) {
+    return check_driver_iat(*iat_dir);
+  }
+  return check_driver_thunks();
+}
+
+bool LayoutChecker::check_driver_iat(const DataDirectory& iat_dir) {
+  const uint64_t iat_start = iat_dir.RVA();
+  const uint64_t iat_end = iat_start + iat_dir.size();
+
+  if (iat_end > pe.optional_header().sizeof_image()) {
+    return error("IAT directory is beyond the image size: RVA={:#x}, Size={:#x}",
+                 iat_dir.RVA(), iat_dir.size());
+  }
+
+  for (const Import& imp : pe.imports()) {
+    // The kernel stops at the first import without a lookup table
+    if (imp.import_lookup_table_rva() == 0) {
+      break;
+    }
+
+    for (const ImportEntry& entry : imp.entries()) {
+      if (entry.ilt_value() == 0) {
+        break;
+      }
+
+      const uint64_t slot = entry.iat_address();
+      if (slot < iat_start || slot + ptr_size() > iat_end) {
+        return error("{}:{} IAT slot {:#010x} is outside the IAT directory "
+                     "[{:#010x}, {:#010x})",
+                     imp.name(), format_entry_name(entry), slot, iat_start,
+                     iat_end);
+      }
+    }
+  }
+
+  if (!hvci) {
+    return true;
+  }
+
+  if (const Section* section = find_executable_section(iat_start, iat_dir.size()))
+  {
+    return error("The IAT directory is in the executable section '{}'",
+                 section->name());
+  }
+  return true;
+}
+
+// Without IAT directory, the kernel makes the address table of each import
+// writable
+bool LayoutChecker::check_driver_thunks() {
+  const uint64_t sizeof_image = pe.optional_header().sizeof_image();
+
+  for (const Import& imp : pe.imports()) {
+    if (imp.import_lookup_table_rva() == 0) {
+      break;
+    }
+
+    for (const ImportEntry& entry : imp.entries()) {
+      if (entry.ilt_value() == 0) {
+        break;
+      }
+
+      const uint64_t slot = entry.iat_address();
+      if (slot + ptr_size() > sizeof_image) {
+        return error("{}:{} IAT slot {:#010x} is beyond the image size",
+                     imp.name(), format_entry_name(entry), slot);
+      }
+
+      if (!hvci) {
+        continue;
+      }
+
+      if (const Section* section = find_executable_section(slot, ptr_size())) {
+        return error("{}:{} IAT slot {:#010x} is in the executable section '{}'",
+                     imp.name(), format_entry_name(entry), slot, section->name());
+      }
+    }
+  }
+  return true;
+}
+
+// `MiProcessKernelCfgImageLoadConfig` and `MiProcessKernelUmaImageLoadConfig`:
+// with HVCI, the kernel writes the function pointers of Control Flow Guard and
+// of the UMA table
+bool LayoutChecker::check_driver_load_config() {
+  // Number of bytes written in the UMA table (Windows build 29716)
+  static constexpr uint32_t SIZEOF_UMA_FUNCTIONS = 0x150;
+
+  const LoadConfiguration* config = pe.load_configuration();
+  if (config == nullptr) {
+    return true;
+  }
+
+  const uint64_t imagebase = pe.optional_header().imagebase();
+  const auto check_writable = [&](const char* name, std::optional<uint64_t> va,
+                                  uint64_t size) {
+    if (va.value_or(0) <= imagebase) {
+      return true;
+    }
+
+    if (const Section* section = find_executable_section(*va - imagebase, size)) {
+      return error("{} is in the executable section '{}'", name, section->name());
+    }
+    return true;
+  };
+
+  return check_writable("Guard CF check function pointer",
+                        config->guard_cf_check_function_pointer(), ptr_size()) &&
+         check_writable("Guard CF dispatch function pointer",
+                        config->guard_cf_dispatch_function_pointer(),
+                        ptr_size()) &&
+         check_writable("UMA function pointers", config->uma_function_pointers(),
+                        SIZEOF_UMA_FUNCTIONS);
 }
 
 bool LayoutChecker::check_tls() {
@@ -1267,8 +1488,9 @@ bool LayoutChecker::check_relocations() {
   return true;
 }
 
-bool check_layout(const Binary& bin, std::string* error_info) {
-  LayoutChecker checker(bin);
+bool check_layout(const Binary& bin, std::string* error_info, LAYOUT_MODE mode,
+                  bool hvci) {
+  LayoutChecker checker(bin, mode, hvci);
   if (!checker.check()) {
     if (error_info != nullptr) {
       *error_info = checker.get_error();
