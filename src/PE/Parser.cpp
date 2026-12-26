@@ -1264,6 +1264,7 @@ ok_error_t Parser::parse_signature() {
   }
 
   static constexpr uint64_t SIZEOF_HEADER = 8;
+  static constexpr uint16_t REVISION_2_0 = 0x200;
   static constexpr uint16_t PKCS_SIGNED_DATA = 2;
 
   /*** /!\ In this data directory, RVA is used as an **OFFSET** /!\ ****/
@@ -1310,8 +1311,12 @@ ok_error_t Parser::parse_signature() {
     offset += entry_size;
     LIEF_DEBUG("Signature {}r{:#x} ({:#x} bytes)", *certificate_type, *revision,
                *length);
-    if (*certificate_type != PKCS_SIGNED_DATA || *length == SIZEOF_HEADER) {
-      continue;
+    if (*revision != REVISION_2_0 || *certificate_type != PKCS_SIGNED_DATA ||
+        *length == SIZEOF_HEADER)
+    {
+      LIEF_WARN("Unsupported WIN_CERTIFICATE (revision: {:#x}, type: {})",
+                *revision, *certificate_type);
+      return make_error_code(lief_errors::not_supported);
     }
 
     std::vector<uint8_t> raw_signature;

@@ -968,20 +968,68 @@ def test_issue_1049():
     assert pe.authentihash_sha256 == b""
 
 
+def _win_certificates(
+    raw: bytes, table: lief.PE.DataDirectory
+) -> list[tuple[int, int, int]]:
+    """(length, revision, type) of the records of the certificate table"""
+    records = []
+    offset = table.rva
+    while offset + 8 <= table.rva + table.size:
+        length, revision, certificate_type = struct.unpack_from("<IHH", raw, offset)
+        records.append((length, revision, certificate_type))
+        offset += max(8, length + (-length % 8))
+    return records
+
+
 @pytest.mark.private
-def test_certificate_table_skips_unsupported_entry():
-    path = get_path_sample("private/PE/certificate_table_unsupported_entry.pe")
-    raw = path.read_bytes()
+@pytest.mark.parametrize(
+    ("sample", "records", "nb_signatures", "expected"),
+    [
+        pytest.param(
+            "leading_x509_record",
+            [(16, 0x200, 1), (0x1C28, 0x200, 2)],
+            0,
+            lief.PE.Signature.VERIFICATION_FLAGS.NO_SIGNATURE,
+            id="leading record of another type",
+        ),
+        pytest.param(
+            "leading_record_without_payload",
+            [(8, 0x200, 2), (0x1C28, 0x200, 2)],
+            0,
+            lief.PE.Signature.VERIFICATION_FLAGS.NO_SIGNATURE,
+            id="leading record without payload",
+        ),
+        pytest.param(
+            "revision_1_0",
+            [(0x1C28, 0x100, 2)],
+            0,
+            lief.PE.Signature.VERIFICATION_FLAGS.NO_SIGNATURE,
+            id="revision 1.0",
+        ),
+        pytest.param(
+            "trailing_x509_record",
+            [(0x1C28, 0x200, 2), (16, 0x200, 1)],
+            1,
+            lief.PE.Signature.VERIFICATION_FLAGS.OK,
+            id="trailing record of another type",
+        ),
+    ],
+)
+def test_certificate_table_unsupported_record(sample, records, nb_signatures, expected):
+    """
+    Code Integrity only reads the first record, which must be a PKCS #7
+    SignedData of revision 2.0. The PE SIP of wintrust.dll reads the records by
+    index and only decodes the PKCS #7 ones.
+    """
+    path = get_path_sample(f"private/PE/certificate_table_{sample}.pe")
     pe = parse_pe(path)
 
-    # The signature follows a record whose type (0xFFFF) is not supported
     table = pe.data_directory(lief.PE.DataDirectory.TYPES.CERTIFICATE_TABLE)
     assert table is not None
-    assert struct.unpack_from("<IHH", raw, table.rva) == (8, 0x200, 0xFFFF)
-    assert struct.unpack_from("<HH", raw, table.rva + 12) == (0x200, 2)
+    assert _win_certificates(path.read_bytes(), table) == records
 
-    assert len(pe.signatures) == 1
-    assert pe.verify_signature() == lief.PE.Signature.VERIFICATION_FLAGS.OK
+    assert len(pe.signatures) == nb_signatures
+    assert pe.verify_signature() == expected
 
 
 @pytest.mark.private
