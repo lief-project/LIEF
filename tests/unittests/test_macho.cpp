@@ -34,6 +34,7 @@
 #include "LIEF/MachO/EnumToString.hpp"
 #include "LIEF/MachO/FatBinary.hpp"
 #include "LIEF/MachO/Header.hpp"
+#include "LIEF/MachO/LinkEdit.hpp"
 #include "LIEF/MachO/LoadCommand.hpp"
 #include "LIEF/MachO/MainCommand.hpp"
 #include "LIEF/MachO/Parser.hpp"
@@ -117,6 +118,24 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
       CHECK(index == segments.size());
       CHECK(stream->pos() == slice.fat_offset());
     }
+  }
+
+  SECTION("LinkEdit-copy") {
+    std::unique_ptr<MachO::FatBinary> fat = MachO::Parser::parse(
+        test::get_macho_sample("MachO64_x86-64_binary_id.bin")
+    );
+    REQUIRE(fat != nullptr);
+
+    const MachO::SegmentCommand* linkedit = fat->at(0)->get_segment("__LINKEDIT");
+    REQUIRE(linkedit != nullptr);
+
+    REQUIRE(MachO::LinkEdit::segmentof(*linkedit));
+
+    MachO::LinkEdit copy(*static_cast<const MachO::LinkEdit*>(linkedit));
+    fat.reset();
+
+    copy.content(std::vector<uint8_t>(copy.content().size() + 0x100, 0xCC));
+    CHECK(copy.content().size() == 11104);
   }
 
   SECTION("classof") {

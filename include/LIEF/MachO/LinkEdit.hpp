@@ -53,7 +53,9 @@ class LIEF_API LinkEdit : public SegmentCommand {
   using SegmentCommand::SegmentCommand;
 
   LinkEdit& operator=(LinkEdit other);
-  LinkEdit(const LinkEdit& copy) = default;
+
+  LinkEdit(const LinkEdit& copy) :
+    SegmentCommand(copy) {}
 
   void swap(LinkEdit& other) noexcept;
 
