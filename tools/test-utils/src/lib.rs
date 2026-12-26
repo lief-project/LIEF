@@ -4,7 +4,7 @@ use std::ffi::OsStr;
 use std::fmt::Display;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 
 pub const EMPTY_MAIN: &str = "int main(void) { return 0; }\n";
 pub const LIBFOO: &str = "int foo(void) { return 42; }\n";
@@ -113,29 +113,42 @@ pub struct Outcome {
 pub trait Expect {
     fn succeeds(&mut self) -> Outcome;
     fn fails(&mut self) -> Outcome;
+    fn exits_with(&mut self, code: i32) -> Outcome;
 }
 
 impl Expect for Command {
     fn succeeds(&mut self) -> Outcome {
-        let (success, outcome) = run(self);
-        assert!(success, "{self:?} failed: {}", outcome.stderr);
+        let (status, outcome) = run(self);
+        assert!(status.success(), "{self:?} failed: {}", outcome.stderr);
         outcome
     }
 
     fn fails(&mut self) -> Outcome {
-        let (success, outcome) = run(self);
-        assert!(!success, "{self:?} succeeded: {}", outcome.stdout);
+        let (status, outcome) = run(self);
+        assert!(!status.success(), "{self:?} succeeded: {}", outcome.stdout);
+        outcome
+    }
+
+    fn exits_with(&mut self, code: i32) -> Outcome {
+        let (status, outcome) = run(self);
+        assert_eq!(
+            status.code(),
+            Some(code),
+            "{self:?} ended with {status}: {}{}",
+            outcome.stdout,
+            outcome.stderr
+        );
         outcome
     }
 }
 
-fn run(command: &mut Command) -> (bool, Outcome) {
+fn run(command: &mut Command) -> (ExitStatus, Outcome) {
     let output = command.output().expect("can't run the command");
     let outcome = Outcome {
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
     };
-    (output.status.success(), outcome)
+    (output.status, outcome)
 }
 
 pub fn read(path: &Path) -> Vec<u8> {
