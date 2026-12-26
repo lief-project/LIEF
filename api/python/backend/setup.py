@@ -67,6 +67,9 @@ def _fix_env():
     if config is None:
         raise RuntimeError("Can't get the configuration")
 
+    if (jobs := config.build.parallel_jobs) > 0:
+        os.environ["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
+
     is_msvc_python = sysconfig.get_platform().startswith("win")
     if is_msvc_python:
         if config.build.ninja:
