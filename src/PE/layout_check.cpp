@@ -327,10 +327,6 @@ bool LayoutChecker::check_dos_header() {
   if (e_lfanew < sizeof(details::pe_dos_header)) {
     return error("DOS.e_lfanew is less than the size of the DOS header");
   }
-
-  if (e_lfanew > section_alignment) {
-    return error("DOS.e_lfanew is larger than the section's alignment");
-  }
   return true;
 }
 
@@ -583,16 +579,6 @@ bool LayoutChecker::check_sections() {
 }
 
 bool LayoutChecker::check_code_integrity() {
-  if (section_alignment - e_lfanew <= e_lfanew) {
-    return error("{}:{}", __FUNCTION__, __LINE__);
-  }
-
-  const size_t sizeof_nt_headers =
-      sizeof(details::pe_header) + sizeof(details::pe32_optional_header);
-  if ((e_lfanew + sizeof_nt_headers) > section_alignment) {
-    return error("{}:{}", __FUNCTION__, __LINE__);
-  }
-
   if (pe.optional_header().sizeof_headers() == 0 ||
       pe.optional_header().sizeof_headers() > pe.original_size())
   {

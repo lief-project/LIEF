@@ -182,6 +182,23 @@ def test_low_alignment():
     assert err == "Section alignment must be at least a page for ARMNT"
 
 
+@pytest.mark.private
+def test_e_lfanew_beyond_section_alignment():
+    # Intel driver of Windows build 29716 whose sections are aligned on 0x80
+    # bytes: the NT headers (DOS.e_lfanew = 0xf8) and the section table end
+    # beyond the section alignment
+    pe = parse_pe("private/PE/E1G6032E.sys")
+    assert pe.dos_header.addressof_new_exeheader == 0xF8
+    assert pe.optional_header.section_alignment == 0x80
+
+    ok, err = lief.PE.check_layout(pe, hvci=False)
+    assert ok, err
+
+    ok, err = lief.PE.check_layout(pe)
+    assert not ok
+    assert err == "Section alignment must be at least a page with HVCI: 0x80"
+
+
 def test_relocation_block_size():
     pe = parse_pe("PE/PE64_x86-64_binary_HelloWorld.exe")
 
