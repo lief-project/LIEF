@@ -14,6 +14,7 @@ from utils import (
     get_sample,
     is_linux,
     is_x86_64,
+    needs_linux,
     parse_elf,
 )
 
@@ -308,3 +309,36 @@ def test_1268(tmp_path: Path):
     check_layout(new)
 
     assert "libgadget32.so" in {lib for lib in new.libraries}
+
+
+@needs_linux
+def test_patch_address_wraparound():
+    """
+    The end of the patched area must not wrap around the address space
+    """
+    sample = Path(__file__).parent / "hello_lief.bin"
+
+    code = dedent("""\
+    import lief
+    import sys
+
+    lief.logging.disable()
+    elf = lief.ELF.parse(sys.argv[1])
+    segment = next(s for s in elf.segments if s.type == lief.ELF.Segment.TYPE.LOAD)
+    segment.virtual_address = 0
+    segment.virtual_size = (1 << 64) - 1
+    content = bytes(segment.content)
+
+    elf.patch_address((1 << 64) - 0x10, [0x41] * 0x20)
+    assert bytes(segment.content) == content
+
+    elf.patch_address(0x10, [0x41] * 0x20)
+    assert bytes(segment.content[0x10:0x30]) == b"A" * 0x20
+    print("OK")""")
+
+    stdout = subprocess.check_output(
+        [sys.executable, "-c", code, str(sample)],
+        timeout=60.0,
+        preexec_fn=address_space_limiter(),
+    )
+    assert b"OK" in stdout

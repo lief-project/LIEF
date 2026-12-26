@@ -1387,7 +1387,7 @@ void Binary::patch_address(uint64_t address,
     span<uint8_t> content = section->writable_content();
     const uint64_t offset = address - section->file_offset();
 
-    if (offset + patch_value.size() > content.size()) {
+    if (offset > content.size() || patch_value.size() > content.size() - offset) {
       LIEF_ERR(
           "Patch value ({} bytes @{:#x}) exceeds segment bounds (limit: {:#x})",
           patch_value.size(), offset, content.size()
@@ -1407,7 +1407,9 @@ void Binary::patch_address(uint64_t address,
   const uint64_t offset = address - segment_topatch->virtual_address();
   span<uint8_t> content_ref = segment_topatch->writable_content();
 
-  if (offset + patch_value.size() > content_ref.size()) {
+  if (offset > content_ref.size() ||
+      patch_value.size() > content_ref.size() - offset)
+  {
     LIEF_ERR("Patch value ({} bytes @{:#x}) exceeds segment bounds (limit: {:#x})",
              patch_value.size(), offset, content_ref.size());
     return;
