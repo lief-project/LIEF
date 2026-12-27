@@ -74,7 +74,7 @@ std::unique_ptr<VolatileMetadata> VolatileMetadata::parse(Parser& ctx,
   }
 
   auto max_version = stream.read<uint16_t>();
-  if (!min_version) {
+  if (!max_version) {
     LIEF_DEBUG("{}:{}", __FUNCTION__, __LINE__);
     return nullptr;
   }
