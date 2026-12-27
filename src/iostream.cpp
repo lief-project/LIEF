@@ -164,7 +164,7 @@ vector_iostream& vector_iostream::write(const std::u16string& s,
 }
 
 vector_iostream& vector_iostream::align(size_t alignment, uint8_t fill) {
-  if (raw_->size() % alignment == 0) {
+  if (alignment == 0 || raw_->size() % alignment == 0) {
     return *this;
   }
 

@@ -1317,3 +1317,21 @@ def test_resource_directory_entry_counts(tmp_path: Path):
         assert directory.numberof_name_entries == named.count(True)
         assert directory.numberof_id_entries == named.count(False)
     assert dict(_resource_leaves(rebuilt.resources)) == expected
+
+
+def test_resource_null_file_alignment():
+    pe = parse_pe("PE/PE64_x86-64_binary_mfc-application.exe")
+    assert pe.resources is not None
+
+    expected = dict(_resource_leaves(pe.resources))
+    assert expected
+
+    pe.optional_header.file_alignment = 0
+
+    config = lief.PE.Builder.config_t()
+    config.force_relocating = True
+
+    rebuilt = lief.PE.parse(pe.write_to_bytes(config))
+    assert isinstance(rebuilt, lief.PE.Binary)
+    assert rebuilt.resources is not None
+    assert dict(_resource_leaves(rebuilt.resources)) == expected
