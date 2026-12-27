@@ -60,7 +60,7 @@ Builder::Builder(Binary& binary, const config_t& config) :
     default:
     {
       LIEF_ERR("Unsupported ELF type: {}", to_string(type));
-      std::abort();
+      break;
     }
   }
   ios_.reserve(binary.original_size());
@@ -75,6 +75,10 @@ bool Builder::should_swap() const {
 
 
 ok_error_t Builder::build() {
+  if (layout_ == nullptr) {
+    return make_error_code(lief_errors::not_supported);
+  }
+
   const Header::CLASS elf_class = binary_->type();
   if (elf_class != Header::CLASS::ELF32 && elf_class != Header::CLASS::ELF64) {
     LIEF_ERR("Invalid ELF class");

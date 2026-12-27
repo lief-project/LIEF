@@ -691,6 +691,27 @@ def test_build_error(tmp_path: Path):
     assert output.read_bytes() == original
 
 
+def test_unsupported_type(tmp_path: Path):
+    elf = parse_elf("ELF/ELF64_x86-64_library_libadd.so")
+
+    elf.header.file_type = lief.ELF.Header.FILE_TYPE.NONE
+    assert isinstance(lief.ELF.Builder(elf).build(), lief.lief_errors)
+
+    output = tmp_path / "libadd.so"
+    elf.write(output)
+
+    assert not output.exists()
+
+
+def test_resize_section_without_content():
+    elf = parse_elf("ELF/ELF64_x86-64_library_libadd.so")
+
+    section = elf.sections[0]
+    assert section.type == lief.ELF.Section.TYPE.SHT_NULL_
+    section.size = 0x10
+    assert section.size == 0x10
+
+
 def test_symtab_info(tmp_path: Path):
     """
     sh_info of .symtab is the index of the first non-local symbol

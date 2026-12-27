@@ -177,7 +177,6 @@ void Section::size(uint64_t size) {
     } else {
       if (type() != TYPE::NOBITS) {
         LIEF_ERR("Node not found, cannot resize section '{}'", name());
-        std::abort();
       }
     }
   }

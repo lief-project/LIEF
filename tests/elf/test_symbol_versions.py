@@ -371,6 +371,49 @@ def test_verdef_without_verdefnum(tmp_path: Path):
     assert not new.has(TAG.VERDEFNUM)
 
 
+def test_verdef_without_dynstr(tmp_path: Path):
+    TAG = lief.ELF.DynamicEntry.TAG
+
+    elf = parse_elf("ELF/ELF64_x86-64_library_libfreebl3.so")
+    names = [
+        [aux.name for aux in definition.auxiliary_symbols]
+        for definition in elf.symbols_version_definition
+    ]
+    assert len(names) == 3
+
+    config = lief.ELF.Builder.config_t()
+    config.dyn_str = False
+
+    out = tmp_path / "libfreebl3.so"
+    elf.write(out, config)
+
+    new = parse_elf(out)
+    assert names == [
+        [aux.name for aux in definition.auxiliary_symbols]
+        for definition in new.symbols_version_definition
+    ]
+
+    elf.remove(TAG.STRTAB)
+    elf.write(out)
+
+    new = parse_elf(out)
+    assert new.has(TAG.VERDEF)
+    assert not new.has(TAG.STRTAB)
+
+
+@pytest.mark.private
+def test_verneed_section_out_of_file(tmp_path: Path):
+    """
+    The offset of .gnu.version_r is after the end of the file
+    """
+    elf = parse_elf("private/ELF/verneed_offset.elf")
+
+    out = tmp_path / "verneed_offset.elf"
+    elf.write(out)
+
+    assert parse_elf(out).required_glibc_version == (2, 2)
+
+
 @pytest.mark.private
 def test_verneed_vn_next_wrap_bounded():
     sample = get_sample("private/ELF/verneed_vn_next.elf")

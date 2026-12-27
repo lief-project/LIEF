@@ -477,9 +477,12 @@ class LIEF_LOCAL ExeLayout : public Layout {
   size_t symbol_vdef_size() {
     using Elf_Verdef = typename ELF_T::Elf_Verdef;
     using Elf_Verdaux = typename ELF_T::Elf_Verdaux;
-    CHECK_FATAL(!binary_->symbols_version_definition().empty() &&
-                    verdef_info_.def_to_names.empty(),
-                "Inconsistent state");
+    if (!binary_->symbols_version_definition().empty() &&
+        verdef_info_.def_to_names.empty())
+    {
+      LIEF_ERR("The version definitions can't be rebuilt without .dynstr");
+      return 0;
+    }
     size_t computed_size =
         binary_->symbols_version_definition().size() * sizeof(Elf_Verdef);
 
