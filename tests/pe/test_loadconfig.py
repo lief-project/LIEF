@@ -453,6 +453,18 @@ def test_dynamic_relocations_4():
     assert generic.relocations[0].virtual_address == 0x00215000
 
 
+@pytest.mark.parametrize("sample", ["PE/ntoskrnl.exe", "PE/arm64x_ImagingEngine.dll"])
+def test_copy_dynamic_relocations(sample: str):
+    config = parse_pe(sample).load_configuration
+    assert config is not None
+
+    relocations = [str(reloc) for reloc in config.dynamic_relocations]
+    assert len(relocations) > 0
+
+    copy = config.copy()
+    assert [str(reloc) for reloc in copy.dynamic_relocations] == relocations
+
+
 @pytest.mark.thread_unsafe
 @pytest.mark.parametrize(
     "size, symbols, calls",

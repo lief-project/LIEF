@@ -813,7 +813,7 @@ LoadConfiguration::LoadConfiguration(const LoadConfiguration& other) :
     volatile_metadata_ = other.volatile_metadata_->clone();
   }
 
-  if (other.dynamic_relocs_.empty()) {
+  if (!other.dynamic_relocs_.empty()) {
     dynamic_relocs_.reserve(other.dynamic_relocs_.size());
     std::transform(other.dynamic_relocs_.begin(), other.dynamic_relocs_.end(),
                    std::back_inserter(dynamic_relocs_),
@@ -904,7 +904,8 @@ LoadConfiguration& LoadConfiguration::operator=(const LoadConfiguration& other) 
     volatile_metadata_ = other.volatile_metadata_->clone();
   }
 
-  if (other.dynamic_relocs_.empty()) {
+  dynamic_relocs_.clear();
+  if (!other.dynamic_relocs_.empty()) {
     dynamic_relocs_.reserve(other.dynamic_relocs_.size());
     std::transform(other.dynamic_relocs_.begin(), other.dynamic_relocs_.end(),
                    std::back_inserter(dynamic_relocs_),

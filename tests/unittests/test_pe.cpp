@@ -197,6 +197,20 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     CHECK(other.minor_version() == 5);
   }
 
+  SECTION("copy-load-configuration") {
+    const std::string path = test::get_sample("PE", "arm64x_ImagingEngine.dll");
+    std::unique_ptr<PE::Binary> bin = PE::Parser::parse(path);
+    REQUIRE(bin != nullptr);
+    const PE::LoadConfiguration* config = bin->load_configuration();
+    REQUIRE(config != nullptr);
+    REQUIRE(config->dynamic_relocations().size() == 2);
+
+    PE::LoadConfiguration copy = *config;
+    CHECK(copy.dynamic_relocations().size() == 2);
+    copy = *config;
+    CHECK(copy.dynamic_relocations().size() == 2);
+  }
+
   SECTION("resources_nodes") {
     using namespace PE;
     std::string path =
