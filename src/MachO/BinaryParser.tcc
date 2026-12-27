@@ -1113,7 +1113,7 @@ ok_error_t BinaryParser::parse_load_commands() {
         bp.binary_ = std::unique_ptr<Binary>(new Binary{});
         bp.stream_ = std::move(stream_);
         bp.config_ = config_;
-        bp.visited_ = visited_;
+        bp.visited_ = std::move(visited_);
 
         bp.config_.parse_fileset_macho = false;
 
