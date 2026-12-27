@@ -971,7 +971,9 @@ ok_error_t Binary::shift(size_t value) {
   LIEF_DEBUG("LC Table wrapped by {} / End offset: {:#x} (size: {:x})",
              load_cmd_segment->name(), loadcommands_end,
              load_cmd_segment->data_.size());
-  load_cmd_segment->content_insert(loadcommands_end, value);
+  load_cmd_segment->content_insert(
+      loadcommands_end - load_cmd_segment->file_offset(), value
+  );
 
   // 1. Shift all commands
   // =====================

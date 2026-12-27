@@ -1,4 +1,5 @@
 import ctypes
+import os
 import struct
 import subprocess
 import sys
@@ -17,6 +18,7 @@ def _run(code: str, *args: str):
         [sys.executable, "-c", dedent(code), *args],
         preexec_fn=address_space_limiter(),
         timeout=60.0,
+        env={**os.environ, "MALLOC_PERTURB_": "165"},
     )
 
 
@@ -980,6 +982,27 @@ def test_linkedit_removed_commands():
 
     assert len(function_starts.content) == 0
     assert len(dyld_info.rebase_opcodes) == 0
+
+
+def test_shift_object_file():
+    """
+    The segment of an object file starts after the load commands, not at the beginning
+    of the file
+    """
+    macho = parse_macho("MachO/MachO64_x86-64_object_HelloWorld64.o").at(0)
+    assert macho is not None
+    sections = {s.name: bytes(s.content) for s in macho.sections}
+
+    macho.shift(0x1000)
+    assert {s.name: bytes(s.content) for s in macho.sections} == sections
+
+    fat = lief.MachO.parse(macho.write_to_bytes())
+    assert fat is not None
+
+    new = fat.at(0)
+    assert new is not None
+
+    assert {s.name: bytes(s.content) for s in new.sections} == sections
 
 
 def test_write_uuid_without_data():
