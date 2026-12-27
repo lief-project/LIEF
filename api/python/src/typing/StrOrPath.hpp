@@ -38,6 +38,7 @@ struct StrOrPath : public nanobind::object {
       PyErr_Clear();
       return false;
     }
+    Py_DECREF(buf);
     return true;
   }
 };

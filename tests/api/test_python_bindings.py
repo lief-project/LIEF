@@ -372,6 +372,15 @@ def test_stream_slice_out_of_bound():
     assert sys.getrefcount(part) == references
 
 
+@pytest.mark.parametrize("stream", [lief.FileStream, lief.VectorStream])
+def test_path_references(stream):
+    path = get_sample("ELF/ELF64_x86-64_binary_ls.bin")
+    references = sys.getrefcount(path)
+    for _ in range(10):
+        stream.from_file(path)
+    assert sys.getrefcount(path) == references
+
+
 def test_readinto_buffer_lifetime():
     class Recorder(io.RawIOBase):
         def __init__(self, content: bytes):
