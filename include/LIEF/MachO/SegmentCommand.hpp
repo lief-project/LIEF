@@ -299,6 +299,10 @@ class LIEF_API SegmentCommand : public LoadCommand {
   LIEF_LOCAL virtual void update_data(const update_fnc_ws_t& f, size_t where,
                                       size_t size);
 
+  /// Remove any internal reference to the specified \p command
+  LIEF_LOCAL virtual void
+      remove_refs([[maybe_unused]] const LoadCommand& command) {}
+
   std::string name_;
   uint64_t virtual_address_ = 0;
   uint64_t virtual_size_ = 0;

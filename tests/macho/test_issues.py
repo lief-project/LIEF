@@ -804,6 +804,37 @@ def test_linkedit_exports_trie():
     )
 
 
+def test_linkedit_removed_commands():
+    """
+    __LINKEDIT must not use the commands that are removed, and these commands must not
+    use the content of __LINKEDIT if it is removed
+    """
+    macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert macho is not None
+
+    linkedit = macho.get_segment("__LINKEDIT")
+    assert linkedit is not None
+
+    assert macho.remove_signature()
+    assert macho.remove(lief.MachO.LoadCommand.TYPE.DATA_IN_CODE)
+
+    linkedit.content = list(linkedit.content) + [0] * 0x1000
+
+    function_starts = macho.function_starts
+    assert function_starts is not None
+
+    dyld_info = macho.dyld_info
+    assert dyld_info is not None
+
+    assert len(function_starts.content) > 0
+    assert len(dyld_info.rebase_opcodes) > 0
+
+    assert macho.remove(linkedit)
+
+    assert len(function_starts.content) == 0
+    assert len(dyld_info.rebase_opcodes) == 0
+
+
 @pytest.mark.private
 def test_issue_1412():
     sample = get_sample("private/MachO/issue_1412.macho")

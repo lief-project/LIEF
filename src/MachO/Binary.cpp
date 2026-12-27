@@ -1187,7 +1187,14 @@ bool Binary::remove(const LoadCommand& command) {
     }
   }
 
-  if (const auto* seg = cmd_rm->cast<const SegmentCommand>()) {
+  // __LINKEDIT references the commands that have a view on its content
+  for (SegmentCommand* segment : segments_) {
+    segment->remove_refs(*cmd_rm);
+  }
+
+  if (auto* seg = cmd_rm->cast<SegmentCommand>()) {
+    seg->content({});
+
     auto it_cache = std::find(segments_.begin(), segments_.end(), cmd_rm);
     if (it_cache == segments_.end()) {
       LIEF_WARN("Segment {} not found in cache; binary may be inconsistent",

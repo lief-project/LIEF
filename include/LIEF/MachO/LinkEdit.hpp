@@ -77,6 +77,14 @@ class LIEF_API LinkEdit : public SegmentCommand {
   LIEF_LOCAL void update_data(const update_fnc_t& f) override;
   LIEF_LOCAL void update_data(const update_fnc_ws_t& f, size_t where,
                               size_t size) override;
+  LIEF_LOCAL void remove_refs(const LoadCommand& cmd) override;
+
+  template<class T>
+  LIEF_LOCAL void reset(const LoadCommand& cmd, T*& ref) {
+    if (ref == &cmd) {
+      ref = nullptr;
+    }
+  }
 
   // x-ref to keep the spans in a consistent state
   DyldInfo* dyld_ = nullptr;

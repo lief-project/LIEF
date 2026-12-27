@@ -12,6 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
+
 #include "LIEF/errors.hpp"
 #include "logging.hpp"
 
@@ -116,6 +118,27 @@ void LinkEdit::swap(LinkEdit& other) noexcept {
   SegmentCommand::swap(other);
   std::swap(dyld_, other.dyld_);
   std::swap(chained_fixups_, other.chained_fixups_);
+}
+
+void LinkEdit::remove_refs(const LoadCommand& cmd) {
+  reset(cmd, dyld_);
+  reset(cmd, chained_fixups_);
+  reset(cmd, exports_trie_);
+  reset(cmd, seg_split_);
+  reset(cmd, fstarts_);
+  reset(cmd, data_code_);
+  reset(cmd, code_sig_dir_);
+  reset(cmd, linker_opt_);
+  reset(cmd, symtab_);
+  reset(cmd, two_lvl_hint_);
+  reset(cmd, code_sig_);
+  reset(cmd, atom_info_);
+  reset(cmd, func_variants_);
+  reset(cmd, func_variant_fixups_);
+
+  lazy_load_dylibs_.erase(std::remove(lazy_load_dylibs_.begin(),
+                                      lazy_load_dylibs_.end(), &cmd),
+                          lazy_load_dylibs_.end());
 }
 
 void LinkEdit::update_data(const update_fnc_t& f) {
