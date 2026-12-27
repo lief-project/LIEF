@@ -87,19 +87,21 @@ class LIEF_API SignatureParser {
   ~SignatureParser() = default;
   SignatureParser() = default;
 
-  static result<Signature> parse_signature(BinaryStream& stream);
+  static result<Signature> parse_signature(BinaryStream& stream, uint32_t depth);
 
   static result<ContentInfo> parse_content_info(BinaryStream& stream,
                                                 range_t& range);
   static result<x509_certificates_t> parse_certificates(BinaryStream& stream);
   static result<signer_infos_t>
-      parse_signer_infos(BinaryStream& input,
+      parse_signer_infos(BinaryStream& input, uint32_t depth,
                          LIEF::span<x509> timestamp_certificates = {});
-  static result<attributes_t> parse_attributes(BinaryStream& stream);
+  static result<attributes_t> parse_attributes(BinaryStream& stream,
+                                               uint32_t depth);
   static result<std::unique_ptr<Attribute>>
       parse_content_type(BinaryStream& stream);
 
-  static result<signer_infos_t> parse_pkcs9_counter_sign(BinaryStream& stream);
+  static result<signer_infos_t> parse_pkcs9_counter_sign(BinaryStream& stream,
+                                                         uint32_t depth);
   static result<std::vector<uint8_t>>
       parse_pkcs9_message_digest(BinaryStream& stream);
   static result<int32_t> parse_pkcs9_at_sequence_number(BinaryStream& stream);
@@ -109,8 +111,9 @@ class LIEF_API SignatureParser {
   static result<generalized_time_t> parse_generalized_time(BinaryStream& stream);
 
   static result<std::unique_ptr<Attribute>>
-      parse_ms_counter_sign(BinaryStream& input);
-  static result<Signature> parse_ms_spc_nested_signature(BinaryStream& stream);
+      parse_ms_counter_sign(BinaryStream& input, uint32_t depth);
+  static result<Signature> parse_ms_spc_nested_signature(BinaryStream& stream,
+                                                         uint32_t depth);
   static result<oid_t> parse_ms_spc_statement_type(BinaryStream& stream);
   static result<SpcSpOpusInfo> parse_spc_sp_opus_info(BinaryStream& stream);
   static result<std::string> parse_spc_string(BinaryStream& stream);

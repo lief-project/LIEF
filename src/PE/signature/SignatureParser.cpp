@@ -94,7 +94,7 @@ result<Signature> SignatureParser::parse(std::vector<uint8_t> data,
     stream->increment_pos(8);
   }
 
-  auto sig = SignatureParser::parse_signature(*stream);
+  auto sig = SignatureParser::parse_signature(*stream, /*depth=*/0);
   if (!sig) {
     LIEF_ERR("Failed to parse signature");
     return make_error_code(sig.error());
@@ -107,10 +107,11 @@ result<Signature> SignatureParser::parse(BinaryStream& stream, bool skip_header)
   if (skip_header) {
     stream.increment_pos(8);
   }
-  return parse_signature(stream);
+  return parse_signature(stream, /*depth=*/0);
 }
 
-result<Signature> SignatureParser::parse_signature(BinaryStream& stream) {
+result<Signature> SignatureParser::parse_signature(BinaryStream& stream,
+                                                   uint32_t depth) {
   mbedtls_init();
 
   Signature signature;
@@ -329,7 +330,7 @@ result<Signature> SignatureParser::parse_signature(BinaryStream& stream) {
     const size_t raw_content_size = tag.value();
     SpanStream signers_stream{stream.p(), raw_content_size};
     stream.increment_pos(raw_content_size);
-    auto signer_info = parse_signer_infos(signers_stream);
+    auto signer_info = parse_signer_infos(signers_stream, depth);
     if (!signer_info) {
       LIEF_INFO("Failed to parse pkcs7-signed-data.signer-infos");
     } else {
@@ -644,7 +645,7 @@ result<SignatureParser::x509_certificates_t>
 
 
 result<SignatureParser::signer_infos_t>
-    SignatureParser::parse_signer_infos(BinaryStream& input,
+    SignatureParser::parse_signer_infos(BinaryStream& input, uint32_t depth,
                                         span<x509> timestamp_certificates) {
   constexpr int ASN1_CONSTRUCTED_SEQ =
       MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE;
@@ -796,7 +797,7 @@ result<SignatureParser::signer_infos_t>
         const uint64_t auth_attr_end = stream.pos() + tag.value();
         SpanStream auth_stream(stream.p(), tag.value());
         stream.increment_pos(auth_stream.size());
-        auto authenticated_attributes = parse_attributes(auth_stream);
+        auto authenticated_attributes = parse_attributes(auth_stream, depth);
         if (!authenticated_attributes) {
           LIEF_INFO("Failed to parse "
                     "pkcs7-signed-data.signer-infos.authenticated-attributes");
@@ -860,7 +861,7 @@ result<SignatureParser::signer_infos_t>
       if (tag) {
         SpanStream unauth_stream(stream.p(), tag.value());
         stream.increment_pos(unauth_stream.size());
-        auto unauthenticated_attributes = parse_attributes(unauth_stream);
+        auto unauthenticated_attributes = parse_attributes(unauth_stream, depth);
         if (!unauthenticated_attributes) {
           LIEF_INFO("Failed to parse "
                     "pkcs7-signed-data.signer-infos.unauthenticated-attributes");
@@ -882,7 +883,7 @@ result<SignatureParser::signer_infos_t>
 
 
 result<SignatureParser::attributes_t>
-    SignatureParser::parse_attributes(BinaryStream& stream) {
+    SignatureParser::parse_attributes(BinaryStream& stream, uint32_t depth) {
   // Attributes ::= SET OF Attribute
   //
   // Attribute ::= SEQUENCE
@@ -890,6 +891,12 @@ result<SignatureParser::attributes_t>
   //    type       EncodedObjectID,
   //    values     AttributeSetValue
   // }
+  static constexpr auto MAX_DEPTH = 16;
+  if (depth >= MAX_DEPTH) {
+    LIEF_WARN("Maximum number of nested signatures reached ({})", MAX_DEPTH);
+    return make_error_code(lief_errors::corrupted);
+  }
+
   attributes_t attributes;
   ASN1Reader asn1r(stream);
 
@@ -945,13 +952,13 @@ result<SignatureParser::attributes_t>
                  oid_str == /* id-aa-signatureTimeStampToken */ "1.2.840.113549.1."
                                                                 "9.16.2.14")
       {
-        if (auto res = parse_ms_counter_sign(value_stream)) {
+        if (auto res = parse_ms_counter_sign(value_stream, depth + 1)) {
           attributes.push_back(std::move(*res));
         } else {
           LIEF_INFO("Failed to parse ms-counter-sign attribute");
         }
       } else if (oid_str == /* pkcs9-CounterSignature */ "1.2.840.113549.1.9.6") {
-        auto res = parse_pkcs9_counter_sign(value_stream);
+        auto res = parse_pkcs9_counter_sign(value_stream, depth + 1);
         if (!res) {
           LIEF_INFO("Failed to parse pkcs9-counter-sign attribute");
         } else {
@@ -962,7 +969,7 @@ result<SignatureParser::attributes_t>
           }
         }
       } else if (oid_str == /* Ms-SpcNestedSignature */ "1.3.6.1.4.1.311.2.4.1") {
-        auto res = parse_ms_spc_nested_signature(value_stream);
+        auto res = parse_ms_spc_nested_signature(value_stream, depth + 1);
         if (!res) {
           LIEF_INFO("Failed to parse ms-spc-nested-signature attribute");
         } else {
@@ -1119,7 +1126,7 @@ result<SignatureParser::SpcSpOpusInfo>
 }
 
 result<std::unique_ptr<Attribute>>
-    SignatureParser::parse_ms_counter_sign(BinaryStream& input) {
+    SignatureParser::parse_ms_counter_sign(BinaryStream& input, uint32_t depth) {
   /*
    * ```text
    * TSTInfo ::= SEQUENCE {
@@ -1357,8 +1364,8 @@ result<std::unique_ptr<Attribute>>
       const size_t raw_content_size = tag.value();
       SpanStream signers_stream{stream.p(), raw_content_size};
       stream.increment_pos(raw_content_size);
-      if (auto signer_info =
-              parse_signer_infos(signers_stream, counter_sig->certificates_))
+      if (auto signer_info = parse_signer_infos(signers_stream, depth,
+                                                counter_sig->certificates_))
       {
         counter_sig->signers_ = std::move(signer_info.value());
       } else {
@@ -1391,13 +1398,14 @@ result<std::unique_ptr<Attribute>>
 }
 
 result<SignatureParser::signer_infos_t>
-    SignatureParser::parse_pkcs9_counter_sign(BinaryStream& stream) {
+    SignatureParser::parse_pkcs9_counter_sign(BinaryStream& stream,
+                                              uint32_t depth) {
   // counterSignature ATTRIBUTE ::= {
   //          WITH SYNTAX SignerInfo
   //          ID pkcs-9-at-counterSignature
   //  }
   LIEF_DEBUG("Parsing pkcs9-CounterSign ({} bytes)", stream.size());
-  auto counter_sig = parse_signer_infos(stream);
+  auto counter_sig = parse_signer_infos(stream, depth);
   if (!counter_sig) {
     LIEF_INFO("Failed to parse pkcs9-counter-signature");
     return make_error_code(counter_sig.error());
@@ -1408,7 +1416,8 @@ result<SignatureParser::signer_infos_t>
 }
 
 result<Signature>
-    SignatureParser::parse_ms_spc_nested_signature(BinaryStream& stream) {
+    SignatureParser::parse_ms_spc_nested_signature(BinaryStream& stream,
+                                                   uint32_t depth) {
   const uint8_t* start = stream.p();
   ASN1Reader reader(stream);
   auto length = reader.read_tag(MBEDTLS_ASN1_SEQUENCE | MBEDTLS_ASN1_CONSTRUCTED);
@@ -1418,7 +1427,7 @@ result<Signature>
 
   stream.increment_pos(*length);
   SpanStream value{span<const uint8_t>{start, stream.p()}};
-  return parse_signature(value);
+  return parse_signature(value, depth);
 }
 
 result<std::vector<uint8_t>>

@@ -68,3 +68,34 @@ def test_nested_signatures_have_independent_der(file: str):
     assert [hashlib.sha256(sig.raw_der).hexdigest() for sig in nested] == [
         "75d31659e445df5f0eac896b15a8e0eae533be5a40d6c1784511ef5578f5d4d8"
     ] * expected_count
+
+
+@pytest.mark.private
+def test_nested_signatures_depth():
+    signature = lief.PE.Signature.parse(
+        get_sample("private/pkcs7/nested_signatures.p7b")
+    )
+    assert signature is not None
+
+    depth = 0
+    while attributes := list(signature.signers[0].unauthenticated_attributes):
+        assert isinstance(attributes[0], lief.PE.MsSpcNestedSignature)
+        signature = attributes[0].signature
+        depth += 1
+    assert depth <= 16
+
+
+@pytest.mark.private
+def test_nested_countersignatures_depth():
+    signature = lief.PE.Signature.parse(
+        get_sample("private/pkcs7/nested_countersignatures.p7b")
+    )
+    assert signature is not None
+
+    signer = signature.signers[0]
+    depth = 0
+    while attributes := list(signer.unauthenticated_attributes):
+        assert isinstance(attributes[0], lief.PE.PKCS9CounterSignature)
+        signer = attributes[0].signer
+        depth += 1
+    assert depth <= 16
