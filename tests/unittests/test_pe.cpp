@@ -125,6 +125,29 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     }
   }
 
+  SECTION("copy-relocation-entry") {
+    using PE::RelocationEntry;
+    static constexpr auto TYPE = RelocationEntry::BASE_TYPES::DIR64;
+
+    PE::Relocation block(0x1000);
+    PE::Relocation other(0x2000);
+    RelocationEntry& entry = block.add_entry(RelocationEntry(4, TYPE));
+    RelocationEntry& other_entry = other.add_entry(RelocationEntry(8, TYPE));
+
+    // The entries must refer to the block that owns them
+    entry = other_entry;
+    CHECK(entry.address() == 0x1008);
+    entry = RelocationEntry(16, TYPE);
+    CHECK(entry.address() == 0x1010);
+
+    entry.swap(other_entry);
+    CHECK(entry.address() == 0x1008);
+    CHECK(other_entry.address() == 0x2010);
+
+    const RelocationEntry moved = std::move(other_entry);
+    CHECK(moved.address() == 0x10);
+  }
+
   SECTION("copy-resources") {
     PE::ResourceDirectory root(1);
     PE::ResourceDirectory directory(2);

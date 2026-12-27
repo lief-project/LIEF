@@ -149,8 +149,6 @@ class LIEF_API RelocationEntry : public LIEF::Relocation {
     return *this;
   }
 
-  RelocationEntry(RelocationEntry&& other) = default;
-
   RelocationEntry(uint16_t position, BASE_TYPES type) :
     position_(position),
     type_(type) {
@@ -163,7 +161,6 @@ class LIEF_API RelocationEntry : public LIEF::Relocation {
     LIEF::Relocation::swap(other);
     std::swap(position_, other.position_);
     std::swap(type_, other.type_);
-    std::swap(relocation_, other.relocation_);
   }
 
   /// The address of the relocation
