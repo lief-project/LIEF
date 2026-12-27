@@ -1136,3 +1136,21 @@ def test_nested_filesets():
     ]
     assert len(fileset_cmds) == 4
     assert all(cmd.binary is None for cmd in fileset_cmds)
+
+
+def test_add_section_same_segment():
+    """
+    The section to add can belong to the segment, whose content is resized
+    """
+    _run(
+        """\
+        import lief
+        import sys
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        text = macho.get_segment("__TEXT")
+        section = text.get_section("__text")
+        expected = bytes(section.content)
+        assert len(expected) > 0
+        assert bytes(text.add_section(section).content) == expected""",
+        get_sample("MachO/MachO64_x86-64_binary_id.bin"),
+    )

@@ -157,7 +157,9 @@ Section& SegmentCommand::add_section(const Section& section) {
     new_section->virtual_address(virtual_address() + new_section->offset());
   }
 
-  span<const uint8_t> content = section.content();
+  // Copy the content as the section can belong to this segment, which is resized
+  span<const uint8_t> content_ref = section.content();
+  const content_t content = {content_ref.begin(), content_ref.end()};
 
   update_data([](std::vector<uint8_t>& inner_data, size_t w,
                  size_t s) { inner_data.resize(w + s); },
