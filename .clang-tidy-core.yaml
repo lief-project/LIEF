@@ -73,6 +73,7 @@ CheckOptions:
   bugprone-unused-return-value.CheckedReturnTypes: '^::std::error_code$;^::std::error_condition$;^::std::errc$;^::std::expected$;^::LIEF::result$'
   bugprone-unused-return-value.AllowCastToVoid: true
   bugprone-unsafe-functions.CustomFunctions: '^::nlohmann::.*::dump$,dump_json(),aborts when a string is not valid UTF-8'
+  clang-taidy-avoid-unchecked-result-access.ResultTypes: '::std::expected;::tl::expected;::std::optional'
 
 HeaderFilterRegex: '.*'
 ExcludeHeaderFilterRegex: '(builds|build|api/rust/include|utils/ordinals_lookup_tables_std|utils/ordinals_lookup_tables)/*'
