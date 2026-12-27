@@ -74,7 +74,6 @@ class LIEF_API SignerInfo : public Object {
   SignerInfo& operator=(SignerInfo other);
 
   SignerInfo(SignerInfo&&);
-  SignerInfo& operator=(SignerInfo&&);
 
   void swap(SignerInfo& other);
 

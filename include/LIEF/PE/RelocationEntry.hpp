@@ -150,7 +150,6 @@ class LIEF_API RelocationEntry : public LIEF::Relocation {
   }
 
   RelocationEntry(RelocationEntry&& other) = default;
-  RelocationEntry& operator=(RelocationEntry&& other) = default;
 
   RelocationEntry(uint16_t position, BASE_TYPES type) :
     position_(position),

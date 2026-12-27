@@ -265,6 +265,16 @@ TEST_CASE("lief.test.elf", "[lief][test][elf]") {
     CHECK(load->get_content_value<uint32_t>(0) == 0x464c457f);
   }
 
+  SECTION("copy-segment") {
+    ELF::Segment segment;
+    segment.virtual_address(0x1000);
+
+    // From a temporary object
+    ELF::Segment assigned;
+    assigned = ELF::Segment(segment);
+    CHECK(assigned.virtual_address() == 0x1000);
+  }
+
   SECTION("copy") {
     const ELF::DynamicEntryRpath rpath("$ORIGIN/lib");
     const std::unique_ptr<ELF::DynamicEntry> clone =

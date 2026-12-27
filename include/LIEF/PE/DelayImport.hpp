@@ -59,7 +59,6 @@ class LIEF_API DelayImport : public Object {
   }
 
   DelayImport(DelayImport&&) noexcept = default;
-  DelayImport& operator=(DelayImport&&) noexcept = default;
 
   void swap(DelayImport& other);
 

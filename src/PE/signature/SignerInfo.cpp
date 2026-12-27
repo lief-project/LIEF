@@ -31,7 +31,6 @@ SignerInfo::SignerInfo() = default;
 SignerInfo::~SignerInfo() = default;
 
 SignerInfo::SignerInfo(SignerInfo&&) = default;
-SignerInfo& SignerInfo::operator=(SignerInfo&&) = default;
 
 SignerInfo::SignerInfo(const SignerInfo& other) :
   Object::Object(other),
