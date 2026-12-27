@@ -177,6 +177,12 @@ class LIEF_API Memory {
   /// RAII interface to change the permission within a determined scope
   class LIEF_API ScopedPermissions {
     public:
+    ScopedPermissions(const ScopedPermissions&) = delete;
+    ScopedPermissions& operator=(const ScopedPermissions&) = delete;
+
+    ScopedPermissions(ScopedPermissions&&) = delete;
+    ScopedPermissions& operator=(ScopedPermissions&&) = delete;
+
     explicit ScopedPermissions(Chunk& chunk, uint32_t perms) :
       chunk_(&chunk),
       perms_(chunk.permissions()) {
