@@ -658,6 +658,8 @@ ok_error_t Builder::build_debug_info() {
   LIEF_DEBUG("Writing back debug info");
   static constexpr auto FX_BASE_RVA = 0;
   static constexpr auto FX_BASE_OFFSET = 1;
+  static constexpr auto FX_SECTION_SHIFT = 2;
+  static constexpr auto FX_COUNT = 3;
   DataDirectory* debug_dir = binary_->debug_dir();
 
   if (debug_dir == nullptr) {
@@ -681,7 +683,7 @@ ok_error_t Builder::build_debug_info() {
   vector_iostream header_stream;
 
   header_stream.reserve(hdr_size);
-  header_stream.init_fixups(2);
+  header_stream.init_fixups(FX_COUNT);
 
   const uint32_t hdr_start = 0;
   const uint32_t payload_start = hdr_start + hdr_size;
@@ -705,12 +707,16 @@ ok_error_t Builder::build_debug_info() {
 
     const bool has_offset_rva =
         dbg->addressof_rawdata() != 0 || dbg->pointerto_rawdata() != 0;
+    const bool in_section =
+        dbg->section() != nullptr &&
+        dbg->pointerto_rawdata() >= dbg->section()->pointerto_raw_data();
 
     if (payload.empty() && has_offset_rva) {
       LIEF_INFO("Empty payload, cannot rebuild content of {}",
                 to_string(dbg->type()));
       header_stream.write<uint32_t>(dbg->sizeof_data())
           .write<uint32_t>(dbg->addressof_rawdata())
+          .record_fixup(FX_SECTION_SHIFT, in_section)
           .write<uint32_t>(dbg->pointerto_rawdata());
       continue;
     }
@@ -730,6 +736,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_cv.begin(), ios_cv.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_cv.size());
@@ -758,6 +765,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_pogo.begin(), ios_pogo.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_pogo.size());
@@ -786,6 +794,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_repro.begin(), ios_repro.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_repro.size());
@@ -814,6 +823,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_repro.begin(), ios_repro.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_repro.size());
@@ -842,6 +852,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_vcfeat.begin(), ios_vcfeat.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_vcfeat.size());
@@ -871,6 +882,7 @@ ok_error_t Builder::build_debug_info() {
         std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_exdll.begin(), ios_exdll.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
+            .record_fixup(FX_SECTION_SHIFT, in_section)
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
         LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_exdll.size());
@@ -888,6 +900,7 @@ ok_error_t Builder::build_debug_info() {
     LIEF_DEBUG("New size:      {:#08x}", payload.size());
     header_stream.write<uint32_t>(payload.size());
     header_stream.write<uint32_t>(dbg->addressof_rawdata())
+        .record_fixup(FX_SECTION_SHIFT, in_section)
         .write<uint32_t>(dbg->pointerto_rawdata());
     continue;
   }
@@ -918,10 +931,19 @@ ok_error_t Builder::build_debug_info() {
         .add_characteristic(Section::CHARACTERISTICS::CNT_INITIALIZED_DATA)
         .add_characteristic(Section::CHARACTERISTICS::MEM_READ);
 
+    const uint64_t pre_shift_off = binary_->first_section_offset();
+
     Section* new_dbg_section = binary_->add_section(dbg_section);
     if (new_dbg_section == nullptr) {
       LIEF_ERR("Failed to add new dbg section");
       return make_error_code(lief_errors::build_error);
+    }
+
+    const uint64_t post_shift_off = binary_->first_section_offset();
+    uint64_t section_shift = 0;
+
+    if (post_shift_off > pre_shift_off) {
+      section_shift = post_shift_off - pre_shift_off;
     }
 
     LIEF_DEBUG("{:10}: VA:  {:#010x}", new_dbg_section->name(),
@@ -932,6 +954,10 @@ ok_error_t Builder::build_debug_info() {
     header_stream.apply_fixup<uint32_t>(FX_BASE_RVA,
                                         new_dbg_section->virtual_address());
     header_stream.apply_fixup<uint32_t>(FX_BASE_OFFSET, new_dbg_section->offset());
+    if (section_shift > 0) {
+      header_stream.apply_fixup<uint32_t>(FX_SECTION_SHIFT,
+                                          uint32_t(section_shift));
+    }
 
     // Update the entries whose payload is now in the new section
     for (uint64_t offset : header_stream.get_fixups(FX_BASE_OFFSET)) {

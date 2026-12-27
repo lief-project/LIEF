@@ -160,6 +160,7 @@ class LIEF_API Debug : public Object {
     return section_;
   }
 
+  /// Section in which the payload is located (could be in the overlay)
   Section* section() LIEF_LIFETIMEBOUND {
     return section_;
   }

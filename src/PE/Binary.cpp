@@ -462,6 +462,15 @@ result<uint64_t> Binary::make_space_for_new_section() {
 }
 
 void Binary::shift(uint64_t /*from*/, uint64_t by) {
+  for (const std::unique_ptr<Debug>& dbg : debug_) {
+    if (dbg->section() == nullptr) {
+      continue;
+    }
+    if (dbg->pointerto_rawdata() >= dbg->section()->pointerto_raw_data()) {
+      dbg->pointerto_rawdata(dbg->pointerto_rawdata() + by);
+    }
+  }
+
   for (std::unique_ptr<Section>& section : sections_) {
     section->pointerto_raw_data(section->pointerto_raw_data() + by);
   }

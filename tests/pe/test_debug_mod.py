@@ -49,6 +49,15 @@ def _compare_dbg(pe_lhs: lief.PE.Binary, pe_rhs: lief.PE.Binary):
         assert lhs.pointerto_rawdata == rhs.pointerto_rawdata
 
 
+def _check_offsets(pe: lief.PE.Binary):
+    entries = [entry for entry in pe.debug if entry.addressof_rawdata > 0]
+    assert len(entries) > 0
+
+    for entry in entries:
+        offset = pe.rva_to_offset(entry.addressof_rawdata)
+        assert entry.pointerto_rawdata == offset
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -243,6 +252,76 @@ def test_dbg_write_twice(tmp_path: Path):
 
     new = parse_pe(output)
     _compare_dbg(pe, new)
+
+
+@pytest.mark.parametrize(
+    "sample, nb_sections",
+    [
+        # The sections are moved before the write
+        ("PE/PE64_x86-64_binary_ConsoleApplication1.exe", 6),
+        # The sections are moved by the write, which relocates an entry
+        ("PE/WinStore.Instrumentation.dll", 0),
+    ],
+)
+def test_dbg_moved_sections(sample: str, nb_sections: int):
+    """
+    The sections are moved in the file when there is no room for the header of a
+    new one: the debug entries must follow the section that holds their payload
+    """
+    pe = parse_pe(sample)
+    first_offset = pe.sections[0].offset
+    load_configuration = hash(pe.load_configuration)
+
+    for i in range(nb_sections):
+        pe.add_section(lief.PE.Section(f".lief{i}"))
+
+    new = parse_pe(pe.write_to_bytes())
+    assert new.sections[0].offset > first_offset
+
+    _check_offsets(new)
+    _compare_dbg(pe, new)
+
+    assert hash(new.load_configuration) == load_configuration
+
+
+def test_dbg_moved_sections_without_address():
+    """
+    An entry whose address is reset does not get a new one with its section: the
+    builder has to write its payload somewhere else
+    """
+    pe = parse_pe("PE/PE64_x86-64_binary_ConsoleApplication1.exe")
+
+    pdb = pe.codeview_pdb
+    assert pdb is not None
+
+    pdb.addressof_rawdata = 0
+    pdb.pointerto_rawdata = 0
+
+    for i in range(6):
+        pe.add_section(lief.PE.Section(f".lief{i}"))
+    assert pdb.pointerto_rawdata == 0
+
+    new = parse_pe(pe.write_to_bytes())
+    _check_offsets(new)
+
+    assert new.codeview_pdb is not None
+    assert new.codeview_pdb.filename == pdb.filename
+
+
+def test_dbg_add_after_write():
+    """
+    The second write moves the section that is added by the first one
+    """
+    pe = parse_pe("PE/PE64_x86-64_binary_winenotepad.exe")
+    filenames = []
+    for filename in ("first.pdb", "second.pdb"):
+        filenames.append(filename)
+        pe.add_debug_info(lief.PE.CodeViewPDB(filename))
+
+        new = parse_pe(pe.write_to_bytes())
+        _check_offsets(new)
+        pdbs = [entry for entry in new.debug if isinstance(entry, lief.PE.CodeViewPDB)]
+        assert [pdb.filename for pdb in pdbs] == filenames
 
 
 def test_dbg_oversized_directory(tmp_path: Path):
