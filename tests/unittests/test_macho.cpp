@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 #include <sstream> // IWYU pragma: keep
+#include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_predicate.hpp>
@@ -230,6 +232,66 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
     const std::unique_ptr<MachO::LoadCommand> segment_clone = segment.clone();
     CHECK(static_cast<const MachO::SegmentCommand&>(*segment_clone).name() ==
           "__TEST");
+  }
+
+  SECTION("copy-chained-pointers") {
+    const std::string path =
+        test::get_macho_sample("macho-arm64-osx-vtable-chained-fixups.bin");
+
+    std::unique_ptr<MachO::FatBinary> fat = MachO::Parser::parse(path);
+    REQUIRE(fat != nullptr);
+
+    const MachO::DyldChainedFixups* fixups = fat->at(0)->dyld_chained_fixups();
+    REQUIRE(fixups != nullptr);
+    REQUIRE_FALSE(fixups->bindings().empty());
+
+    const MachO::ChainedBindingInfo& info = fixups->bindings()[0];
+    MachO::ChainedBindingInfo binding = info;
+    CHECK(binding.address() == info.address());
+    CHECK(binding.offset() == info.offset());
+
+    const MachO::ChainedBindingInfo moved_binding = std::move(binding);
+    CHECK(moved_binding.address() == info.address());
+    CHECK(moved_binding.sign_extended_addend() == info.sign_extended_addend());
+
+    MachO::ChainedBindingInfo assigned_binding(info.format(), /*is_weak=*/false);
+    assigned_binding = info;
+    assigned_binding = moved_binding;
+    CHECK(assigned_binding.sign_extended_addend() == info.sign_extended_addend());
+    assigned_binding = MachO::ChainedBindingInfo(info);
+    CHECK(assigned_binding.sign_extended_addend() == info.sign_extended_addend());
+
+    size_t nb_fixups = 0;
+    for (const MachO::Relocation& relocation : fat->at(0)->relocations()) {
+      if (!MachO::RelocationFixup::classof(relocation)) {
+        continue;
+      }
+      const auto& fixup = static_cast<const MachO::RelocationFixup&>(relocation);
+      ++nb_fixups;
+
+      MachO::RelocationFixup copy = fixup;
+      const MachO::RelocationFixup moved = std::move(copy);
+      CHECK(moved.address() == fixup.address());
+      CHECK(moved.target() == fixup.target());
+
+      MachO::RelocationFixup assigned(fixup.ptr_format(), /*imagebase=*/0);
+      assigned = moved;
+      CHECK(assigned.address() == fixup.address());
+      CHECK(assigned.size() == fixup.size());
+      CHECK(assigned.target() == fixup.target());
+      assigned = MachO::RelocationFixup(fixup);
+      CHECK(assigned.target() == fixup.target());
+
+      // Reallocations of the vector
+      std::vector<MachO::RelocationFixup> values;
+      values.reserve(4);
+
+      for (size_t i = 0; i < 4; ++i) {
+        values.push_back(fixup);
+      }
+      CHECK(values.front().target() == fixup.target());
+    }
+    CHECK(nb_fixups > 0);
   }
 
   SECTION("LoadCommand-is_linkedit_data") {

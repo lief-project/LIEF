@@ -36,106 +36,6 @@ inline uint64_t
   return value.unpack_target();
 }
 
-RelocationFixup::~RelocationFixup() {
-  switch (rtypes_) {
-    case REBASE_TYPES::ARM64E_REBASE: delete arm64_rebase_; break;
-    case REBASE_TYPES::ARM64E_AUTH_REBASE: delete arm64_auth_rebase_; break;
-    case REBASE_TYPES::PTR64_REBASE: delete p64_rebase_; break;
-    case REBASE_TYPES::PTR32_REBASE: delete p32_rebase_; break;
-    case REBASE_TYPES::SEGMENTED: delete segmented_rebase_; break;
-    case REBASE_TYPES::AUTH_SEGMENTED: delete auth_segmented_rebase_; break;
-    case REBASE_TYPES::UNKNOWN:
-    {
-    }
-  }
-}
-
-RelocationFixup::RelocationFixup(DYLD_CHAINED_PTR_FORMAT fmt, uint64_t imagebase) :
-  ptr_fmt_{fmt},
-  imagebase_{imagebase} {}
-
-RelocationFixup& RelocationFixup::operator=(const RelocationFixup& other) {
-  if (this == &other) {
-    return *this;
-  }
-  ptr_fmt_ = other.ptr_fmt_;
-  imagebase_ = other.imagebase_;
-  offset_ = other.offset_;
-  rtypes_ = other.rtypes_;
-
-  switch (rtypes_) {
-    case REBASE_TYPES::ARM64E_REBASE:
-      arm64_rebase_ =
-          new details::dyld_chained_ptr_arm64e_rebase{*other.arm64_rebase_};
-      break;
-    case REBASE_TYPES::ARM64E_AUTH_REBASE:
-      arm64_auth_rebase_ = new details::dyld_chained_ptr_arm64e_auth_rebase{
-          *other.arm64_auth_rebase_
-      };
-      break;
-    case REBASE_TYPES::PTR64_REBASE:
-      p64_rebase_ = new details::dyld_chained_ptr_64_rebase{*other.p64_rebase_};
-      break;
-    case REBASE_TYPES::PTR32_REBASE:
-      p32_rebase_ = new details::dyld_chained_ptr_32_rebase{*other.p32_rebase_};
-      break;
-    case REBASE_TYPES::SEGMENTED:
-      segmented_rebase_ = new details::dyld_chained_ptr_arm64e_segmented_rebase{
-          *other.segmented_rebase_
-      };
-      break;
-    case REBASE_TYPES::AUTH_SEGMENTED:
-      auth_segmented_rebase_ =
-          new details::dyld_chained_ptr_arm64e_auth_segmented_rebase{
-              *other.auth_segmented_rebase_
-      };
-      break;
-    case REBASE_TYPES::UNKNOWN:
-    {
-    }
-  }
-  return *this;
-}
-
-RelocationFixup::RelocationFixup(const RelocationFixup& other) :
-  Relocation(other),
-  ptr_fmt_{other.ptr_fmt_},
-  imagebase_{other.imagebase_},
-  offset_{other.offset_},
-  rtypes_{other.rtypes_} {
-  switch (rtypes_) {
-    case REBASE_TYPES::ARM64E_REBASE:
-      arm64_rebase_ =
-          new details::dyld_chained_ptr_arm64e_rebase{*other.arm64_rebase_};
-      break;
-    case REBASE_TYPES::ARM64E_AUTH_REBASE:
-      arm64_auth_rebase_ = new details::dyld_chained_ptr_arm64e_auth_rebase{
-          *other.arm64_auth_rebase_
-      };
-      break;
-    case REBASE_TYPES::PTR64_REBASE:
-      p64_rebase_ = new details::dyld_chained_ptr_64_rebase{*other.p64_rebase_};
-      break;
-    case REBASE_TYPES::PTR32_REBASE:
-      p32_rebase_ = new details::dyld_chained_ptr_32_rebase{*other.p32_rebase_};
-      break;
-    case REBASE_TYPES::SEGMENTED:
-      segmented_rebase_ = new details::dyld_chained_ptr_arm64e_segmented_rebase{
-          *other.segmented_rebase_
-      };
-      break;
-    case REBASE_TYPES::AUTH_SEGMENTED:
-      auth_segmented_rebase_ =
-          new details::dyld_chained_ptr_arm64e_auth_segmented_rebase{
-              *other.auth_segmented_rebase_
-      };
-      break;
-    case REBASE_TYPES::UNKNOWN:
-    {
-    }
-  }
-}
-
 
 void RelocationFixup::accept(Visitor& visitor) const {
   visitor.visit(*this);
@@ -277,7 +177,35 @@ void RelocationFixup::next(uint32_t value) {
   return;
 }
 
+void RelocationFixup::clear() {
+  switch (rtypes_) {
+    case REBASE_TYPES::ARM64E_REBASE: delete arm64_rebase_; break;
+    case REBASE_TYPES::ARM64E_AUTH_REBASE: delete arm64_auth_rebase_; break;
+    case REBASE_TYPES::PTR64_REBASE: delete p64_rebase_; break;
+    case REBASE_TYPES::PTR32_REBASE: delete p32_rebase_; break;
+    case REBASE_TYPES::SEGMENTED: delete segmented_rebase_; break;
+    case REBASE_TYPES::AUTH_SEGMENTED: delete auth_segmented_rebase_; break;
+    case REBASE_TYPES::UNKNOWN:
+    {
+    }
+  }
+  rtypes_ = REBASE_TYPES::UNKNOWN;
+}
+
+void RelocationFixup::set(const RelocationFixup& other) {
+  switch (other.rtypes_) {
+    case REBASE_TYPES::ARM64E_REBASE: set(*other.arm64_rebase_); break;
+    case REBASE_TYPES::ARM64E_AUTH_REBASE: set(*other.arm64_auth_rebase_); break;
+    case REBASE_TYPES::PTR64_REBASE: set(*other.p64_rebase_); break;
+    case REBASE_TYPES::PTR32_REBASE: set(*other.p32_rebase_); break;
+    case REBASE_TYPES::SEGMENTED: set(*other.segmented_rebase_); break;
+    case REBASE_TYPES::AUTH_SEGMENTED: set(*other.auth_segmented_rebase_); break;
+    case REBASE_TYPES::UNKNOWN: clear(); break;
+  }
+}
+
 void RelocationFixup::set(const details::dyld_chained_ptr_arm64e_rebase& fixup) {
+  clear();
   rtypes_ = REBASE_TYPES::ARM64E_REBASE;
   arm64_rebase_ = new details::dyld_chained_ptr_arm64e_rebase(fixup);
 }
@@ -285,16 +213,19 @@ void RelocationFixup::set(const details::dyld_chained_ptr_arm64e_rebase& fixup) 
 void RelocationFixup::set(
     const details::dyld_chained_ptr_arm64e_auth_rebase& fixup
 ) {
+  clear();
   rtypes_ = REBASE_TYPES::ARM64E_AUTH_REBASE;
   arm64_auth_rebase_ = new details::dyld_chained_ptr_arm64e_auth_rebase(fixup);
 }
 
 void RelocationFixup::set(const details::dyld_chained_ptr_64_rebase& fixup) {
+  clear();
   rtypes_ = REBASE_TYPES::PTR64_REBASE;
   p64_rebase_ = new details::dyld_chained_ptr_64_rebase(fixup);
 }
 
 void RelocationFixup::set(const details::dyld_chained_ptr_32_rebase& fixup) {
+  clear();
   rtypes_ = REBASE_TYPES::PTR32_REBASE;
   p32_rebase_ = new details::dyld_chained_ptr_32_rebase(fixup);
 }
@@ -302,6 +233,7 @@ void RelocationFixup::set(const details::dyld_chained_ptr_32_rebase& fixup) {
 void RelocationFixup::set(
     const details::dyld_chained_ptr_arm64e_segmented_rebase& fixup
 ) {
+  clear();
   rtypes_ = REBASE_TYPES::SEGMENTED;
   segmented_rebase_ = new details::dyld_chained_ptr_arm64e_segmented_rebase(fixup);
 }
@@ -309,6 +241,7 @@ void RelocationFixup::set(
 void RelocationFixup::set(
     const details::dyld_chained_ptr_arm64e_auth_segmented_rebase& fixup
 ) {
+  clear();
   rtypes_ = REBASE_TYPES::AUTH_SEGMENTED;
   auth_segmented_rebase_ =
       new details::dyld_chained_ptr_arm64e_auth_segmented_rebase(fixup);

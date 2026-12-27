@@ -16,6 +16,7 @@
 #define LIEF_MACHO_RELOCATION_FIXUP_H
 #include <memory>
 #include <ostream>
+#include <utility>
 
 #include "LIEF/visibility.h"
 
@@ -59,15 +60,52 @@ class LIEF_API RelocationFixup : public Relocation {
 
   public:
   RelocationFixup() = delete;
-  RelocationFixup(DYLD_CHAINED_PTR_FORMAT fmt, uint64_t imagebase);
+  RelocationFixup(DYLD_CHAINED_PTR_FORMAT fmt, uint64_t imagebase) :
+    ptr_fmt_{fmt},
+    imagebase_{imagebase} {}
 
-  RelocationFixup& operator=(const RelocationFixup&);
-  RelocationFixup(const RelocationFixup&);
+  RelocationFixup& operator=(const RelocationFixup& other) {
+    if (this == &other) {
+      return *this;
+    }
+    Relocation::operator=(other);
+    ptr_fmt_ = other.ptr_fmt_;
+    imagebase_ = other.imagebase_;
+    offset_ = other.offset_;
+    set(other);
+    return *this;
+  }
 
-  RelocationFixup& operator=(RelocationFixup&&) noexcept = default;
-  RelocationFixup(RelocationFixup&&) noexcept = default;
+  RelocationFixup(const RelocationFixup& other) :
+    Relocation(other),
+    ptr_fmt_{other.ptr_fmt_},
+    imagebase_{other.imagebase_},
+    offset_{other.offset_} {
+    set(other);
+  }
 
-  ~RelocationFixup() override;
+  RelocationFixup& operator=(RelocationFixup&& other) noexcept {
+    swap(other);
+    return *this;
+  }
+
+  RelocationFixup(RelocationFixup&& other) noexcept :
+    RelocationFixup(other.ptr_fmt_, other.imagebase_) {
+    swap(other);
+  }
+
+  void swap(RelocationFixup& other) noexcept {
+    Relocation::swap(other);
+    std::swap(ptr_fmt_, other.ptr_fmt_);
+    std::swap(imagebase_, other.imagebase_);
+    std::swap(offset_, other.offset_);
+    std::swap(rtypes_, other.rtypes_);
+    std::swap(arm64_rebase_, other.arm64_rebase_);
+  }
+
+  ~RelocationFixup() override {
+    clear();
+  }
 
   std::unique_ptr<Relocation> clone() const override {
     return std::make_unique<RelocationFixup>(*this);
@@ -142,6 +180,8 @@ class LIEF_API RelocationFixup : public Relocation {
     AUTH_SEGMENTED,
   };
 
+  LIEF_LOCAL void clear();
+  LIEF_LOCAL void set(const RelocationFixup& other);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_rebase& fixup);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_auth_rebase& fixup);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_64_rebase& fixup);

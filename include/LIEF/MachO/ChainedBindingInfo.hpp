@@ -15,6 +15,7 @@
 #ifndef LIEF_MACHO_CHAINED_BINDING_INFO_H
 #define LIEF_MACHO_CHAINED_BINDING_INFO_H
 #include <ostream>
+#include <utility>
 
 #include "LIEF/MachO/BindingInfo.hpp"
 #include "LIEF/MachO/DyldChainedFormat.hpp"
@@ -53,13 +54,51 @@ class LIEF_API ChainedBindingInfo : public BindingInfo {
 
   public:
   ChainedBindingInfo() = delete;
-  explicit ChainedBindingInfo(DYLD_CHAINED_FORMAT fmt, bool is_weak);
+  explicit ChainedBindingInfo(DYLD_CHAINED_FORMAT fmt, bool is_weak) :
+    format_{fmt},
+    ptr_format_{DYLD_CHAINED_PTR_FORMAT::NONE} {
+    is_weak_import_ = is_weak;
+  }
 
-  ChainedBindingInfo& operator=(const ChainedBindingInfo& other);
-  ChainedBindingInfo(const ChainedBindingInfo& other);
+  ChainedBindingInfo& operator=(const ChainedBindingInfo& other) {
+    if (this == &other) {
+      return *this;
+    }
 
-  ChainedBindingInfo(ChainedBindingInfo&&) noexcept;
-  ChainedBindingInfo& operator=(ChainedBindingInfo&&) noexcept;
+    BindingInfo::operator=(other);
+    format_ = other.format_;
+    ptr_format_ = other.ptr_format_;
+    offset_ = other.offset_;
+    set(other);
+    return *this;
+  }
+
+  ChainedBindingInfo(const ChainedBindingInfo& other) :
+    BindingInfo(other),
+    format_{other.format_},
+    ptr_format_{other.ptr_format_},
+    offset_{other.offset_} {
+    set(other);
+  }
+
+  ChainedBindingInfo(ChainedBindingInfo&& other) noexcept :
+    ChainedBindingInfo(other.format_, other.is_weak_import_) {
+    swap(other);
+  }
+
+  ChainedBindingInfo& operator=(ChainedBindingInfo&& other) noexcept {
+    swap(other);
+    return *this;
+  }
+
+  void swap(ChainedBindingInfo& other) noexcept {
+    BindingInfo::swap(other);
+    std::swap(format_, other.format_);
+    std::swap(ptr_format_, other.ptr_format_);
+    std::swap(offset_, other.offset_);
+    std::swap(btypes_, other.btypes_);
+    std::swap(arm64_bind_, other.arm64_bind_);
+  }
 
   /// Format of the imports
   DYLD_CHAINED_FORMAT format() const {
@@ -98,7 +137,9 @@ class LIEF_API ChainedBindingInfo : public BindingInfo {
     return info->type() == TYPES::CHAINED;
   }
 
-  ~ChainedBindingInfo() override;
+  ~ChainedBindingInfo() override {
+    clear();
+  }
 
   void accept(Visitor& visitor) const override;
 
@@ -123,6 +164,7 @@ class LIEF_API ChainedBindingInfo : public BindingInfo {
     PTR32_BIND,
   };
 
+  LIEF_LOCAL void set(const ChainedBindingInfo& other);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_bind& bind);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_auth_bind& bind);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_bind24& bind);

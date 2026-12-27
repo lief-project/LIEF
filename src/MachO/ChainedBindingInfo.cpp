@@ -19,70 +19,6 @@
 
 namespace LIEF::MachO {
 
-ChainedBindingInfo::ChainedBindingInfo(ChainedBindingInfo&&) noexcept = default;
-ChainedBindingInfo&
-    ChainedBindingInfo::operator=(ChainedBindingInfo&&) noexcept = default;
-
-ChainedBindingInfo::ChainedBindingInfo(const ChainedBindingInfo& other) :
-  BindingInfo(other),
-  format_{other.format_},
-  ptr_format_{other.ptr_format_},
-  offset_{other.offset_},
-  btypes_{other.btypes_} {
-
-  switch (btypes_) {
-    case BIND_TYPES::ARM64E_AUTH_BIND:
-      arm64_auth_bind_ =
-          new details::dyld_chained_ptr_arm64e_auth_bind{*other.arm64_auth_bind_};
-      break;
-    case BIND_TYPES::ARM64E_BIND:
-      arm64_bind_ = new details::dyld_chained_ptr_arm64e_bind{*other.arm64_bind_};
-      break;
-    case BIND_TYPES::ARM64E_BIND24:
-      arm64_bind24_ =
-          new details::dyld_chained_ptr_arm64e_bind24{*other.arm64_bind24_};
-      break;
-    case BIND_TYPES::ARM64E_AUTH_BIND24:
-      arm64_auth_bind24_ = new details::dyld_chained_ptr_arm64e_auth_bind24{
-          *other.arm64_auth_bind24_
-      };
-      break;
-    case BIND_TYPES::PTR32_BIND:
-      p32_bind_ = new details::dyld_chained_ptr_32_bind{*other.p32_bind_};
-      break;
-    case BIND_TYPES::PTR64_BIND:
-      p64_bind_ = new details::dyld_chained_ptr_64_bind{*other.p64_bind_};
-      break;
-    case BIND_TYPES::UNKNOWN:
-    {
-    }
-  }
-}
-
-ChainedBindingInfo::ChainedBindingInfo(DYLD_CHAINED_FORMAT fmt, bool is_weak) :
-  format_{fmt},
-  ptr_format_{DYLD_CHAINED_PTR_FORMAT::NONE} {
-  is_weak_import_ = is_weak;
-}
-
-ChainedBindingInfo::~ChainedBindingInfo() {
-  clear();
-}
-
-ChainedBindingInfo&
-    ChainedBindingInfo::operator=(const ChainedBindingInfo& other) {
-  if (this == &other) {
-    return *this;
-  }
-
-  BindingInfo::operator=(other);
-  format_ = other.format_;
-  ptr_format_ = other.ptr_format_;
-  offset_ = other.offset_;
-  btypes_ = other.btypes_;
-  return *this;
-}
-
 void ChainedBindingInfo::accept(Visitor& visitor) const {
   visitor.visit(*this);
 }
@@ -102,6 +38,18 @@ uint64_t ChainedBindingInfo::sign_extended_addend() const {
   return 0;
 }
 
+
+void ChainedBindingInfo::set(const ChainedBindingInfo& other) {
+  switch (other.btypes_) {
+    case BIND_TYPES::ARM64E_AUTH_BIND: set(*other.arm64_auth_bind_); break;
+    case BIND_TYPES::ARM64E_BIND: set(*other.arm64_bind_); break;
+    case BIND_TYPES::ARM64E_BIND24: set(*other.arm64_bind24_); break;
+    case BIND_TYPES::ARM64E_AUTH_BIND24: set(*other.arm64_auth_bind24_); break;
+    case BIND_TYPES::PTR32_BIND: set(*other.p32_bind_); break;
+    case BIND_TYPES::PTR64_BIND: set(*other.p64_bind_); break;
+    case BIND_TYPES::UNKNOWN: clear(); break;
+  }
+}
 
 void ChainedBindingInfo::set(const details::dyld_chained_ptr_arm64e_bind& bind) {
   clear();

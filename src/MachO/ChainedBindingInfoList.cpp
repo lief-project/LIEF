@@ -31,8 +31,7 @@ std::unique_ptr<ChainedBindingInfoList>
   result->address_ = other.address();
   result->ptr_format_ = other.ptr_format();
   result->offset_ = other.offset();
-  result->btypes_ = other.btypes_;
-  result->arm64_bind_ = other.arm64_bind_;
+  result->set(other);
   return result;
 }
 
