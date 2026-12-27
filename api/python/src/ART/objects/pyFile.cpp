@@ -27,7 +27,7 @@ void create<File>(nb::module_& m) {
       .def_prop_ro("header", nb::overload_cast<>(&File::header),
                    "Return the ART :class:`~lief.ART.Header`"_doc,
                    nb::rv_policy::reference_internal)
-      .LIEF_DEFAULT_STR(Header);
+      .LIEF_DEFAULT_STR(File);
 }
 
 }

@@ -116,3 +116,14 @@ def test_tagged_type_info_name():
     untagged = target & ~(1 << 63)
 
     assert bytes(binary.get_content_from_virtual_address(untagged, 5)) == b"3Bar\0"
+
+
+def test_str():
+    cpa = CPA.from_value(0x8000000000001234, 8)
+    assert cpa is not None
+
+    views = [name for name in dir(cpa) if name.startswith("dyld_chained_ptr_")]
+    pointers = [getattr(cpa, name) for name in views if not name.endswith("_t")]
+    assert len(pointers) == 15
+    for ptr in pointers:
+        assert "next" in str(ptr)

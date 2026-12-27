@@ -600,7 +600,7 @@ void create<ChainedPointerAnalysis>(nb::module_& m) {
                      return (bool)ptr.auth;
                    })
       .LIEF_DEFAULT_STR(
-          ChainedPointerAnalysis::dyld_chained_ptr_arm64e_segmented_rebase_t
+          ChainedPointerAnalysis::dyld_chained_ptr_arm64e_auth_segmented_rebase_t
       );
   ;
   clazz.def_static("stride", &ChainedPointerAnalysis::stride, "fmt"_a)
