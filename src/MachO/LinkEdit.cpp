@@ -101,17 +101,6 @@ inline ok_error_t update_span(span<uint8_t>& sp, uintptr_t original_data_addr,
   return ok();
 }
 
-LinkEdit& LinkEdit::operator=(LinkEdit other) {
-  swap(other);
-  return *this;
-}
-
-void LinkEdit::swap(LinkEdit& other) noexcept {
-  SegmentCommand::swap(other);
-  std::swap(dyld_, other.dyld_);
-  std::swap(chained_fixups_, other.chained_fixups_);
-}
-
 void LinkEdit::remove_refs(const LoadCommand& cmd) {
   reset(cmd, dyld_);
   reset(cmd, chained_fixups_);

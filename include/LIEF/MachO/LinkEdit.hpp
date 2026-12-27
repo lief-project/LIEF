@@ -52,12 +52,10 @@ class LIEF_API LinkEdit : public SegmentCommand {
   public:
   using SegmentCommand::SegmentCommand;
 
-  LinkEdit& operator=(LinkEdit other);
-
+  LinkEdit& operator=(const LinkEdit&) = delete;
   LinkEdit(const LinkEdit& copy) :
     SegmentCommand(copy) {}
 
-  void swap(LinkEdit& other) noexcept;
 
   std::unique_ptr<LoadCommand> clone() const override {
     return std::make_unique<LinkEdit>(*this);
