@@ -83,6 +83,7 @@ Export& Export::operator=(const Export& other) {
   max_ordinal_ = other.max_ordinal_;
   name_ = other.name_;
 
+  entries_.clear();
   if (!other.entries_.empty()) {
     entries_.reserve(other.entries_.size());
     for (const ExportEntry& entry : other.entries()) {

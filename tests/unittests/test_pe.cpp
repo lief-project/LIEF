@@ -24,6 +24,9 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "LIEF/COFF/AuxiliarySymbol.hpp"
+#include "LIEF/COFF/Binary.hpp"
+#include "LIEF/COFF/Parser.hpp"
+#include "LIEF/COFF/Symbol.hpp"
 #include "LIEF/PE/Binary.hpp"
 #include "LIEF/PE/CodeIntegrity.hpp"
 #include "LIEF/PE/DataDirectory.hpp"
@@ -32,6 +35,7 @@
 #include "LIEF/PE/Export.hpp"
 #include "LIEF/PE/Import.hpp"
 #include "LIEF/PE/LoadConfigurations.hpp"
+#include "LIEF/PE/LoadConfigurations/DynamicRelocation/FunctionOverrideInfo.hpp"
 #include "LIEF/PE/Parser.hpp"
 #include "LIEF/PE/ParserConfig.hpp"
 #include "LIEF/PE/Relocation.hpp"
@@ -209,6 +213,71 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     CHECK(copy.dynamic_relocations().size() == 2);
     copy = *config;
     CHECK(copy.dynamic_relocations().size() == 2);
+
+    REQUIRE(copy.chpe_metadata() != nullptr);
+    const PE::LoadConfiguration empty;
+    copy = empty;
+    CHECK(copy.dynamic_relocations().empty());
+    CHECK(copy.chpe_metadata() == nullptr);
+  }
+
+  SECTION("copy-children") {
+    // The assignment replaces the children of the target
+    const auto check = [](const auto& object, const auto& nb_children) {
+      auto copy = object;
+      copy = object;
+      CHECK(nb_children(object) > 0);
+      CHECK(nb_children(copy) == nb_children(object));
+    };
+
+    PE::Import import("test.dll");
+    import.add_entry("test");
+    check(import, [](const PE::Import& I) { return I.entries().size(); });
+
+    PE::Export export_table;
+    export_table.add_entry("test", 0x1000);
+    check(export_table, [](const PE::Export& E) { return E.entries().size(); });
+
+    const std::string nt = test::get_sample("PE", "ntoskrnl.exe");
+    std::unique_ptr<PE::Binary> bin = PE::Parser::parse(nt);
+    REQUIRE(bin != nullptr);
+    REQUIRE(bin->load_configuration() != nullptr);
+    const auto* reloc = bin->load_configuration()
+                            ->dynamic_relocations()[1]
+                            .as<PE::DynamicRelocationV1>();
+    REQUIRE(reloc != nullptr);
+    const auto* generic = reloc->fixups()->as<PE::DynamicFixupGeneric>();
+    REQUIRE(generic != nullptr);
+    check(*generic,
+          [](const PE::DynamicFixupGeneric& F) { return F.relocations().size(); });
+
+    PE::DynamicRelocationV1 target = *reloc;
+    const PE::DynamicRelocationV1 empty;
+    target = empty;
+    CHECK(target.fixups() == nullptr);
+
+    const std::string sys = test::get_sample("PE", "winsetupmon.sys");
+    bin = PE::Parser::parse(sys);
+    REQUIRE(bin != nullptr);
+    REQUIRE(bin->load_configuration() != nullptr);
+    const auto* func_override = bin->load_configuration()
+                                    ->dynamic_relocations()[0]
+                                    .fixups()
+                                    ->as<PE::FunctionOverride>();
+    REQUIRE(func_override != nullptr);
+    check(*func_override, [](const PE::FunctionOverride& F) {
+      return F.func_overriding_info().size();
+    });
+    check(func_override->func_overriding_info()[0],
+          [](const PE::FunctionOverrideInfo& I) {
+            return I.relocations().size();
+          });
+
+    const std::string obj = test::get_sample("COFF", "arm64_debug_cl.obj");
+    std::unique_ptr<COFF::Binary> coff = COFF::Parser::parse(obj);
+    REQUIRE(coff != nullptr);
+    check(coff->symbols()[2],
+          [](const COFF::Symbol& S) { return S.auxiliary_symbols().size(); });
   }
 
   SECTION("resources_nodes") {

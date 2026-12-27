@@ -71,6 +71,7 @@ Import& Import::operator=(const Import& other) {
   type_ = other.type_;
   nb_original_func_ = other.nb_original_func_;
 
+  entries_.clear();
   if (!other.entries_.empty()) {
     entries_.reserve(other.entries_.size());
     for (const ImportEntry& entry : other.entries()) {

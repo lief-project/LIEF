@@ -49,6 +49,7 @@ FunctionOverride& FunctionOverride::operator=(const FunctionOverride& other) {
   DynamicFixup::operator=(other);
   bdd_info_ = other.bdd_info_;
 
+  overriding_info_.clear();
   if (!other.overriding_info_.empty()) {
     overriding_info_.reserve(other.overriding_info_.size());
     overriding_info_.reserve(other.overriding_info_.size());

@@ -34,10 +34,7 @@ DynamicRelocation& DynamicRelocation::operator=(const DynamicRelocation& other) 
   }
   version_ = other.version_;
   symbol_ = other.symbol_;
-
-  if (other.fixups_ != nullptr) {
-    fixups_ = other.fixups_->clone();
-  }
+  fixups_ = other.fixups_ != nullptr ? other.fixups_->clone() : nullptr;
   return *this;
 }
 

@@ -50,6 +50,7 @@ DynamicFixupGeneric&
   }
   DynamicFixup::operator=(other);
 
+  relocations_.clear();
   if (!other.relocations_.empty()) {
     relocations_.reserve(other.relocations_.size());
     std::transform(other.relocations_.begin(), other.relocations_.end(),

@@ -892,17 +892,12 @@ LoadConfiguration& LoadConfiguration::operator=(const LoadConfiguration& other) 
   guard_long_jump_targets_ = other.guard_long_jump_targets_;
   guard_eh_continuation_functions_ = other.guard_eh_continuation_functions_;
 
-  if (other.chpe_ != nullptr) {
-    chpe_ = other.chpe_->clone();
-  }
-
-  if (other.enclave_config_ != nullptr) {
-    enclave_config_ = other.enclave_config_->clone();
-  }
-
-  if (other.volatile_metadata_ != nullptr) {
-    volatile_metadata_ = other.volatile_metadata_->clone();
-  }
+  chpe_ = other.chpe_ != nullptr ? other.chpe_->clone() : nullptr;
+  enclave_config_ =
+      other.enclave_config_ != nullptr ? other.enclave_config_->clone() : nullptr;
+  volatile_metadata_ = other.volatile_metadata_ != nullptr ?
+                           other.volatile_metadata_->clone() :
+                           nullptr;
 
   dynamic_relocs_.clear();
   if (!other.dynamic_relocs_.empty()) {

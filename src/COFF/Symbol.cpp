@@ -54,6 +54,7 @@ Symbol& Symbol::operator=(const Symbol& other) {
   storage_class_ = other.storage_class_;
   section_idx_ = other.section_idx_;
 
+  auxiliary_symbols_.clear();
   if (!other.auxiliary_symbols_.empty()) {
     auxiliary_symbols_.reserve(other.auxiliary_symbols_.size());
     for (const std::unique_ptr<AuxiliarySymbol>& aux : other.auxiliary_symbols_) {

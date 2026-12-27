@@ -55,6 +55,7 @@ FunctionOverrideInfo&
   base_relocsz_ = other.base_relocsz_;
   rvas_ = other.rvas_;
 
+  relocations_.clear();
   if (!other.relocations_.empty()) {
     relocations_.reserve(other.relocations_.size());
     std::transform(other.relocations_.begin(), other.relocations_.end(),
