@@ -581,6 +581,7 @@ ok_error_t Builder::build_imports() {
         auto it_name = names_offset.find(entry.name());
         if (it_name == names_offset.end()) {
           LIEF_ERR("Name offset not found for function: {}", entry.name());
+          return make_error_code(lief_errors::build_error);
         }
         ilt_value = strings_offset + it_name->second;
       }

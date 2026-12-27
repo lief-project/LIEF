@@ -430,6 +430,7 @@ void Binary::patch_addend(Relocation& relocation, uint64_t from, uint64_t shift)
   Segment* segment = segment_from_virtual_address(address);
   if (segment == nullptr) {
     LIEF_ERR("Can't find segment with the virtual address {:#x}", address);
+    return;
   }
 
   auto res_offset = virtual_address_to_offset(address);
