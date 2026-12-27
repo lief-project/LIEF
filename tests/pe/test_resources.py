@@ -1134,6 +1134,33 @@ def test_add_icon(tmp_path: Path):
 
 
 @pytest.mark.private
+def test_icon_from_serialization():
+    raw_icon = Path(get_sample("private/PE/icon_valid.ico")).read_bytes()
+    icon = lief.PE.ResourceIcon.from_serialization(raw_icon)
+    assert isinstance(icon, lief.PE.ResourceIcon)
+
+    assert bytes(icon.pixels) == b"BGRA"
+
+
+@pytest.mark.private
+@pytest.mark.parametrize(
+    "sample, pixel_size, offset",
+    [
+        ("icon_truncated", 4, 27),
+        ("icon_large_offset", 4, 0xFFFFFFFF),
+        ("icon_large_size", 0xFFFFFFF0, 22),
+    ],
+)
+def test_icon_corrupted_pixels(sample: str, pixel_size: int, offset: int):
+    raw_icon = Path(get_sample(f"private/PE/{sample}.ico")).read_bytes()
+    assert len(raw_icon) == 30
+    assert struct.unpack_from("<II", raw_icon, 14) == (pixel_size, offset)
+
+    icon = lief.PE.ResourceIcon.from_serialization(raw_icon)
+    assert icon == lief.lief_errors.corrupted
+
+
+@pytest.mark.private
 def test_driver_rsrc():
     input_file = Path(get_sample("private/PE/vgk.sys"))
     pe = lief.PE.parse(input_file)

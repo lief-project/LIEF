@@ -80,11 +80,13 @@ result<ResourceIcon> ResourceIcon::from_serialization(const uint8_t* buffer,
   }
 
   auto offset = stream.read<uint32_t>().value_or(0);
-  if (offset == 0 || (offset + pixel_size) > size) {
+  if (offset == 0 || offset > size || pixel_size > size - offset) {
     return make_error_code(lief_errors::corrupted);
   }
   std::vector<uint8_t> pixels;
-  stream.read_data(pixels, pixel_size);
+  if (!stream.peek_data(pixels, offset, pixel_size)) {
+    return make_error_code(lief_errors::read_error);
+  }
   icon.pixels(std::move(pixels));
   return icon;
 }
