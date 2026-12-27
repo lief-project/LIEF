@@ -18,6 +18,7 @@
 #include <string_view>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "LIEF/Object.hpp"
@@ -63,6 +64,19 @@ class LIEF_API Type : public Object {
   Type();
   Type(std::string_view mangled);
   Type(const Type& other);
+  Type(Type&& other) noexcept {
+    swap(other);
+  }
+
+  Type& operator=(Type other) noexcept {
+    swap(other);
+    return *this;
+  }
+
+  void swap(Type& other) noexcept {
+    std::swap(type_, other.type_);
+    std::swap(cls_, other.cls_);
+  }
 
   /// Whether it is a primitive type, a class, ...
   TYPES type() const;
