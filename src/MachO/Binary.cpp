@@ -1405,7 +1405,6 @@ bool Binary::extend_section(Section& section, size_t size) {
     }
     sections_to_shift.push_back(&s);
   }
-  assert(!sections_to_shift.empty());
 
   // Stable-sort by offset in ascending order as well as preserving original order.
   std::stable_sort(sections_to_shift.begin(), sections_to_shift.end(),
@@ -1416,7 +1415,11 @@ bool Binary::extend_section(Section& section, size_t size) {
   // We do not want to shift empty sections that were added after the current one.
   auto it =
       std::find(sections_to_shift.begin(), sections_to_shift.end(), &section);
-  assert(it != sections_to_shift.end());
+  if (it == sections_to_shift.end()) {
+    LIEF_ERR("Cannot extend the section '{}', which has no content in the file",
+             section.name());
+    return false;
+  }
   sections_to_shift.erase(std::next(it), sections_to_shift.end());
 
   // Find maximum alignment

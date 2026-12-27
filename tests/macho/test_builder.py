@@ -297,6 +297,19 @@ def test_extend_section_2(tmp_path: Path):
     assert checked, err
 
 
+def test_extend_section_without_content():
+    macho = parse_macho(get_sample("MachO/StocksAnalytics")).at(0)
+    assert macho is not None
+
+    section = macho.get_section("__TEXT", "__objc_classname")
+    assert section is not None
+    assert section.offset == 0
+    original_size = section.size
+
+    assert not macho.extend_section(section, 8)
+    assert section.size == original_size
+
+
 @pytest.mark.skipif(is_github_ci(), reason="sshd does not work on Github Action")
 def test_add_section_ssh(tmp_path: Path):
     bin_path = pathlib.Path(get_sample("MachO/MachO64_x86-64_binary_sshd.bin"))
