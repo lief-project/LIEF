@@ -48,12 +48,6 @@ class LIEF_API Header {
   Header(KIND kind) :
     kind_(kind) {}
 
-  Header& operator=(const Header&) = default;
-  Header(const Header&) = default;
-
-  Header& operator=(Header&&) = default;
-  Header(Header&&) = default;
-
   virtual std::unique_ptr<Header> clone() const = 0;
 
   /// The type of this header: whether it is regular or using the `/bigobj`
@@ -126,6 +120,12 @@ class LIEF_API Header {
   virtual ~Header() = default;
 
   protected:
+  Header(const Header&) = default;
+  Header& operator=(const Header&) = default;
+
+  Header(Header&&) = default;
+  Header& operator=(Header&&) = default;
+
   KIND kind_ = KIND::UNKNOWN;
   MACHINE_TYPES machine_ = MACHINE_TYPES::UNKNOWN;
   uint32_t nb_sections_ = 0;

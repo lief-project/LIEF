@@ -358,11 +358,6 @@ class LIEF_API ResourceDialog : public Object {
   static dialogs_t parse(const uint8_t* buffer, size_t size);
 
   ResourceDialog() = default;
-  ResourceDialog(const ResourceDialog&) = default;
-  ResourceDialog& operator=(const ResourceDialog&) = default;
-
-  ResourceDialog(ResourceDialog&&) = default;
-  ResourceDialog& operator=(ResourceDialog&&) = default;
 
   ResourceDialog(TYPE ty) :
     type_(ty) {}
@@ -535,6 +530,12 @@ class LIEF_API ResourceDialog : public Object {
   }
 
   protected:
+  ResourceDialog(const ResourceDialog&) = default;
+  ResourceDialog& operator=(const ResourceDialog&) = default;
+
+  ResourceDialog(ResourceDialog&&) = default;
+  ResourceDialog& operator=(ResourceDialog&&) = default;
+
   static ok_error_t parse_menu(ResourceDialog& dialog, BinaryStream& stream);
   static ok_error_t parse_class(ResourceDialog& dialog, BinaryStream& stream);
   static ok_error_t parse_class(ResourceDialog::Item& dialog,

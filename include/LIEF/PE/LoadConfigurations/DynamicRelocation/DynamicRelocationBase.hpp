@@ -63,12 +63,6 @@ class LIEF_API DynamicRelocation {
   DynamicRelocation() = delete;
   DynamicRelocation(uint32_t version);
 
-  DynamicRelocation(const DynamicRelocation&);
-  DynamicRelocation& operator=(const DynamicRelocation&);
-
-  DynamicRelocation(DynamicRelocation&&);
-  DynamicRelocation& operator=(DynamicRelocation&&);
-
   virtual std::unique_ptr<DynamicRelocation> clone() const = 0;
 
   /// Version of the structure
@@ -125,6 +119,12 @@ class LIEF_API DynamicRelocation {
   virtual ~DynamicRelocation();
 
   protected:
+  DynamicRelocation(const DynamicRelocation&);
+  DynamicRelocation& operator=(const DynamicRelocation&);
+
+  DynamicRelocation(DynamicRelocation&&);
+  DynamicRelocation& operator=(DynamicRelocation&&);
+
   uint32_t version_ = 0;
   uint64_t symbol_ = 0;
   std::unique_ptr<DynamicFixup> fixups_;

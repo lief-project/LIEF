@@ -39,12 +39,6 @@ class LIEF_API ExceptionInfo {
 
   ExceptionInfo() = delete;
 
-  ExceptionInfo(const ExceptionInfo&) = default;
-  ExceptionInfo& operator=(const ExceptionInfo&) = default;
-
-  ExceptionInfo(ExceptionInfo&&) = default;
-  ExceptionInfo& operator=(ExceptionInfo&&) = default;
-
   virtual std::unique_ptr<ExceptionInfo> clone() const = 0;
 
   /// Arch discriminator for the subclasses
@@ -109,6 +103,12 @@ class LIEF_API ExceptionInfo {
   }
 
   protected:
+  ExceptionInfo(const ExceptionInfo&) = default;
+  ExceptionInfo& operator=(const ExceptionInfo&) = default;
+
+  ExceptionInfo(ExceptionInfo&&) = default;
+  ExceptionInfo& operator=(ExceptionInfo&&) = default;
+
   ARCH arch_ = ARCH::UNKNOWN;
   uint32_t rva_ = 0;
   uint32_t offset_ = 0;

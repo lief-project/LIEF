@@ -52,8 +52,6 @@ class LIEF_API Attribute : public Object {
   };
 
   Attribute() = delete;
-  Attribute(const Attribute&) = default;
-  Attribute& operator=(const Attribute&) = default;
 
   virtual std::unique_ptr<Attribute> clone() const = 0;
 
@@ -91,6 +89,9 @@ class LIEF_API Attribute : public Object {
   }
 
   protected:
+  Attribute(const Attribute&) = default;
+  Attribute& operator=(const Attribute&) = default;
+
   Attribute(TYPE type) :
     type_(type) {}
   TYPE type_ = TYPE::UNKNOWN;

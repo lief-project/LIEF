@@ -60,12 +60,6 @@ class LIEF_API DynamicFixup {
   DynamicFixup(KIND kind) :
     kind_(kind) {}
 
-  DynamicFixup(const DynamicFixup&) = default;
-  DynamicFixup& operator=(const DynamicFixup&) = default;
-
-  DynamicFixup(DynamicFixup&&) = default;
-  DynamicFixup& operator=(DynamicFixup&&) = default;
-
   virtual std::unique_ptr<DynamicFixup> clone() const = 0;
 
   virtual std::string to_string() const = 0;
@@ -103,6 +97,12 @@ class LIEF_API DynamicFixup {
                                      DynamicRelocation& R);
 
   protected:
+  DynamicFixup(const DynamicFixup&) = default;
+  DynamicFixup& operator=(const DynamicFixup&) = default;
+
+  DynamicFixup(DynamicFixup&&) = default;
+  DynamicFixup& operator=(DynamicFixup&&) = default;
+
   KIND kind_ = KIND::UNKNOWN;
 };
 

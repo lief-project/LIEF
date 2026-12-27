@@ -379,6 +379,8 @@ class LIEF_API BinaryStream {
 
   protected:
   BinaryStream() = default;
+  BinaryStream(const BinaryStream&) = default;
+  BinaryStream& operator=(const BinaryStream&) = default;
 
   mutable size_t pos_ = 0;
   bool endian_swap_ = false;

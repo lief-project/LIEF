@@ -117,6 +117,10 @@ class LIEF_API ContentInfo : public Object {
 
     ~Content() override = default;
 
+    protected:
+    Content(const Content&) = default;
+    Content& operator=(const Content&) = default;
+
     private:
     oid_t type_;
   };
