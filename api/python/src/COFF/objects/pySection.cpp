@@ -146,7 +146,7 @@ void create<Section>(nb::module_& m) {
       )
 
       .def_prop_ro(
-          "comdat_info", &Section::comdat_info,
+          "comdat_info", &Section::comdat_info, nb::keep_alive<0, 1>(),
           R"doc(
           Return comdat information (only if the section has the
           :attr:`lief.PE.Section.CHARACTERISTICS.LNK_COMDAT` characteristic)

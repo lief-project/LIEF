@@ -409,6 +409,21 @@ def test_read_too_much():
     assert elf.original_size == len(content)
 
 
+def test_comdat_info_lifetime():
+    coff = parse_coff("COFF/comdata_tls_msvc.obj")
+    section = coff.sections[164]
+    assert section.comdat_info is not None
+    expected = section.comdat_info.symbol.name
+
+    references = sys.getrefcount(section)
+    info = section.comdat_info
+    assert sys.getrefcount(section) == references + 1
+
+    del coff, section
+    assert info is not None
+    assert info.symbol.name == expected
+
+
 def test_readinto_buffer_lifetime():
     class Recorder(io.RawIOBase):
         def __init__(self, content: bytes):
