@@ -129,6 +129,11 @@ ok_error_t Builder::build_tls() {
         .add_characteristic(Section::CHARACTERISTICS::MEM_WRITE);
 
     Section* new_tls_section = binary_->add_section(tls_section);
+    if (new_tls_section == nullptr) {
+      LIEF_ERR("Failed to add new tls section");
+      return make_error_code(lief_errors::build_error);
+    }
+
     new_tls_section->edit().write(tls_data_.callbacks);
 
     tls_dir->RVA(new_tls_section->virtual_address() + tls_header_offset);
@@ -214,6 +219,11 @@ ok_error_t Builder::build_tls() {
         .add_characteristic(Section::CHARACTERISTICS::MEM_WRITE);
 
     Section* new_tls_section = binary_->add_section(tls_section);
+    if (new_tls_section == nullptr) {
+      LIEF_ERR("Failed to add new tls section");
+      return make_error_code(lief_errors::build_error);
+    }
+
     new_tls_section->edit().write(tls_data_.callbacks);
     tls->addressof_callbacks(imagebase + new_tls_section->virtual_address());
     LIEF_DEBUG("TLS new callbacks address: {:#010x} ({:#018x})",

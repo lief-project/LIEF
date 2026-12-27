@@ -302,6 +302,11 @@ ok_error_t Builder::build_relocations() {
         .add_characteristic(Section::CHARACTERISTICS::MEM_DISCARDABLE);
 
     Section* new_reloc_section = binary_->add_section(reloc_section);
+    if (new_reloc_section == nullptr) {
+      LIEF_ERR("Failed to add new reloc section");
+      return make_error_code(lief_errors::build_error);
+    }
+
     new_reloc_section->edit().write(reloc_data_);
     reloc_dir->RVA(new_reloc_section->virtual_address());
     reloc_dir->size(reloc_data_.size());
