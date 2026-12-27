@@ -145,6 +145,34 @@ def test_relocations(tmp_path: Path):
         build_run_check(file, out_path)
 
 
+def test_missing_relocation_section():
+    """
+    The relocations that have lost their relocation section are not written
+    """
+
+    def relocations(elf: lief.ELF.Binary) -> list[tuple[str, int]]:
+        return [
+            (str(reloc.section.name), reloc.address)
+            for reloc in elf.object_relocations
+            if reloc.section is not None
+        ]
+
+    elf = parse_elf("ELF/DW_TAG_reference_type.o")
+    initial = relocations(elf)
+    expected = [r for r in initial if r[0] != ".text"]
+    assert 0 < len(expected) < len(initial)
+
+    section = elf.get_section(".rela.text")
+    assert section is not None
+    elf.remove(section)
+
+    rebuilt = lief.ELF.parse(elf.write_to_bytes())
+    assert rebuilt is not None
+
+    assert rebuilt.get_section(".rela.text") is None
+    assert sorted(relocations(rebuilt)) == sorted(expected)
+
+
 def test_relocation_resolve():
     elf = parse_elf("ELF/issue_975_aarch64.o")
     assert elf.relocations[0].resolve() == 0xFFFFFFE4

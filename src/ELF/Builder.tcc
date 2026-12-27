@@ -746,13 +746,13 @@ ok_error_t Builder::process_object_relocations() {
       continue;
     }
     LIEF_DEBUG("Section for reloc {:#x} -> {}", reloc.address(), sec->name());
-    relocations_map[sec].push_back(&reloc);
     auto it_reloc_sec = sections_reloc_map.find(sec);
     if (it_reloc_sec == sections_reloc_map.end()) {
-      LIEF_WARN("Can find the relocation section associated with '{}'",
+      LIEF_WARN("Can't find the relocation section associated with '{}'",
                 sec->name());
       continue;
     }
+    relocations_map[sec].push_back(&reloc);
     Section* reloc_section = it_reloc_sec->second;
     rel_sections_size[reloc_section] += sizeof_rel;
   }
