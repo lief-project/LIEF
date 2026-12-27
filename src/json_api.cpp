@@ -120,7 +120,7 @@ std::string to_json([[maybe_unused]] const Object& v) {
   }
   #endif
 
-  return node.dump();
+  return dump_json(node);
 #else /* JSON not enabled */
   LIEF_WARN("JSON support not enabled");
   return "";

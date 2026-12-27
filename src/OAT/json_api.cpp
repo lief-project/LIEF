@@ -31,7 +31,7 @@ std::string to_json([[maybe_unused]] const Object& v) {
 #ifdef LIEF_JSON_SUPPORT
   JsonVisitor visitor;
   v.accept(visitor);
-  return visitor.get().dump();
+  return dump_json(visitor.get());
 #else
   LIEF_WARN("JSON support is not enabled");
   return "";

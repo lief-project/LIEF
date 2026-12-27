@@ -245,7 +245,9 @@ if(LIEF_ENABLE_JSON)
     target_include_directories(LIB_LIEF PRIVATE
                                ${CMAKE_CURRENT_BINARY_DIR}/)
   endif()
-  target_compile_definitions(LIB_LIEF PRIVATE JSON_NOEXCEPTION)
+  target_compile_definitions(LIB_LIEF PRIVATE
+                             JSON_NOEXCEPTION
+                             JSON_USE_IMPLICIT_CONVERSIONS=0)
 endif()
 
 if(LIEF_FROZEN_ENABLED)

@@ -15,6 +15,8 @@
 #ifndef LIEF_VISITOR_JSONS_H
 #define LIEF_VISITOR_JSONS_H
 
+#include <string>
+
 #include "LIEF/Visitor.hpp"
 
 #if defined(__clang__)
@@ -34,6 +36,12 @@
 using json = nlohmann::json;
 
 namespace LIEF {
+
+inline std::string dump_json(const json& value) {
+  // NOLINTNEXTLINE(bugprone-unsafe-functions)
+  return value.dump(/*indent=*/-1, /*indent_char=*/' ', /*ensure_ascii=*/false,
+                    json::error_handler_t::replace);
+}
 
 class JsonVisitor : public Visitor {
   public:

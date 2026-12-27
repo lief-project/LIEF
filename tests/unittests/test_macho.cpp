@@ -48,7 +48,10 @@
 #include "LIEF/MachO/SegmentCommand.hpp"
 #include "LIEF/MachO/Symbol.hpp"
 #include "LIEF/MachO/SymbolCommand.hpp"
+#include "LIEF/MachO/json.hpp"
 #include "LIEF/MachO/utils.hpp"
+#include "LIEF/config.h"
+#include "LIEF/errors.hpp"
 #include "LIEF/logging.hpp"
 
 #include "LIEF/Abstract/Parser.hpp"
@@ -627,5 +630,16 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
     std::string error;
     CHECK(MachO::check_layout(bin, &error));
     CHECK(error.empty());
+  }
+
+  if constexpr (lief_json_support) {
+    SECTION("to_json") {
+      const std::unique_ptr<MachO::FatBinary> fat = MachO::Parser::parse(
+          test::get_macho_sample("MachO64_x86-64_binary_id.bin")
+      );
+      REQUIRE(fat != nullptr);
+      CHECK(MachO::to_json(fat->at(0)->header()).find(R"("file_type":)") !=
+            std::string::npos);
+    }
   }
 }

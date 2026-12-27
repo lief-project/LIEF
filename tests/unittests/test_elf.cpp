@@ -17,6 +17,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <limits>
 #include <sstream> // IWYU pragma: keep
+#include <string>
 #include <vector>
 
 #include "LIEF/Abstract/Parser.hpp"
@@ -36,6 +37,8 @@
 #include "LIEF/ELF/SymbolVersion.hpp"
 #include "LIEF/ELF/SymbolVersionDefinition.hpp"
 #include "LIEF/ELF/SymbolVersionRequirement.hpp"
+#include "LIEF/ELF/json.hpp"
+#include "LIEF/config.h"
 
 #include "utils.hpp"
 
@@ -283,5 +286,15 @@ TEST_CASE("lief.test.elf", "[lief][test][elf]") {
     REQUIRE(ELF::DynamicEntryRpath::classof(clone.get()));
     CHECK(static_cast<const ELF::DynamicEntryRpath&>(*clone).rpath() ==
           "$ORIGIN/lib");
+  }
+
+  if constexpr (lief_json_support) {
+    SECTION("to_json") {
+      const std::unique_ptr<ELF::Binary> bin =
+          ELF::Parser::parse(test::get_elf_sample("ELF32_ARM_binary_ls.bin"));
+      REQUIRE(bin != nullptr);
+      CHECK(ELF::to_json(bin->header()).find(R"("entrypoint":)") !=
+            std::string::npos);
+    }
   }
 }

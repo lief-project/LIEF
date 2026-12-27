@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "LIEF/ELF/json.hpp"
 #include "LIEF/config.h"
 
 #if defined(LIEF_JSON_SUPPORT)
@@ -28,7 +29,7 @@ std::string to_json([[maybe_unused]] const Object& v) {
 #ifdef LIEF_JSON_SUPPORT
   JsonVisitor visitor;
   visitor(v);
-  return visitor.get();
+  return dump_json(visitor.get());
 #else
   LIEF_WARN("JSON support is not enabled");
   return "";

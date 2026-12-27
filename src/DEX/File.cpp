@@ -500,7 +500,7 @@ std::string File::dex2dex_json_info() const {
       }
     }
   }
-  return mapping.dump();
+  return dump_json(mapping);
 #else
   return "";
 #endif

@@ -28,7 +28,7 @@ std::string to_json_from_abstract([[maybe_unused]] const Object& v) {
 #ifdef LIEF_JSON_SUPPORT
   AbstractJsonVisitor visitor;
   v.accept(visitor);
-  return visitor.get().dump();
+  return dump_json(visitor.get());
 #else
   LIEF_WARN("JSON support not enabled");
   return "";

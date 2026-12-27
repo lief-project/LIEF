@@ -144,7 +144,7 @@ std::string Binary::dex2dex_json_info() {
     mapping[std::string(dex_file.name())] = dex2dex;
   }
 
-  return mapping.dump();
+  return dump_json(mapping);
 #else
   return "";
 #endif
