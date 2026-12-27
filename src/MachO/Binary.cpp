@@ -597,6 +597,10 @@ void Binary::sort_segments() {
       end = it;
     }
   }
+
+  if (start == commands_.end()) {
+    return;
+  }
   ++end;
 
   bool all_segments =

@@ -450,6 +450,19 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
     }
   }
 
+  SECTION("sort_segments-no-segment") {
+    std::string path = test::get_macho_sample("MachO64_x86-64_binary_sshd.bin");
+    std::unique_ptr<MachO::Binary> bin = MachO::Parser::parse(path)->take(0);
+    REQUIRE(bin != nullptr);
+    REQUIRE(bin->remove(MachO::LoadCommand::TYPE::SEGMENT_64));
+    REQUIRE(bin->segments().empty());
+
+    const size_t nb_commands = bin->commands().size();
+    bin->sort_segments();
+    CHECK(bin->segments().empty());
+    CHECK(bin->commands().size() == nb_commands);
+  }
+
   SECTION("to_string-fallbacks") {
     // BuildToolVersion: invalid TOOLS enum
     CHECK_THAT(MachO::to_string(static_cast<MachO::BuildToolVersion::TOOLS>(9999)),
