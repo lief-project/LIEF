@@ -143,18 +143,18 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "write",
-          [](vector_iostream& self, std::string_view str) -> vector_iostream& {
-            return self.write(str);
-          },
-          "s"_a, nb::rv_policy::reference_internal
-      )
-
-      .def(
-          "write",
           [](vector_iostream& self, nb::bytes& bytes) -> vector_iostream& {
             return self.write((const uint8_t*)bytes.data(), bytes.size());
           },
           "buffer"_a, nb::rv_policy::reference_internal
+      )
+
+      .def(
+          "write",
+          [](vector_iostream& self, std::string_view str) -> vector_iostream& {
+            return self.write(str);
+          },
+          "s"_a, nb::rv_policy::reference_internal
       )
 
       .def(

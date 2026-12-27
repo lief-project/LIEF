@@ -86,6 +86,13 @@ def test_write_stream_chained_calls():
     assert bytes(lief.WriteStream().write([7] * 64)) == bytes([7] * 64)
 
 
+def test_write_stream_overloads():
+    stream = lief.WriteStream()
+    stream.write(b"abc").write("def").write([1, 2]).write(bytearray(b"\x03"))
+    stream.write(lief.WriteStream().write(b"end"))
+    assert bytes(stream) == b"abc" + b"def\x00" + b"\x01\x02\x03" + b"end"
+
+
 def test_write_stream_seek_overflow():
     stream = lief.WriteStream()
     stream.pad(16, 0x42)
