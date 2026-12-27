@@ -125,6 +125,55 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     }
   }
 
+  SECTION("copy-resources") {
+    PE::ResourceDirectory root(1);
+    PE::ResourceDirectory directory(2);
+    PE::ResourceData data(std::vector<uint8_t>{1, 2, 3}, /*code_page=*/4);
+    directory.add_child(data);
+    root.add_child(directory);
+    root.add_child(directory);
+    REQUIRE(root.childs().size() == 2);
+
+    // The children are replaced, even if the source is one of them
+    root = static_cast<const PE::ResourceDirectory&>(root.childs()[0]);
+    CHECK(root.id() == 2);
+    REQUIRE(root.childs().size() == 1);
+    REQUIRE(root.childs()[0].is_data());
+
+    PE::ResourceData copy;
+    copy = static_cast<const PE::ResourceData&>(root.childs()[0]);
+    CHECK(copy.code_page() == 4);
+    CHECK(copy.content().size() == 3);
+
+    const std::string path = test::get_sample("PE", "chnginbx.exe");
+    std::unique_ptr<PE::Binary> bin = PE::Parser::parse(path);
+    REQUIRE(bin != nullptr);
+    REQUIRE(bin->resources() != nullptr);
+    REQUIRE(bin->resources()->is_directory());
+    const auto& resources =
+        static_cast<const PE::ResourceDirectory&>(*bin->resources());
+    CHECK(resources.major_version() == 4);
+    CHECK(resources.minor_version() == 0);
+
+    const PE::ResourceNode& leaf = resources.childs()[0].childs()[0].childs()[0];
+    REQUIRE(leaf.is_data());
+    const auto& avi = static_cast<const PE::ResourceData&>(leaf);
+    REQUIRE(avi.offset() != copy.offset());
+    copy = avi;
+    CHECK(copy.offset() == avi.offset());
+
+    PE::ResourceDirectory swapped;
+    swapped.minor_version(5);
+    PE::ResourceDirectory other = resources;
+    swapped.swap(other);
+    CHECK(swapped == resources);
+    CHECK(swapped.major_version() == 4);
+    CHECK(swapped.minor_version() == 0);
+    CHECK(swapped.numberof_id_entries() == resources.numberof_id_entries());
+    CHECK(other.major_version() == 0);
+    CHECK(other.minor_version() == 5);
+  }
+
   SECTION("resources_nodes") {
     using namespace PE;
     std::string path =

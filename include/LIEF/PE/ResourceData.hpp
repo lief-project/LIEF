@@ -51,7 +51,11 @@ class LIEF_API ResourceData : public ResourceNode {
     code_page_(code_page) {}
 
   ResourceData(const ResourceData& other) = default;
-  ResourceData& operator=(const ResourceData& other) = default;
+  ResourceData& operator=(ResourceData other) noexcept {
+    swap(other);
+    return *this;
+  }
+
   void swap(ResourceData& other) noexcept;
 
   ~ResourceData() override = default;

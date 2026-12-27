@@ -1246,6 +1246,24 @@ def test_resource_data_entries_at_base_offset(tmp_path: Path):
     assert dict(_resource_leaves(rebuilt.resources)) == expected
 
 
+def test_resource_directory_version(tmp_path: Path):
+    pe = parse_pe("PE/chnginbx.exe")
+    assert pe.resources is not None
+
+    def versions(root: lief.PE.ResourceNode):
+        return {(d.major_version, d.minor_version) for d in _resource_directories(root)}
+
+    assert versions(pe.resources) == {(4, 0)}
+
+    output = tmp_path / "chnginbx.exe"
+    pe.write(output)
+
+    rebuilt = parse_pe(output)
+
+    assert rebuilt.resources is not None
+    assert versions(rebuilt.resources) == {(4, 0)}
+
+
 def test_resource_directory_entry_counts(tmp_path: Path):
     pe = parse_pe(
         "PE/abdce8577b46e4e23346f06ba8b9ab05cf47e92aec7e615c04436301355cd86d.pe"

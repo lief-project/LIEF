@@ -25,7 +25,7 @@ void ResourceDirectory::swap(ResourceDirectory& other) noexcept {
   std::swap(characteristics_, other.characteristics_);
   std::swap(timedatestamp_, other.timedatestamp_);
   std::swap(majorversion_, other.majorversion_);
-  std::swap(numberof_id_entries_, other.numberof_id_entries_);
+  std::swap(minorversion_, other.minorversion_);
   std::swap(numberof_name_entries_, other.numberof_name_entries_);
   std::swap(numberof_id_entries_, other.numberof_id_entries_);
 }
@@ -37,7 +37,7 @@ ResourceDirectory::ResourceDirectory(
   characteristics_(header.Characteristics),
   timedatestamp_(header.TimeDateStamp),
   majorversion_(header.MajorVersion),
-  minorversion_(header.MajorVersion),
+  minorversion_(header.MinorVersion),
   numberof_name_entries_(header.NumberOfNameEntries),
   numberof_id_entries_(header.NumberOfIDEntries) {}
 

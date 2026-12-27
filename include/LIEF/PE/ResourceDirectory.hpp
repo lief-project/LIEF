@@ -48,7 +48,10 @@ class LIEF_API ResourceDirectory : public ResourceNode {
   ResourceDirectory(const details::pe_resource_directory_table& header);
 
   ResourceDirectory(const ResourceDirectory& other) = default;
-  ResourceDirectory& operator=(const ResourceDirectory& other) = default;
+  ResourceDirectory& operator=(ResourceDirectory other) noexcept {
+    swap(other);
+    return *this;
+  }
 
   void swap(ResourceDirectory& other) noexcept;
 

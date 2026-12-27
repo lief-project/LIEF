@@ -235,23 +235,7 @@ ResourceNode::ResourceNode(const ResourceNode& other) :
   }
 }
 
-ResourceNode& ResourceNode::operator=(const ResourceNode& other) {
-  if (this == &other) {
-    return *this;
-  }
-  type_ = other.type_;
-  id_ = other.id_;
-  name_ = other.name_;
-  depth_ = other.depth_;
-
-  childs_.reserve(other.childs_.size());
-  for (const std::unique_ptr<ResourceNode>& node : other.childs_) {
-    childs_.push_back(node->clone());
-  }
-  return *this;
-}
-
-void ResourceNode::swap(ResourceNode& other) {
+void ResourceNode::swap(ResourceNode& other) noexcept {
   std::swap(type_, other.type_);
   std::swap(id_, other.id_);
   std::swap(name_, other.name_);

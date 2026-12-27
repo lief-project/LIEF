@@ -60,13 +60,7 @@ class LIEF_API ResourceNode : public Object {
     DIRECTORY,
   };
 
-  ResourceNode(const ResourceNode& other);
-  ResourceNode& operator=(const ResourceNode& other);
-
-  ResourceNode(ResourceNode&& other) = default;
-  ResourceNode& operator=(ResourceNode&& other) = default;
-
-  void swap(ResourceNode& other);
+  ResourceNode& operator=(const ResourceNode& other) = delete;
 
   ~ResourceNode() override;
 
@@ -241,6 +235,11 @@ class LIEF_API ResourceNode : public Object {
   ResourceNode() = default;
   ResourceNode(TYPE type) :
     type_(type) {}
+
+  ResourceNode(const ResourceNode& other);
+  ResourceNode(ResourceNode&& other) = default;
+
+  void swap(ResourceNode& other) noexcept;
 
   std::unique_ptr<ResourceNode> parse_resource_node(
       const details::pe_resource_directory_table& directory_table,
