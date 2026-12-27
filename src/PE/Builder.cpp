@@ -910,14 +910,12 @@ ok_error_t Builder::build_debug_info() {
   size_t relocated_size = payload_stream.size();
   bool relocate_hdr = false;
 
-  {
-    // Clear the original headers since they will be either relocated or
-    // overwritten
-    span<uint8_t> raw = debug_dir->content();
-    std::memset(raw.data(), 0, raw.size());
-  }
+  // Clear the original headers since they will be either relocated or
+  // overwritten
+  span<uint8_t> original_headers = debug_dir->content();
+  std::fill(original_headers.begin(), original_headers.end(), uint8_t(0));
 
-  if (hdr_size > debug_dir->size()) {
+  if (hdr_size > original_headers.size()) {
     LIEF_DEBUG("Need to relocate debug directory (for headers)");
     relocated_size += header_stream.size();
     relocate_hdr = true;
@@ -948,20 +946,34 @@ ok_error_t Builder::build_debug_info() {
                                         new_dbg_section->virtual_address());
     header_stream.apply_fixup<uint32_t>(FX_BASE_OFFSET, new_dbg_section->offset());
 
+    // Update the entries whose payload is now in the new section
+    for (uint64_t offset : header_stream.get_fixups(FX_BASE_OFFSET)) {
+      const size_t idx = offset / sizeof(details::pe_debug);
+      const size_t hdr_pos = idx * sizeof(details::pe_debug);
+      const auto* hdr = header_stream.edit_as<details::pe_debug>(hdr_pos);
+
+      Debug& dbg = *binary_->debug_[idx];
+      dbg.section_ = new_dbg_section;
+      dbg.sizeof_data(hdr->SizeOfData);
+      dbg.addressof_rawdata(hdr->AddressOfRawData);
+      dbg.pointerto_rawdata(hdr->PointerToRawData);
+    }
+
     vector_iostream sec_strm = new_dbg_section->edit();
     sec_strm.write(payload_stream);
 
     if (relocate_hdr) {
       sec_strm.write(header_stream);
       debug_dir->RVA(new_dbg_section->virtual_address() + payload_stream.size());
-    } else {
-      span<uint8_t> raw = debug_dir->content();
-      assert(header_stream.size() <= raw.size());
-      std::copy(header_stream.begin(), header_stream.end(), raw.begin());
+      debug_dir->section_ = new_dbg_section;
     }
-  } else {
+  }
+
+  if (!relocate_hdr) {
     span<uint8_t> raw = debug_dir->content();
-    assert(header_stream.size() <= raw.size());
+    if (header_stream.size() > raw.size()) {
+      return make_error_code(lief_errors::data_too_large);
+    }
     std::copy(header_stream.begin(), header_stream.end(), raw.begin());
   }
 

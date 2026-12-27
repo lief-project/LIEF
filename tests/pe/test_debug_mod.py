@@ -6,7 +6,7 @@ from pathlib import Path
 import lief
 import pytest
 
-from utils import get_sample, is_windows_x86_64
+from utils import get_sample, is_windows_x86_64, parse_pe
 
 _DEFAULT_NEW_SEC = ".ldbg"
 
@@ -121,6 +121,7 @@ def test_dbg_modify_entry(tmp_path: Path):
 
     cv_pdb.filename = r"D:\Build\Target\Acrobat\Installers\ANCUtility\Release_x64\ANCUtility_debug.pdb"
     cv_pdb.age = 3
+    original_rva = cv_pdb.addressof_rawdata
 
     output = tmp_path / input_path.name
     pe.write(output, _get_default_config())
@@ -136,7 +137,8 @@ def test_dbg_modify_entry(tmp_path: Path):
         == r"D:\Build\Target\Acrobat\Installers\ANCUtility\Release_x64\ANCUtility_debug.pdb"
     )
     assert new_cv_pdb.age == 3
-    assert new_cv_pdb.addressof_rawdata != cv_pdb.addressof_rawdata
+    assert new_cv_pdb.addressof_rawdata != original_rva
+    assert new_cv_pdb.addressof_rawdata == cv_pdb.addressof_rawdata
     _run_sample(input_path, output)
 
 
@@ -210,6 +212,68 @@ def test_clear_debug(tmp_path: Path):
     new = lief.PE.parse(output)
     assert new is not None
     assert not new.has_debug
+
+    _run_sample(input_path, output)
+
+
+def test_dbg_write_twice(tmp_path: Path):
+    """
+    The payloads and the headers that are relocated by the first write must not be
+    relocated again by the next one
+    """
+    input_path = Path(get_sample("PE/PE64_x86-64_binary_ConsoleApplication1.exe"))
+    pe = parse_pe(input_path)
+
+    entry = pe.add_debug_info(lief.PE.CodeViewPDB("lief_test.pdb"))
+    assert entry is not None
+
+    debug_dir = pe.debug_dir
+    assert debug_dir is not None
+
+    output = tmp_path / input_path.name
+    pe.write(output, _get_default_config())
+
+    for relocated in (entry, debug_dir):
+        assert relocated.section is not None
+        assert relocated.section.name == _DEFAULT_NEW_SEC
+
+    first = output.read_bytes()
+    pe.write(output, _get_default_config())
+    assert output.read_bytes() == first
+
+    new = parse_pe(output)
+    _compare_dbg(pe, new)
+
+
+def test_dbg_oversized_directory(tmp_path: Path):
+    """
+    The headers can't be written in place if the directory goes beyond the end of
+    its section
+    """
+    input_path = Path(get_sample("PE/PE64_x86-64_binary_ConsoleApplication1.exe"))
+    pe = parse_pe(input_path)
+
+    assert len(pe.debug) > 0
+
+    debug_dir = pe.debug_dir
+    assert debug_dir is not None
+
+    assert debug_dir.section is not None
+    debug_dir.size = debug_dir.section.size + 1
+
+    output = tmp_path / input_path.name
+    pe.write(output, _get_default_config())
+
+    new = parse_pe(output)
+
+    check, msg = lief.PE.check_layout(new)
+    assert check, msg
+
+    _compare_dbg(pe, new)
+
+    assert new.debug_dir is not None
+    assert new.debug_dir.section is not None
+    assert new.debug_dir.section.name == _DEFAULT_NEW_SEC
 
     _run_sample(input_path, output)
 
