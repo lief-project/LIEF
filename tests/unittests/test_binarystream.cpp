@@ -423,6 +423,12 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
     CHECK_FALSE(vs);
   }
 
+  SECTION("ASN1Reader-x509_read_names at the end of the stream") {
+    SpanStream ss(nullptr, 0);
+    ASN1Reader reader(ss);
+    CHECK_FALSE(reader.x509_read_names().has_value());
+  }
+
   SECTION("ASN1Reader-read_tag_to_end") {
     // DER identifier octets (`MBEDTLS_ASN1_*`)
     constexpr int OCTET_STRING = 0x04;

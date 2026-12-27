@@ -398,7 +398,7 @@ result<std::string> ASN1Reader::x509_read_names() {
   );
   if (!tag) {
     LIEF_INFO("Unexpected tag {:#x} for x509_read_names (pos: {:d})",
-              *stream_.peek<uint8_t>(), stream_.pos());
+              stream_.peek<uint8_t>().value_or(0), stream_.pos());
     return make_error_code(tag.error());
   }
 

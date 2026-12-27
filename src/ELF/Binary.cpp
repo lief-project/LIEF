@@ -2569,7 +2569,7 @@ LIEF::Binary::functions_t Binary::eh_frame_functions() const {
   SpanStream vs = load_segment->content();
   vs.setpos(eh_frame_off);
 
-  if (vs.size() < 4 * sizeof(uint8_t)) {
+  if (!vs.can_read<uint32_t>()) {
     LIEF_WARN("Failed to read EH frame header");
     return functions;
   }

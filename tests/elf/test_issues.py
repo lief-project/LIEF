@@ -368,3 +368,25 @@ def test_clear_section_out_of_bounds(attribute: str):
         preexec_fn=address_space_limiter(),
     )
     assert b"OK" in stdout
+
+
+@pytest.mark.thread_unsafe
+def test_truncated_eh_frame_hdr(capsys):
+    elf = parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+
+    eh_frame_hdr = elf.get(lief.ELF.Segment.TYPE.GNU_EH_FRAME)
+    assert eh_frame_hdr is not None
+
+    load = elf.segment_from_virtual_address(eh_frame_hdr.virtual_address)
+    assert load is not None
+
+    assert load.type == lief.ELF.Segment.TYPE.LOAD
+
+    eh_frame_hdr.virtual_address = load.virtual_address + load.physical_size - 2
+    capsys.readouterr()
+    with lief.logging.level_scope(lief.logging.Level.Warn):
+        truncated = {function.address for function in elf.functions}
+    assert "Failed to read EH frame header" in capsys.readouterr().err
+
+    eh_frame_hdr.virtual_address = 0
+    assert truncated == {function.address for function in elf.functions}
