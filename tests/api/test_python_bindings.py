@@ -456,6 +456,31 @@ def test_readinto_buffer_lifetime():
     assert bytes(buffer) == content
 
 
+def test_error_of_success():
+    core = parse_elf("ELF/ELF32_ARM_core_hello.core")
+
+    note = next(n for n in core.notes if isinstance(n, lief.ELF.CorePrStatus))
+    registers = lief.ELF.CorePrStatus.Registers
+
+    success = note.set(registers.ARM.R0, 1)
+    assert isinstance(success, lief.ok_error_t)
+
+    assert success.is_value
+    assert isinstance(success.value, lief.ok_t)
+
+    with pytest.raises(RuntimeError):
+        _ = success.error
+
+    error = note.set(registers.AARCH64.X0, 1)
+    assert isinstance(error, lief.ok_error_t)
+
+    assert error.is_error
+    assert error.error == lief.lief_errors.not_found
+
+    with pytest.raises(RuntimeError):
+        _ = error.value
+
+
 def test_invalid_enum():
     """From: issues/1128"""
     with pytest.raises(ValueError):

@@ -15,6 +15,8 @@
 #include "pyErr.hpp"
 #include "pyLIEF.hpp"
 
+#include <stdexcept>
+
 namespace LIEF::py {
 void init_errors(nb::module_& m) {
   nb::class_<ok_t>(m, "ok_t",
@@ -32,7 +34,13 @@ void init_errors(nb::module_& m) {
                    [](const ok_error_t& val) { return !val.has_value(); })
       .def_prop_ro("is_value",
                    [](const ok_error_t& val) { return val.has_value(); })
-      .def_prop_ro("error", [](const ok_error_t& val) { return val.error(); })
+      .def_prop_ro("error",
+                   [](const ok_error_t& val) {
+                     if (val.has_value()) {
+                       throw std::runtime_error("The result is not an error");
+                     }
+                     return val.error();
+                   })
       .def_prop_ro("value", [](const ok_error_t& val) { return val.value(); })
       .def("__bool__", [](const ok_error_t& val) { return val.has_value(); });
 
