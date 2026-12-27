@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <string_view>
 #include <utility>
 
 #include "LIEF/DEX/Method.hpp"
@@ -72,6 +73,10 @@ std::string Method::name() const {
 }
 
 const DEX::dex2dex_method_info_t& Method::dex2dex_info() const {
+  static const DEX::dex2dex_method_info_t EMPTY;
+  if (dex_method_ == nullptr) {
+    return EMPTY;
+  }
   return dex_method_->dex2dex_info();
 }
 
@@ -90,10 +95,15 @@ void Method::accept(Visitor& visitor) const {
 
 
 std::ostream& operator<<(std::ostream& os, const Method& meth) {
-  std::string pretty_name{meth.oat_class()->fullname()};
-  pretty_name = pretty_name.substr(1, pretty_name.size() - 2);
+  if (const Class* cls = meth.oat_class()) {
+    std::string_view class_name = cls->fullname();
+    if (class_name.size() > 2) { // Lcom/android/Foo;
+      class_name = class_name.substr(1, class_name.size() - 2);
+    }
+    os << class_name << ".";
+  }
 
-  os << pretty_name << "." << meth.name();
+  os << meth.name();
   if (meth.is_compiled()) {
     os << " - Compiled";
   }

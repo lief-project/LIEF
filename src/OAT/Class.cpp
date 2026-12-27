@@ -83,7 +83,10 @@ DEX::dex2dex_class_info_t Class::dex2dex_info() const {
 
 
 std::string_view Class::fullname() const {
-  return dex_class()->fullname();
+  if (const DEX::Class* cls = dex_class()) {
+    return cls->fullname();
+  }
+  return "";
 }
 
 size_t Class::index() const {
