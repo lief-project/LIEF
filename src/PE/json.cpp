@@ -38,6 +38,7 @@
 #include "LIEF/PE/resources/ResourceDialogExtended.hpp"
 #include "LIEF/PE/resources/ResourceDialogRegular.hpp"
 #include "LIEF/PE/signature/GenericContent.hpp"
+#include "LIEF/PE/signature/PKCS9TSTInfo.hpp"
 #include "LIEF/PE/signature/SpcIndirectData.hpp"
 #include "LIEF/PE/signature/attributes/ContentType.hpp"
 #include "LIEF/PE/signature/attributes/GenericType.hpp"
@@ -797,6 +798,13 @@ void JsonVisitor::visit(const SpcIndirectData& content) {
   node_["digest"] = content.digest();
   node_["digest_algorithm"] = to_string(content.digest_algorithm());
   node_["content_type"] = content.content_type();
+}
+
+void JsonVisitor::visit(const PKCS9TSTInfo& content) {
+  node_["version"] = content.version();
+  node_["imprint_algorithm"] = to_string(content.imprint_algorithm());
+  node_["message_imprint"] = content.message_imprint();
+  node_["generation_time"] = content.generation_time();
 }
 
 void JsonVisitor::visit(const Attribute& auth) {

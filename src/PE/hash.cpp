@@ -61,6 +61,7 @@
 #include "LIEF/PE/signature/Attribute.hpp"
 #include "LIEF/PE/signature/ContentInfo.hpp"
 #include "LIEF/PE/signature/GenericContent.hpp"
+#include "LIEF/PE/signature/PKCS9TSTInfo.hpp"
 #include "LIEF/PE/signature/RsaInfo.hpp"
 #include "LIEF/PE/signature/Signature.hpp"
 #include "LIEF/PE/signature/SignerInfo.hpp"
@@ -499,6 +500,9 @@ void Hash::visit(const SpcIndirectData& content) {
   process(content.digest_algorithm());
 }
 
+void Hash::visit(const PKCS9TSTInfo& content) {
+  process(content.encoded_content());
+}
 
 void Hash::visit(const ContentType& attr) {
   visit(*attr.as<Attribute>());

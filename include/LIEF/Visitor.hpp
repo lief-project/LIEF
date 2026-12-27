@@ -74,6 +74,7 @@ LIEF_PE_FORWARD(SignerInfo)
 LIEF_PE_FORWARD(ContentInfo)
 LIEF_PE_FORWARD(GenericContent)
 LIEF_PE_FORWARD(SpcIndirectData)
+LIEF_PE_FORWARD(PKCS9TSTInfo)
 LIEF_PE_FORWARD(Attribute)
 LIEF_PE_FORWARD(ContentType)
 LIEF_PE_FORWARD(GenericType)
@@ -395,6 +396,9 @@ class LIEF_API Visitor {
 
   /// Method to visit a LIEF::PE::SpcIndirectData
   LIEF_PE_VISITABLE(SpcIndirectData)
+
+  /// Method to visit a LIEF::PE::PKCS9TSTInfo
+  LIEF_PE_VISITABLE(PKCS9TSTInfo)
 
   /// Method to visit a LIEF::PE::GenericType
   LIEF_PE_VISITABLE(GenericType)

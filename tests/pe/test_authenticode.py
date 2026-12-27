@@ -560,6 +560,37 @@ def test_ms_manifest_binary_id():
     assert attr.manifest_id == "Q3XarTZK62/v5aPftDNzWYB5ybbMDvHGQIYjVa+ja+0="
 
 
+def test_pkcs9_tstinfo_visitor():
+    """
+    The content of a timestamp can be hashed, compared and converted into JSON:
+    these operations never ended
+    """
+    pe = parse_pe(get_sample("PE/AppVClient.exe"))
+    timestamp = (
+        pe.signatures[0]
+        .signers[0]
+        .get_unauth_attribute(lief.PE.Attribute.TYPE.MS_COUNTER_SIGN)
+    )
+
+    assert isinstance(timestamp, lief.PE.MsCounterSign)
+
+    info = timestamp.content_info
+
+    tstinfo = info.value
+    assert isinstance(tstinfo, lief.PE.PKCS9TSTInfo)
+
+    assert hash(tstinfo) == hash(info.value)
+    assert tstinfo == tstinfo  # noqa
+    assert info == info  # noqa
+
+    as_json = json.loads(lief.to_json(info))
+    assert as_json["content_type"] == "1.2.840.113549.1.9.16.1.4"
+    assert as_json["version"] == 1
+    assert as_json["imprint_algorithm"] == "SHA_256"
+    assert bytes(as_json["message_imprint"]) == bytes(tstinfo.message_imprint)
+    assert as_json["generation_time"] == [2023, 2, 22, 10, 38, 34]
+
+
 @pytest.mark.parametrize(
     "sample, imprint, gen_time, has_fraction, content_size",
     [
