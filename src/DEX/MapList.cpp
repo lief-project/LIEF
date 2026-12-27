@@ -14,7 +14,6 @@
  */
 #include "LIEF/DEX/MapList.hpp"
 #include "LIEF/DEX/hash.hpp"
-#include "logging.hpp"
 
 
 namespace LIEF::DEX {
@@ -49,22 +48,9 @@ bool MapList::has(MapItem::TYPES type) const {
   return items_.count(type) > 0;
 }
 
-const MapItem& MapList::get(MapItem::TYPES type) const {
+const MapItem* MapList::get(MapItem::TYPES type) const {
   const auto it = items_.find(type);
-  CHECK(it != items_.end(), "Can't find type!");
-  return it->second;
-}
-
-MapItem& MapList::get(MapItem::TYPES type) {
-  return const_cast<MapItem&>(static_cast<const MapList*>(this)->get(type));
-}
-
-const MapItem& MapList::operator[](MapItem::TYPES type) const {
-  return get(type);
-}
-
-MapItem& MapList::operator[](MapItem::TYPES type) {
-  return get(type);
+  return it != items_.end() ? &it->second : nullptr;
 }
 
 void MapList::accept(Visitor& visitor) const {

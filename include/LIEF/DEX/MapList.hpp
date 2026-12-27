@@ -54,17 +54,22 @@ class LIEF_API MapList : public Object {
   /// Check if the given type exists
   bool has(MapItem::TYPES type) const;
 
-  /// Return the LIEF::DEX::MapItem associated with the given type
-  const MapItem& get(MapItem::TYPES type) const LIEF_LIFETIMEBOUND;
+  /// Return the LIEF::DEX::MapItem associated with the given type or a nullptr
+  /// if the type can't be found
+  const MapItem* get(MapItem::TYPES type) const LIEF_LIFETIMEBOUND;
+  MapItem* get(MapItem::TYPES type) LIEF_LIFETIMEBOUND {
+    return const_cast<MapItem*>(static_cast<const MapList*>(this)->get(type));
+  }
 
-  /// Return the LIEF::DEX::MapItem associated with the given type
-  MapItem& get(MapItem::TYPES type) LIEF_LIFETIMEBOUND;
+  /// Return the LIEF::DEX::MapItem associated with the given type or a nullptr
+  /// if the type can't be found
+  const MapItem* operator[](MapItem::TYPES type) const LIEF_LIFETIMEBOUND {
+    return get(type);
+  }
 
-  /// Return the LIEF::DEX::MapItem associated with the given type
-  const MapItem& operator[](MapItem::TYPES type) const;
-
-  /// Return the LIEF::DEX::MapItem associated with the given type
-  MapItem& operator[](MapItem::TYPES type);
+  MapItem* operator[](MapItem::TYPES type) LIEF_LIFETIMEBOUND {
+    return get(type);
+  }
 
   void accept(Visitor& visitor) const override;
 

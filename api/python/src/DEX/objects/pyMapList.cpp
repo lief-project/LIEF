@@ -43,11 +43,12 @@ void create<MapList>(nb::module_& m) {
       .def("get", nb::overload_cast<MapItem::TYPES>(&MapList::get),
            R"delim(
            Return the :class:`~lief.DEX.MapItem` from the given
-           :class:`~lief.DEX.MapItem.TYPES`
+           :class:`~lief.DEX.MapItem.TYPES` or None if the type can't be found
            )delim"_doc,
            "type"_a, nb::rv_policy::reference_internal)
 
-      .def("__getitem__", nb::overload_cast<MapItem::TYPES>(&MapList::get))
+      .def("__getitem__", nb::overload_cast<MapItem::TYPES>(&MapList::get),
+           nb::rv_policy::reference_internal)
 
       .LIEF_DEFAULT_STR(MapList);
 }

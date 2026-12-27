@@ -100,14 +100,12 @@ void Parser::parse_strings() {
   LIEF_DEBUG("Parsing #{:d} STRINGS at {:#x}", strings_location.second,
              strings_location.first);
 
-  MapList& map = file_->map();
-  if (map.has(MapItem::TYPES::STRING_ID)) {
-    const MapItem& string_item = map[MapItem::TYPES::STRING_ID];
-    if (string_item.offset() != strings_location.first) {
+  if (const MapItem* string_item = file_->map().get(MapItem::TYPES::STRING_ID)) {
+    if (string_item->offset() != strings_location.first) {
       LIEF_WARN("String offset mismatch between map and header");
     }
 
-    if (string_item.size() != strings_location.second) {
+    if (string_item->size() != strings_location.second) {
       LIEF_WARN("String count mismatch between map and header");
     }
   }
