@@ -625,6 +625,7 @@ void Hash::visit(const LoadConfiguration& config) {
   process(config.guard_xfg_table_dispatch_function_pointer());
   process(config.cast_guard_os_determined_failure_mode());
   process(config.guard_memcpy_function_pointer());
+  process(config.uma_function_pointers());
 }
 
 void Hash::visit(const Pogo& pogo) {
