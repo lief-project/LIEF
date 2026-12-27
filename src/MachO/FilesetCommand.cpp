@@ -40,8 +40,10 @@ FilesetCommand::FilesetCommand(const FilesetCommand& other) :
 void FilesetCommand::swap(FilesetCommand& other) noexcept {
   LoadCommand::swap(other);
 
+  std::swap(name_, other.name_);
   std::swap(virtual_address_, other.virtual_address_);
   std::swap(file_offset_, other.file_offset_);
+  std::swap(binary_, other.binary_);
 }
 
 std::ostream& FilesetCommand::print(std::ostream& os) const {

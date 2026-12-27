@@ -40,7 +40,8 @@ Symbol::Symbol(const Symbol& other) :
   type_{other.type_},
   numberof_sections_{other.numberof_sections_},
   description_{other.description_},
-  origin_{other.origin_} {}
+  origin_{other.origin_},
+  category_{other.category_} {}
 
 
 Symbol::Symbol(const details::nlist_32& cmd) :
@@ -67,7 +68,9 @@ void Symbol::swap(Symbol& other) noexcept {
   std::swap(description_, other.description_);
   std::swap(binding_info_, other.binding_info_);
   std::swap(export_info_, other.export_info_);
+  std::swap(library_, other.library_);
   std::swap(origin_, other.origin_);
+  std::swap(category_, other.category_);
 }
 
 std::string Symbol::demangled_name() const {

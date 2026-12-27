@@ -71,7 +71,8 @@ DyldInfo::DyldInfo(const DyldInfo& copy) :
   lazy_bind_{copy.lazy_bind_},
   lazy_bind_opcodes_{copy.lazy_bind_opcodes_},
   export_{copy.export_},
-  export_trie_{copy.export_trie_} {}
+  export_trie_{copy.export_trie_},
+  binding_encoding_version_{copy.binding_encoding_version_} {}
 
 DyldInfo::DyldInfo(const details::dyld_info_command& dyld_info_cmd) :
   LoadCommand::LoadCommand{LoadCommand::TYPE(dyld_info_cmd.cmd),
@@ -103,6 +104,8 @@ void DyldInfo::swap(DyldInfo& other) noexcept {
 
   std::swap(export_info_, other.export_info_);
   std::swap(binding_info_, other.binding_info_);
+
+  std::swap(binding_encoding_version_, other.binding_encoding_version_);
 
   std::swap(binary_, other.binary_);
 }

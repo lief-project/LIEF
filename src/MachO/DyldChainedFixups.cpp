@@ -32,8 +32,16 @@ DyldChainedFixups::DyldChainedFixups() = default;
 
 DyldChainedFixups& DyldChainedFixups::operator=(const DyldChainedFixups& other) {
   if (&other != this) {
+    LoadCommand::operator=(other);
     data_offset_ = other.data_offset_;
     data_size_ = other.data_size_;
+    fixups_version_ = other.fixups_version_;
+    starts_offset_ = other.starts_offset_;
+    imports_offset_ = other.imports_offset_;
+    symbols_offset_ = other.symbols_offset_;
+    imports_count_ = other.imports_count_;
+    symbols_format_ = other.symbols_format_;
+    imports_format_ = other.imports_format_;
   }
   return *this;
 }
@@ -41,7 +49,14 @@ DyldChainedFixups& DyldChainedFixups::operator=(const DyldChainedFixups& other) 
 DyldChainedFixups::DyldChainedFixups(const DyldChainedFixups& other) :
   LoadCommand::LoadCommand(other),
   data_offset_{other.data_offset_},
-  data_size_{other.data_size_} {}
+  data_size_{other.data_size_},
+  fixups_version_{other.fixups_version_},
+  starts_offset_{other.starts_offset_},
+  imports_offset_{other.imports_offset_},
+  symbols_offset_{other.symbols_offset_},
+  imports_count_{other.imports_count_},
+  symbols_format_{other.symbols_format_},
+  imports_format_{other.imports_format_} {}
 
 DyldChainedFixups::DyldChainedFixups(const details::linkedit_data_command& cmd) :
   LoadCommand::LoadCommand{LoadCommand::TYPE(cmd.cmd), cmd.cmdsize},

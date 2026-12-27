@@ -35,6 +35,7 @@
 #include "LIEF/MachO/DynamicSymbolCommand.hpp"
 #include "LIEF/MachO/EnumToString.hpp"
 #include "LIEF/MachO/FatBinary.hpp"
+#include "LIEF/MachO/FilesetCommand.hpp"
 #include "LIEF/MachO/Header.hpp"
 #include "LIEF/MachO/LinkEdit.hpp"
 #include "LIEF/MachO/LoadCommand.hpp"
@@ -292,6 +293,109 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
       CHECK(values.front().target() == fixup.target());
     }
     CHECK(nb_fixups > 0);
+  }
+
+  SECTION("copy-values") {
+    MachO::FilesetCommand fileset("com.apple.kernel");
+    MachO::FilesetCommand other_fileset("com.apple.driver");
+    fileset = other_fileset;
+    CHECK(fileset.name() == "com.apple.driver");
+    fileset.swap(other_fileset);
+    CHECK(other_fileset.name() == "com.apple.driver");
+
+    // Fileset whose entry is the binary itself
+    std::vector<uint8_t> raw(40);
+    raw[0] = 0x35; // LC_FILESET_ENTRY
+    raw[3] = 0x80;
+    raw[4] = 40;  // `cmdsize`
+    raw[24] = 32; // Offset of the name
+    raw[32] = 'a';
+    MachO::LoadCommand command(MachO::LoadCommand::TYPE::FILESET_ENTRY, 40);
+    command.data(raw);
+    std::unique_ptr<MachO::FatBinary> kernel = MachO::Parser::parse(
+        test::get_macho_sample("MachO64_x86-64_binary_id.bin")
+    );
+    REQUIRE(kernel != nullptr);
+    REQUIRE(kernel->at(0)->add(command) != nullptr);
+    kernel = MachO::Parser::parse(kernel->at(0)->raw());
+    REQUIRE(kernel != nullptr);
+    MachO::LoadCommand* entry = kernel->at(0)->get(command.command());
+    REQUIRE(entry != nullptr);
+    REQUIRE(MachO::FilesetCommand::classof(entry));
+    auto& kernel_entry = static_cast<MachO::FilesetCommand&>(*entry);
+    REQUIRE(kernel_entry.binary() != nullptr);
+    kernel_entry = fileset;
+    CHECK(kernel_entry.binary() == nullptr);
+
+    const std::string path =
+        test::get_macho_sample("macho-arm64-osx-chained-fixups.bin");
+    std::unique_ptr<MachO::FatBinary> fat = MachO::Parser::parse(path);
+    REQUIRE(fat != nullptr);
+    const MachO::Binary& bin = *fat->at(0);
+
+    MachO::Symbol* imported = fat->at(0)->get_symbol("_printf");
+    REQUIRE(imported != nullptr);
+    REQUIRE(imported->library() != nullptr);
+    *imported = MachO::Symbol();
+    CHECK(imported->library() == nullptr);
+
+    const MachO::DyldChainedFixups* fixups = bin.dyld_chained_fixups();
+    REQUIRE(fixups != nullptr);
+    REQUIRE(fixups->imports_count() > 0);
+    const std::unique_ptr<MachO::LoadCommand> clone = fixups->clone();
+    REQUIRE(MachO::DyldChainedFixups::classof(clone.get()));
+    const auto& new_fixups = static_cast<const MachO::DyldChainedFixups&>(*clone);
+    CHECK(new_fixups.fixups_version() == fixups->fixups_version());
+    CHECK(new_fixups.starts_offset() == fixups->starts_offset());
+    CHECK(new_fixups.imports_offset() == fixups->imports_offset());
+    CHECK(new_fixups.symbols_offset() == fixups->symbols_offset());
+    CHECK(new_fixups.imports_count() == fixups->imports_count());
+    CHECK(new_fixups.symbols_format() == fixups->symbols_format());
+    CHECK(new_fixups.imports_format() == fixups->imports_format());
+
+    size_t nb_categories = 0;
+    for (const MachO::Symbol& symbol : bin.symbols()) {
+      if (symbol.category() == MachO::Symbol::CATEGORY::NONE) {
+        continue;
+      }
+      ++nb_categories;
+      const MachO::Symbol copy = symbol;
+      CHECK(copy.category() == symbol.category());
+      MachO::Symbol assigned;
+      assigned = symbol;
+      CHECK(assigned.category() == symbol.category());
+    }
+    CHECK(nb_categories > 0);
+
+    struct TestSegment : public MachO::SegmentCommand {
+      TestSegment(const MachO::SegmentCommand& segment) :
+        MachO::SegmentCommand(segment) {}
+
+      void exchange(TestSegment& other) {
+        swap(other);
+      }
+    };
+    const MachO::SegmentCommand* text = bin.get_segment("__TEXT");
+    const MachO::SegmentCommand* data = bin.get_segment("__DATA_CONST");
+    REQUIRE(text != nullptr);
+    REQUIRE(data != nullptr);
+    REQUIRE_FALSE(text->sections().empty());
+    REQUIRE_FALSE(data->sections().empty());
+
+    TestSegment lhs(*text);
+    {
+      TestSegment rhs(*data);
+      lhs.exchange(rhs);
+      CHECK(rhs.name() == "__TEXT");
+      for (const MachO::Section& section : rhs.sections()) {
+        CHECK(section.segment() == &rhs);
+      }
+    }
+    CHECK(lhs.name() == "__DATA_CONST");
+    REQUIRE(lhs.sections().size() == data->sections().size());
+    for (const MachO::Section& section : lhs.sections()) {
+      CHECK(section.segment() == &lhs);
+    }
   }
 
   SECTION("LoadCommand-is_linkedit_data") {

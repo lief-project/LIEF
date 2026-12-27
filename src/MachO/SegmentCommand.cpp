@@ -103,6 +103,7 @@ SegmentCommand::SegmentCommand(const details::segment_command_64& seg) :
 void SegmentCommand::swap(SegmentCommand& other) noexcept {
   LoadCommand::swap(other);
 
+  std::swap(name_, other.name_);
   std::swap(virtual_address_, other.virtual_address_);
   std::swap(virtual_size_, other.virtual_size_);
   std::swap(file_offset_, other.file_offset_);
@@ -115,6 +116,13 @@ void SegmentCommand::swap(SegmentCommand& other) noexcept {
   std::swap(sections_, other.sections_);
   std::swap(relocations_, other.relocations_);
   // std::swap(dyld_,            other.dyld_);
+
+  for (const std::unique_ptr<Section>& section : sections_) {
+    section->segment_ = this;
+  }
+  for (const std::unique_ptr<Section>& section : other.sections_) {
+    section->segment_ = &other;
+  }
 }
 
 void SegmentCommand::content(SegmentCommand::content_t data) {
