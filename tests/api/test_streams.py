@@ -73,6 +73,19 @@ def test_file_stream_from_directory(tmp_path: Path):
     assert fs is lief.lief_errors.read_error
 
 
+def test_write_stream_chained_calls():
+    stream = lief.WriteStream()
+
+    assert stream.write_u8(1) is stream
+    assert stream.write([2]) is stream
+    assert stream.put(3) is stream
+    assert stream.seekp(0) is stream
+    stream.seekp(3).write_u16(4).write_u32(5).align(8).write_u8(6)
+    values = b"\x01\x02\x03" + b"\x04\x00" + b"\x05\x00\x00\x00"
+    assert bytes(stream) == values + bytes(7) + b"\x06"
+    assert bytes(lief.WriteStream().write([7] * 64)) == bytes([7] * 64)
+
+
 def test_write_stream_seek_overflow():
     stream = lief.WriteStream()
     stream.pad(16, 0x42)

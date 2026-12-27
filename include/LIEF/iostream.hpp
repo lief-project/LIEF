@@ -48,6 +48,9 @@ class LIEF_API vector_iostream {
   vector_iostream(bool endian_swap) :
     endian_swap_(endian_swap) {}
 
+  vector_iostream(const vector_iostream&) = delete;
+  vector_iostream& operator=(const vector_iostream&) = delete;
+
   vector_iostream& reserve(size_t size) LIEF_LIFETIMEBOUND {
     raw_->reserve(size);
     return *this;

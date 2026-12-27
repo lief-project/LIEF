@@ -48,7 +48,7 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "seekp",
-          [](vector_iostream& self, uint64_t pos) {
+          [](vector_iostream& self, uint64_t pos) -> vector_iostream& {
             using off_type = vector_iostream::off_type;
             using pos_type = vector_iostream::pos_type;
             if (pos > (uint64_t)std::numeric_limits<off_type>::max()) {
@@ -78,51 +78,61 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "write_u8",
-          [](vector_iostream& self, uint8_t c) { return self.write<uint8_t>(c); },
+          [](vector_iostream& self, uint8_t c) -> vector_iostream& {
+            return self.write<uint8_t>(c);
+          },
           nb::rv_policy::reference_internal
       )
       .def(
           "write_i8",
-          [](vector_iostream& self, int8_t c) { return self.write<int8_t>(c); },
+          [](vector_iostream& self, int8_t c) -> vector_iostream& {
+            return self.write<int8_t>(c);
+          },
           nb::rv_policy::reference_internal
       )
 
       .def(
           "write_u16",
-          [](vector_iostream& self, uint16_t c) {
+          [](vector_iostream& self, uint16_t c) -> vector_iostream& {
             return self.write<uint16_t>(c);
           },
           nb::rv_policy::reference_internal
       )
       .def(
           "write_i16",
-          [](vector_iostream& self, int16_t c) { return self.write<int16_t>(c); },
+          [](vector_iostream& self, int16_t c) -> vector_iostream& {
+            return self.write<int16_t>(c);
+          },
           nb::rv_policy::reference_internal
       )
 
       .def(
           "write_u32",
-          [](vector_iostream& self, uint32_t c) {
+          [](vector_iostream& self, uint32_t c) -> vector_iostream& {
             return self.write<uint32_t>(c);
           },
           nb::rv_policy::reference_internal
       )
       .def(
           "write_i32",
-          [](vector_iostream& self, int32_t c) { return self.write<int32_t>(c); },
+          [](vector_iostream& self, int32_t c) -> vector_iostream& {
+            return self.write<int32_t>(c);
+          },
           nb::rv_policy::reference_internal
       )
 
       .def(
           "write_u64",
-          [](vector_iostream& self, uint64_t c) {
+          [](vector_iostream& self, uint64_t c) -> vector_iostream& {
             return self.write<uint64_t>(c);
           },
           nb::rv_policy::reference_internal
       )
       .def(
           "write_i64",
-          [](vector_iostream& self, int64_t c) { return self.write<int64_t>(c); },
+          [](vector_iostream& self, int64_t c) -> vector_iostream& {
+            return self.write<int64_t>(c);
+          },
           nb::rv_policy::reference_internal
       )
 
@@ -133,7 +143,7 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "write",
-          [](vector_iostream& self, std::string_view str) {
+          [](vector_iostream& self, std::string_view str) -> vector_iostream& {
             return self.write(str);
           },
           "s"_a, nb::rv_policy::reference_internal
@@ -141,7 +151,7 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "write",
-          [](vector_iostream& self, nb::bytes& bytes) {
+          [](vector_iostream& self, nb::bytes& bytes) -> vector_iostream& {
             return self.write((const uint8_t*)bytes.data(), bytes.size());
           },
           "buffer"_a, nb::rv_policy::reference_internal
@@ -149,22 +159,23 @@ void init_writerstream(nb::module_& m) {
 
       .def(
           "write",
-          [](vector_iostream& self, const std::vector<uint8_t>& buffer) {
-            return self.write(buffer);
-          },
+          [](vector_iostream& self, const std::vector<uint8_t>& buffer)
+              -> vector_iostream& { return self.write(buffer); },
           "buffer"_a, nb::rv_policy::reference_internal
       )
 
       .def(
           "write",
-          [](vector_iostream& self, const vector_iostream& other) {
-            return self.write(other);
-          },
+          [](vector_iostream& self, const vector_iostream& other)
+              -> vector_iostream& { return self.write(other); },
           "other"_a, nb::rv_policy::reference_internal
       )
 
       .def(
-          "put", [](vector_iostream& self, uint8_t c) { return self.put(c); },
+          "put",
+          [](vector_iostream& self, uint8_t c) -> vector_iostream& {
+            return self.put(c);
+          },
           "c"_a, nb::rv_policy::reference_internal
       );
 }
