@@ -19,7 +19,6 @@
 #include <sstream>
 
 #include "frozen.hpp"
-#include "overflow_check.hpp"
 #include "spdlog/fmt/fmt.h"
 
 
@@ -28,25 +27,16 @@ namespace LIEF::PE {
 span<uint8_t> Debug::get_payload(Section& section, uint32_t /*rva*/,
                                  uint32_t offset, uint32_t size) {
   span<uint8_t> content = section.writable_content();
-  if (size == 0 || content.empty() || content.size() < size) {
+  if (size == 0 || offset < section.offset()) {
     return {};
   }
 
-  int32_t rel_offset = (int32_t)offset - (int32_t)section.offset();
-  if (rel_offset < 0) {
+  const uint64_t rel_offset = offset - section.offset();
+  if (rel_offset >= content.size() || size > content.size() - rel_offset) {
     return {};
   }
 
-  if ((size_t)rel_offset >= content.size() || (rel_offset + size) > content.size())
-  {
-    return {};
-  }
-
-  if (check_overflow<uint64_t>((uint32_t)rel_offset, size, content.size())) {
-    return {};
-  }
-
-  return content.subspan((uint32_t)rel_offset, size);
+  return content.subspan(rel_offset, size);
 }
 
 span<uint8_t> Debug::get_payload(Section& section, const details::pe_debug& hdr) {

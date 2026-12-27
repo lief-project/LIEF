@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 #include <algorithm>
-#include <cstring>
 #include <fstream>
 #include <iterator>
 
@@ -681,7 +680,7 @@ ok_error_t Builder::build_debug_info() {
   vector_iostream payload_stream;
   vector_iostream header_stream;
 
-  header_stream.reserve(debug_dir->size());
+  header_stream.reserve(hdr_size);
   header_stream.init_fixups(2);
 
   const uint32_t hdr_start = 0;
@@ -718,7 +717,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* codeview = dbg->as<CodeView>()) {
       vector_iostream ios_cv;
-      ios_cv.reserve(codeview->sizeof_data());
+      ios_cv.reserve(payload.size());
       if (auto is_ok = build_codeview(*codeview, ios_cv); !is_ok) {
         ios_cv.clear().write(payload);
       }
@@ -727,15 +726,13 @@ ok_error_t Builder::build_debug_info() {
       LIEF_DEBUG("Codeview original size: {:#08x}", dbg->sizeof_data());
       LIEF_DEBUG("Codeview new size:      {:#08x}", ios_cv.size());
 
-      const int32_t delta = (int32_t)ios_cv.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_cv.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_cv.begin(), ios_cv.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_cv.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_cv);
         header_stream.record_fixup(FX_BASE_RVA)
@@ -748,7 +745,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* pogo = dbg->as<Pogo>()) {
       vector_iostream ios_pogo;
-      ios_pogo.reserve(pogo->sizeof_data());
+      ios_pogo.reserve(payload.size());
       if (auto is_ok = build_pogo(*pogo, ios_pogo); !is_ok) {
         ios_pogo.clear().write(payload);
       }
@@ -757,15 +754,13 @@ ok_error_t Builder::build_debug_info() {
       LIEF_DEBUG("POGO original size: {:#08x}", dbg->sizeof_data());
       LIEF_DEBUG("POGO new size:      {:#08x}", ios_pogo.size());
 
-      const int32_t delta = (int32_t)ios_pogo.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_pogo.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_pogo.begin(), ios_pogo.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_pogo.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_pogo);
         header_stream.record_fixup(FX_BASE_RVA)
@@ -778,7 +773,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* repro = dbg->as<Repro>()) {
       vector_iostream ios_repro;
-      ios_repro.reserve(repro->sizeof_data());
+      ios_repro.reserve(payload.size());
       if (auto is_ok = build_repro(*repro, ios_repro); !is_ok) {
         ios_repro.clear().write(payload);
       }
@@ -787,15 +782,13 @@ ok_error_t Builder::build_debug_info() {
       LIEF_DEBUG("Repro original size: {:#08x}", dbg->sizeof_data());
       LIEF_DEBUG("Repro new size:      {:#08x}", ios_repro.size());
 
-      const int32_t delta = (int32_t)ios_repro.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_repro.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_repro.begin(), ios_repro.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_repro.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_repro);
         header_stream.record_fixup(FX_BASE_RVA)
@@ -808,7 +801,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* repro = dbg->as<PDBChecksum>()) {
       vector_iostream ios_repro;
-      ios_repro.reserve(repro->sizeof_data());
+      ios_repro.reserve(payload.size());
       if (auto is_ok = build_pdbchecksum(*repro, ios_repro); !is_ok) {
         ios_repro.clear().write(payload);
       }
@@ -817,15 +810,13 @@ ok_error_t Builder::build_debug_info() {
       LIEF_DEBUG("PDB checksum original size: {:#08x}", dbg->sizeof_data());
       LIEF_DEBUG("PDB checksum new size:      {:#08x}", ios_repro.size());
 
-      const int32_t delta = (int32_t)ios_repro.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_repro.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_repro.begin(), ios_repro.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_repro.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_repro);
         header_stream.record_fixup(FX_BASE_RVA)
@@ -838,7 +829,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* vcfeat = dbg->as<VCFeature>()) {
       vector_iostream ios_vcfeat;
-      ios_vcfeat.reserve(vcfeat->sizeof_data());
+      ios_vcfeat.reserve(payload.size());
       if (auto is_ok = build_vcfeatures(*vcfeat, ios_vcfeat); !is_ok) {
         ios_vcfeat.clear().write(payload);
       }
@@ -847,15 +838,13 @@ ok_error_t Builder::build_debug_info() {
       LIEF_DEBUG("VC feature original size: {:#08x}", dbg->sizeof_data());
       LIEF_DEBUG("VC feature new size:      {:#08x}", ios_vcfeat.size());
 
-      const int32_t delta = (int32_t)ios_vcfeat.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_vcfeat.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_vcfeat.begin(), ios_vcfeat.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_vcfeat.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_vcfeat);
         header_stream.record_fixup(FX_BASE_RVA)
@@ -868,7 +857,7 @@ ok_error_t Builder::build_debug_info() {
 
     if (const auto* exdllchar = dbg->as<ExDllCharacteristics>()) {
       vector_iostream ios_exdll;
-      ios_exdll.reserve(exdllchar->sizeof_data());
+      ios_exdll.reserve(payload.size());
       if (auto is_ok = build_exdllcharacteristics(*exdllchar, ios_exdll); !is_ok) {
         ios_exdll.clear().write(payload);
       }
@@ -878,15 +867,13 @@ ok_error_t Builder::build_debug_info() {
                  dbg->sizeof_data());
       LIEF_DEBUG("ExDllCharacteristics - new size      {:#08x}", ios_exdll.size());
 
-      const int32_t delta = (int32_t)ios_exdll.size() - dbg->sizeof_data();
-
-      if (delta <= 0) {
-        std::memset(payload.data(), 0, payload.size());
+      if (ios_exdll.size() <= payload.size()) {
+        std::fill(payload.begin(), payload.end(), uint8_t(0));
         std::copy(ios_exdll.begin(), ios_exdll.end(), payload.begin());
         header_stream.write<uint32_t>(dbg->addressof_rawdata())
             .write<uint32_t>(dbg->pointerto_rawdata());
       } else {
-        LIEF_DEBUG("Need to relocate entry #{} +{} bytes", i, delta);
+        LIEF_DEBUG("Need to relocate entry #{} ({} bytes)", i, ios_exdll.size());
         const size_t payload_off = payload_stream.tellp();
         payload_stream.write(ios_exdll);
         header_stream.record_fixup(FX_BASE_RVA)

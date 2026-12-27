@@ -606,17 +606,12 @@ span<uint8_t> get_payload(Binary& bin, const details::pe_debug& dbg,
       return {};
     }
     span<uint8_t> overlay = bin.overlay();
-    int32_t delta = (int32_t)dbg.PointerToRawData - (int32_t)bin.overlay_offset();
-    if (delta < 0 || (uint32_t)delta >= overlay.size()) {
+    const uint64_t delta = dbg.PointerToRawData - bin.overlay_offset();
+    if (delta >= overlay.size() || dbg.SizeOfData > overlay.size() - delta) {
       return {};
     }
 
-    if (check_overflow<uint64_t>((uint32_t)delta, dbg.SizeOfData, overlay.size()))
-    {
-      return {};
-    }
-
-    return overlay.subspan((uint32_t)delta, dbg.SizeOfData);
+    return overlay.subspan(delta, dbg.SizeOfData);
   }
 
   if (sec == nullptr) {

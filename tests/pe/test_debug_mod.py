@@ -278,6 +278,57 @@ def test_dbg_oversized_directory(tmp_path: Path):
     _run_sample(input_path, output)
 
 
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "PE/PE64_x86-64_binary_ConsoleApplication1.exe",
+        "PE/WinStore.Instrumentation.dll",
+        "PE/ntoskrnl.exe",
+        "PE/test.debug.repro.exe",
+    ],
+)
+def test_dbg_without_payload(tmp_path: Path, sample: str):
+    """
+    The entries that don't have a payload can't be written in place, whatever the
+    size that they declare
+    """
+    input_path = Path(get_sample(sample))
+    pe = parse_pe(input_path)
+    assert len(pe.debug) > 0
+
+    for dbg in pe.debug:
+        dbg.addressof_rawdata = 0
+        dbg.pointerto_rawdata = 0
+        assert len(dbg.payload) == 0
+
+    output = tmp_path / input_path.name
+    pe.write(output, _get_default_config())
+
+    new = parse_pe(output)
+
+    assert len(new.debug) == len(pe.debug)
+
+    for lhs, rhs in zip(pe.debug, new.debug):
+        assert lhs.type == rhs.type
+        match (lhs, rhs):
+            case (lief.PE.CodeViewPDB(), lief.PE.CodeViewPDB()):
+                assert (lhs.guid, lhs.filename) == (rhs.guid, rhs.filename)
+            case (lief.PE.Repro(), lief.PE.Repro()):
+                assert lhs.hash == rhs.hash
+            case (lief.PE.VCFeature(), lief.PE.VCFeature()):
+                assert (lhs.c_cpp, lhs.gs) == (rhs.c_cpp, rhs.gs)
+            case (lief.PE.Pogo(), lief.PE.Pogo()):
+                assert lhs.signature == rhs.signature
+                assert len(lhs.entries) > 0
+                assert list(map(str, lhs.entries)) == list(map(str, rhs.entries))
+            case (lief.PE.PDBChecksum(), lief.PE.PDBChecksum()):
+                assert (lhs.algorithm, lhs.hash) == (rhs.algorithm, rhs.hash)
+            case (lief.PE.ExDllCharacteristics(), lief.PE.ExDllCharacteristics()):
+                assert lhs.ex_characteristics == rhs.ex_characteristics
+            case (lief.PE.Debug(), lief.PE.Debug()):
+                pass
+
+
 def test_dbg_modify_pdbchecksum(tmp_path: Path):
     """
     Modify PDBChecksum hash to trigger payload relocation (delta > 0).
