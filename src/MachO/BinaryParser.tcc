@@ -2552,6 +2552,12 @@ ok_error_t BinaryParser::do_bind(DyldBindingInfo::CLASS cls, uint8_t type,
                                  bool is_non_weak_definition,
                                  it_opaque_segments segments_ptr,
                                  uint64_t offset) {
+  DyldInfo* dyld_info = binary_->dyld_info();
+  if (dyld_info == nullptr) {
+    LIEF_ERR("Missing DyldInfo in the main binary");
+    return make_error_code(lief_errors::not_found);
+  }
+
   auto& segments = *static_cast<Binary::it_segments*>(segments_ptr);
   if (segment_idx >= segments.size()) {
     LIEF_ERR("Wrong index: {:d}", segment_idx);
@@ -2605,11 +2611,6 @@ ok_error_t BinaryParser::do_bind(DyldBindingInfo::CLASS cls, uint8_t type,
     binary_->symbols_.push_back(std::move(symbol));
   }
 
-  DyldInfo* dyld_info = binary_->dyld_info();
-  if (dyld_info == nullptr) {
-    LIEF_ERR("Missing DyldInfo in the main binary");
-    return make_error_code(lief_errors::not_found);
-  }
   dyld_info->binding_info_.push_back(std::move(binding_info));
   LIEF_DEBUG("{} {} - {}", to_string(cls), segment.name(), symbol_name);
   return ok();
