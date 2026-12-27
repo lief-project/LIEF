@@ -61,8 +61,8 @@ result<PyIOStream> PyIOStream::from_python(nb::object object) {
 
   } else if (nb::hasattr(object, "read")) {
     auto content = nb::cast<nb::bytes>(object.attr("read")(size));
-    std::string tmp(content.c_str(), content.size());
-    std::move(std::begin(tmp), std::end(tmp), data.data());
+    std::copy_n(static_cast<const uint8_t*>(content.data()),
+                std::min(size, content.size()), data.data());
   }
 
   return PyIOStream(std::move(object), std::move(data));

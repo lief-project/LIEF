@@ -381,6 +381,34 @@ def test_path_references(stream):
     assert sys.getrefcount(path) == references
 
 
+def test_read_too_much():
+    """
+    read() returns more bytes than requested
+    """
+
+    class Greedy(io.IOBase):
+        def __init__(self, content: bytes):
+            super().__init__()
+            self.content = content
+            self.position = 0
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            self.position = offset + (len(self.content) if whence == 2 else 0)
+            return self.position
+
+        def tell(self) -> int:
+            return self.position
+
+        def read(self, _size: int = -1) -> bytes:
+            return self.content + bytes(0x100000)
+
+    content = Path(get_sample("ELF/ELF64_x86-64_binary_ls.bin")).read_bytes()
+    elf = lief.ELF.parse(Greedy(content))
+    assert elf is not None
+
+    assert elf.original_size == len(content)
+
+
 def test_readinto_buffer_lifetime():
     class Recorder(io.RawIOBase):
         def __init__(self, content: bytes):
