@@ -1262,7 +1262,8 @@ class RuntimeFunctionX64(ExceptionInfo):
 
         handler: int | None
 
-        chained: RuntimeFunctionX64
+        @property
+        def chained(self) -> RuntimeFunctionX64: ...
 
         def has(self, arg: RuntimeFunctionX64.UNWIND_FLAGS, /) -> bool: ...
 

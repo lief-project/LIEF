@@ -238,7 +238,7 @@ void create<RuntimeFunctionX64>(nb::module_& m) {
               :attr:`lief.PE.RuntimeFunctionX64.UNWIND_FLAGS.TERMINATE_HANDLER`.
               )doc"_doc)
 
-      .def_rw("chained", &unwind_info_t::chained,
+      .def_ro("chained", &unwind_info_t::chained,
               R"doc(
               If :attr:`lief.PE.RuntimeFunctionX64.UNWIND_FLAGS.CHAIN_INFO` is set, this attribute
               references the chained runtime function.
