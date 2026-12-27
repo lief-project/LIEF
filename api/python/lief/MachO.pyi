@@ -259,6 +259,8 @@ class ParserConfig:
 
     from_dyld_shared_cache: bool
 
+    parse_fileset_macho: bool
+
     def full_dyldinfo(self, flag: bool) -> ParserConfig: ...
 
     deep: Final[ParserConfig] = ...

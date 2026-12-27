@@ -38,6 +38,7 @@ pub mod ffi {
         fn set_parse_dyld_rebases(self: Pin<&mut MachO_ParserConfig>, value: bool);
         fn set_fix_from_memory(self: Pin<&mut MachO_ParserConfig>, value: bool);
         fn set_from_dyld_shared_cache(self: Pin<&mut MachO_ParserConfig>, value: bool);
+        fn set_parse_fileset_macho(self: Pin<&mut MachO_ParserConfig>, value: bool);
     }
     impl UniquePtr<MachO_FatBinary> {}
     impl UniquePtr<MachO_ParserConfig> {}

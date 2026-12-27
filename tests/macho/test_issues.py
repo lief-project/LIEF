@@ -1071,3 +1071,30 @@ def test_issue_1412_fileset():
     assert len(fileset.filesets) == 4
     for entry in fileset.filesets:
         assert bytes(entry.segments[0].content) == raw
+
+
+@pytest.mark.private
+def test_nested_filesets():
+    macho = parse_macho("private/MachO/nested_filesets.macho").at(0)
+    assert macho is not None
+
+    depth = 0
+    while entry := next(iter(macho.filesets), None):
+        depth += 1
+        macho = entry
+    assert depth == 1
+
+    assert len(macho.commands) == 1
+    assert isinstance(macho.commands[0], lief.MachO.FilesetCommand)
+    assert macho.commands[0].binary is None
+
+    config = lief.MachO.ParserConfig()
+    config.parse_fileset_macho = False
+    fileset = parse_macho("private/MachO/issue_1412_fileset.macho", config).at(0)
+    assert fileset is not None
+    assert len(fileset.filesets) == 0
+    fileset_cmds = [
+        cmd for cmd in fileset.commands if isinstance(cmd, lief.MachO.FilesetCommand)
+    ]
+    assert len(fileset_cmds) == 4
+    assert all(cmd.binary is None for cmd in fileset_cmds)

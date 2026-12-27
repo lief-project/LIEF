@@ -23,6 +23,7 @@ ParserConfig ParserConfig::deep() {
   conf.parse_dyld_bindings = true;
   conf.parse_dyld_rebases = true;
   conf.fix_from_memory = true;
+  conf.parse_fileset_macho = true;
   return conf;
 }
 

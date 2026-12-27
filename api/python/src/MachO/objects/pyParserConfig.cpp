@@ -50,6 +50,11 @@ void create<ParserConfig>(nb::module_& m) {
       .def_rw("from_dyld_shared_cache", &ParserConfig::from_dyld_shared_cache,
               "Whether the binary is coming/extracted from Dyld shared cache"_doc)
 
+      .def_rw(
+          "parse_fileset_macho", &ParserConfig::parse_fileset_macho,
+          "Whether the Mach-O binaries referenced by ``LC_FILESET_ENTRY`` commands should be parsed"_doc
+      )
+
       .def("full_dyldinfo", &ParserConfig::full_dyldinfo,
            R"delim(
            If ``flag`` is set to ``true``, Exports, Bindings and Rebases opcodes are parsed.

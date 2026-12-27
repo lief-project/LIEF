@@ -569,3 +569,26 @@ fn test_lazy_load_dylib_info_mut() {
         assert_eq!(second.content(), cryptex_content_before.as_slice());
     }
 }
+
+#[test]
+fn test_parse_fileset_macho_config() {
+    let Some(path) = utils::get_sample(Path::new("private/MachO/issue_1412_fileset.macho")) else {
+        return;
+    };
+    if !path.is_file() {
+        return;
+    }
+
+    let config = lief::macho::ParserConfig {
+        parse_fileset_macho: false,
+        ..lief::macho::ParserConfig::default()
+    };
+    let fat = lief::macho::parse_with_config(&path, &config).unwrap();
+    let macho = fat.iter().next().unwrap();
+    assert_eq!(macho.filesets().count(), 0);
+    let fileset_cmds = macho
+        .commands()
+        .filter(|cmd| matches!(cmd, Commands::Fileset(_)))
+        .count();
+    assert_eq!(fileset_cmds, 4);
+}

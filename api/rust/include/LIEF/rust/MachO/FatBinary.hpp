@@ -54,6 +54,10 @@ class MachO_ParserConfig {
     config_.from_dyld_shared_cache = value;
   }
 
+  auto set_parse_fileset_macho(bool value) {
+    config_.parse_fileset_macho = value;
+  }
+
   private:
   LIEF::MachO::ParserConfig config_ = LIEF::MachO::ParserConfig::deep();
 };

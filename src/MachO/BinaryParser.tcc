@@ -1077,6 +1077,10 @@ ok_error_t BinaryParser::parse_load_commands() {
         auto* fset = load_command->as<FilesetCommand>();
         fset->name(*entry_name);
 
+        if (!config_.parse_fileset_macho) {
+          break;
+        }
+
         LIEF_DEBUG("Parsing fileset '{}' @ {:x} (size: {:x})", fset->name(),
                    cmd->fileoff, cmd->cmdsize);
         auto res_type = stream_->peek<uint32_t>(cmd->fileoff);
@@ -1110,6 +1114,8 @@ ok_error_t BinaryParser::parse_load_commands() {
         bp.stream_ = std::move(stream_);
         bp.config_ = config_;
         bp.visited_ = visited_;
+
+        bp.config_.parse_fileset_macho = false;
 
         if (!bp.init_and_parse()) {
           LIEF_WARN("Parsing the binary fileset raised an error");

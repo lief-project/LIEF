@@ -25,6 +25,10 @@ pub struct Config {
 
     /// Whether the binary is coming/extracted from Dyld shared cache
     pub from_dyld_shared_cache: bool,
+
+    /// Whether the Mach-O binaries referenced by `LC_FILESET_ENTRY` commands
+    /// should be parsed
+    pub parse_fileset_macho: bool,
 }
 
 impl Default for Config {
@@ -36,6 +40,7 @@ impl Default for Config {
             parse_overlay: true,
             fix_from_memory: false,
             from_dyld_shared_cache: false,
+            parse_fileset_macho: true,
         }
     }
 }
@@ -54,6 +59,8 @@ impl Config {
         ptr.pin_mut().set_fix_from_memory(self.fix_from_memory);
         ptr.pin_mut()
             .set_from_dyld_shared_cache(self.from_dyld_shared_cache);
+        ptr.pin_mut()
+            .set_parse_fileset_macho(self.parse_fileset_macho);
         ptr
     }
 
@@ -71,6 +78,7 @@ impl Config {
             parse_overlay: true,
             fix_from_memory: false,
             from_dyld_shared_cache: false,
+            parse_fileset_macho: true,
         }
     }
 }

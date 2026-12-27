@@ -56,6 +56,10 @@ struct LIEF_API ParserConfig {
 
   /// Whether the binary is coming/extracted from Dyld shared cache
   bool from_dyld_shared_cache = false;
+
+  /// Whether the Mach-O binaries referenced by `LC_FILESET_ENTRY` commands
+  /// should be parsed
+  bool parse_fileset_macho = true;
 };
 
 }
