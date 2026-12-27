@@ -351,6 +351,26 @@ def test_remove_all_req(tmp_path: Path):
         assert "fun6!" in proc.stdout
 
 
+def test_verdef_without_verdefnum(tmp_path: Path):
+    """
+    The number of definitions can be missing: it must not crash the builder
+    """
+    TAG = lief.ELF.DynamicEntry.TAG
+
+    elf = parse_elf("ELF/ELF64_x86-64_library_libfreebl3.so")
+
+    assert len(elf.symbols_version_definition) == 3
+    elf.remove(TAG.VERDEFNUM)
+
+    out = tmp_path / "libfreebl3.so"
+    elf.write(out)
+
+    new = parse_elf(out)
+
+    assert new.has(TAG.VERDEF)
+    assert not new.has(TAG.VERDEFNUM)
+
+
 @pytest.mark.private
 def test_verneed_vn_next_wrap_bounded():
     sample = get_sample("private/ELF/verneed_vn_next.elf")

@@ -1497,7 +1497,7 @@ class LIEF_LOCAL ExeLayout : public Layout {
       DynamicEntry* dt_preinit_arraysz =
           binary_->get(DynamicEntry::TAG::PREINIT_ARRAYSZ);
 
-      if (dt_preinit_array == nullptr) {
+      if (dt_preinit_arraysz == nullptr) {
         LIEF_ERR("DT_PREINIT_ARRAYSZ not found");
         return make_error_code(lief_errors::file_format_error);
       }

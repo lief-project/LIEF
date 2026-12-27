@@ -1976,7 +1976,7 @@ ok_error_t Builder::build_symbol_definition() {
   }
 
   DynamicEntry* dt_verdefnum = binary_->get(DynamicEntry::TAG::VERDEFNUM);
-  if (dt_verdef == nullptr) {
+  if (dt_verdefnum == nullptr) {
     LIEF_ERR("Can't find DT_VERDEFNUM");
     return make_error_code(lief_errors::not_found);
   }
