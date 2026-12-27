@@ -236,7 +236,13 @@ ok_error_t BinaryParser::parse() {
     infer_indirect_bindings<MACHO_T>();
   }
 
-  if (config_.parse_overlay && !stream_->is_memory_view()) {
+  const bool should_parse_overlay =
+      config_.parse_overlay &&
+      // What follows an entry of a Fileset belongs to the Fileset
+      config_.parse_fileset_macho &&
+      // Skip for parsing from memory
+      !stream_->is_memory_view();
+  if (should_parse_overlay) {
     parse_overlay();
   }
 

@@ -26,3 +26,5 @@ def test_basic_info():
     assert corecrypto_macho is not None
     assert corecrypto_macho.fileset_name == "com.apple.kec.corecrypto"
     assert corecrypto_macho.fileset_addr == 0xFFFFFFF007AC3820
+
+    assert all(len(entry.overlay) == 0 for entry in macho.filesets)
