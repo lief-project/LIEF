@@ -47,6 +47,7 @@
 #include "LIEF/MachO/Section.hpp"
 #include "LIEF/MachO/SegmentCommand.hpp"
 #include "LIEF/MachO/Symbol.hpp"
+#include "LIEF/MachO/SymbolCommand.hpp"
 #include "LIEF/MachO/utils.hpp"
 #include "LIEF/logging.hpp"
 
@@ -590,5 +591,28 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
       CHECK(fixup.address() == __auth_got + 2 * sizeof(uint64_t));
       CHECK(fixup.target() - new_bin->imagebase() == 0xdeadc0de);
     }
+  }
+
+  SECTION("layout-without-symtab") {
+    std::unique_ptr<MachO::FatBinary> fat = MachO::Parser::parse(
+        test::get_macho_sample("MachO64_x86-64_object_HelloWorld64.o")
+    );
+    REQUIRE(fat != nullptr);
+
+    MachO::Binary& bin = *fat->at(0);
+
+    for (MachO::Section& section : bin.sections()) {
+      section.offset(0);
+      section.size(0);
+    }
+    REQUIRE(bin.symbol_command() != nullptr);
+    bin.remove(*bin.symbol_command());
+
+    REQUIRE(bin.dynamic_symbol_command() != nullptr);
+    bin.remove(*bin.dynamic_symbol_command());
+
+    std::string error;
+    CHECK(MachO::check_layout(bin, &error));
+    CHECK(error.empty());
   }
 }

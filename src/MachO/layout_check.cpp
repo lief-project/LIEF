@@ -870,9 +870,7 @@ bool LayoutChecker::check_linkedit() {
       }
       linkedit_file_offset_end = binary.original_size();
       if (linkedit_file_offset_start == 0) {
-        if (const auto* cmd =
-                binary.get(LoadCommand::TYPE::SYMTAB)->cast<SymbolCommand>())
-        {
+        if (const SymbolCommand* cmd = binary.symbol_command()) {
           linkedit_file_offset_start = cmd->symbol_offset();
         }
       }
