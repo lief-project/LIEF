@@ -229,6 +229,13 @@ result<std::u16string> BinaryStream::peek_u16string(size_t length) const {
     return peek_u16string();
   }
 
+  const bool readable = length <= size() / sizeof(char16_t) &&
+                        can_read(pos(), length * sizeof(char16_t));
+
+  if (!readable) {
+    return make_error_code(lief_errors::read_error);
+  }
+
   std::vector<char16_t> raw_u16str;
   raw_u16str.resize(length, 0);
   if (peek_in(raw_u16str.data(), pos(), length * sizeof(char16_t))) {

@@ -164,6 +164,11 @@ class LIEF_API BinaryStream {
     if (count == 0) {
       return ok();
     }
+
+    if (count > this->size() / sizeof(T)) {
+      return make_error_code(lief_errors::read_error);
+    }
+
     const auto current_p = pos();
     setpos(offset);
 

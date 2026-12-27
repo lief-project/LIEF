@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <random>
 
 #include <catch2/catch_test_macros.hpp>
@@ -194,6 +195,25 @@ TEST_CASE("lief.test.binarystream", "[lief][test][binarystream]") {
     REQUIRE(ss.read_objects(bytes, 2));
     CHECK(ss.pos() == ss.size());
     CHECK_FALSE(ss.can_read<uint8_t>());
+  }
+
+  SECTION("BinaryStream-sizes greater than the stream") {
+    constexpr auto size_max = std::numeric_limits<size_t>::max();
+    std::vector<uint8_t> buffer(8, 'a');
+    SpanStream ss(buffer);
+
+    auto str = ss.peek_u16string(4);
+    REQUIRE(str);
+    CHECK(str->size() == 4);
+    CHECK_FALSE(ss.peek_u16string(5));
+
+    std::vector<uint64_t> values;
+    CHECK(ss.peek_objects(values, 1));
+    CHECK_FALSE(ss.peek_objects(values, 2));
+
+    CHECK_FALSE(ss.peek_u16string(size_max / 2 + 2));
+    CHECK_FALSE(ss.peek_objects(values, size_max / 8 + 2));
+    CHECK(ss.pos() == 0);
   }
 
   SECTION("BinaryStream-read_array with multi-byte elements") {
