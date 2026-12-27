@@ -298,7 +298,9 @@ ok_error_t Builder::build_uuid() {
   const uuid_t& uuid = uuid_cmd->uuid();
   std::copy(uuid.begin(), uuid.end(), raw_cmd.uuid);
 
-  if (uuid_cmd->size() < sizeof(details::uuid_command)) {
+  if (uuid_cmd->original_data_.size() < sizeof(raw_cmd) ||
+      uuid_cmd->size() < sizeof(raw_cmd))
+  {
     LIEF_WARN("Original data size mismatch for '{}', skipping",
               to_string(uuid_cmd->command()));
     return make_error_code(lief_errors::build_error);

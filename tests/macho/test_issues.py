@@ -982,6 +982,21 @@ def test_linkedit_removed_commands():
     assert len(dyld_info.rebase_opcodes) == 0
 
 
+def test_write_uuid_without_data():
+    """The UUID must not be written out of the bounds of the data of its command"""
+    _run(
+        """\
+        import lief
+        import sys
+        lief.logging.disable()
+        macho = lief.MachO.parse(sys.argv[1]).at(0)
+        macho.uuid.data = []
+        macho.uuid.size = 0x80000000
+        macho.write_to_bytes()""",
+        get_sample("MachO/MachO64_x86-64_binary_id.bin"),
+    )
+
+
 @pytest.mark.private
 def test_issue_1412():
     sample = get_sample("private/MachO/issue_1412.macho")
