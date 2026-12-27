@@ -130,6 +130,11 @@ void Parser::parse_dex_files<details::OAT79_t>() {
     if (DEX::is_dex(data_v)) {
       std::unique_ptr<DEX::File> dexfile =
           DEX::Parser::parse(std::move(data_v), name);
+      if (dexfile == nullptr) {
+        LIEF_WARN("{} ({}) could not be parsed as a DEX file", name,
+                  oat_dex_file->location());
+        continue;
+      }
       dexfile->location(oat_dex_file->location());
       const uint32_t nb_classes = dexfile->header().nb_classes();
 
