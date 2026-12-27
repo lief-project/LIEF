@@ -804,6 +804,153 @@ def test_linkedit_exports_trie():
     )
 
 
+@pytest.mark.parametrize("extra", [0, 0x10, 0x100000])
+@pytest.mark.parametrize(
+    "sample",
+    [
+        "MachO/FAT_MachO_x86_x86-64_library_libdyld.dylib",
+        "MachO/42d4f6b799d5d3ff88c50d4c6966773d269d19793226724b5e893212091bf737_dyld.macho",
+    ],
+)
+def test_linkedit_modified(tmp_path: Path, sample: str, extra: int):
+    """
+    The commands must follow the content of __LINKEDIT, whatever its new size is
+    """
+    macho = parse_macho(sample).at(0)
+    assert macho is not None
+
+    linkedit = macho.get_segment("__LINKEDIT")
+    assert linkedit is not None
+
+    signature = macho.code_signature
+    assert signature is not None
+
+    split_info = macho.segment_split_info
+    assert split_info is not None
+
+    data_in_code = macho.data_in_code
+    assert data_in_code is not None
+
+    expected_signature = bytearray(signature.content)
+    assert len(expected_signature) > 0
+
+    expected_split_info = bytes(split_info.content)
+    assert len(expected_split_info) > 0
+
+    expected_code = bytes(data_in_code.content)
+
+    # Patch the last byte of the signature
+    expected_signature[-1] ^= 0xFF
+    content = bytearray(linkedit.content)
+    end = signature.data_offset - linkedit.file_offset + signature.data_size
+    content[end - 1] ^= 0xFF
+    linkedit.content = list(content) + [0] * extra
+
+    assert bytes(signature.content) == expected_signature
+    assert bytes(split_info.content) == expected_split_info
+    assert bytes(data_in_code.content) == expected_code
+
+    output = tmp_path / "output.macho"
+    macho.write(output)
+
+    new = parse_macho(output).at(0)
+    assert new is not None
+    assert new.segment_split_info is not None
+    assert bytes(new.segment_split_info.content) == expected_split_info
+
+    assert new.code_signature is not None
+    assert bytes(new.code_signature.content) == expected_signature
+
+
+def test_multiple_linkedit():
+    """
+    Apple toolchain and dyld reject binaries with multiple __LINKEDIT segments
+    """
+    macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert macho is not None
+
+    data = macho.get_segment("__DATA")
+    assert data is not None
+    data.name = "__LINKEDIT"
+
+    checked, err = lief.MachO.check_layout(macho)
+    assert not checked
+    assert "Multiple __LINKEDIT segments" in err
+
+    config = lief.MachO.Builder.config_t()
+    config.linkedit = False
+
+    reparsed = lief.MachO.parse(macho.write_to_bytes(config))
+    assert reparsed is not None
+
+    new = reparsed.at(0)
+    assert new is not None
+
+    checked, err = lief.MachO.check_layout(new)
+    assert not checked
+    assert "Multiple __LINKEDIT segments" in err
+
+
+def test_linkedit_insertion():
+    """
+    The commands must follow their data when the content of __LINKEDIT is shifted. It
+    only happens if this segment wraps the load commands
+    """
+    TYPE = lief.MachO.LoadCommand.TYPE
+    TYPES = (
+        TYPE.DYLIB_CODE_SIGN_DRS,
+        TYPE.ATOM_INFO,
+        TYPE.FUNCTION_VARIANTS,
+        TYPE.FUNCTION_VARIANT_FIXUPS,
+        TYPE.LAZY_LOAD_DYLIB_INFO,
+    )
+    macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert macho is not None
+
+    orig_linkedit = macho.get_segment("__LINKEDIT")
+    assert orig_linkedit is not None
+
+    assert macho.remove(orig_linkedit)
+
+    linkedit = macho.get_segment("__TEXT")
+    assert linkedit is not None
+
+    code = linkedit.get_section("__text")
+    assert code is not None
+
+    for i, kind in enumerate(TYPES):
+        offset = code.offset + i * 16
+        command = lief.MachO.LoadCommand()
+        command.command = kind
+        command.size = 16
+        command.data = list(struct.pack("<4I", kind.value, 16, offset, 16))
+        assert macho.add(command) is not None
+
+    # The segment starts after the header of the file
+    linkedit.name = "__LINKEDIT"
+    linkedit.content = list(linkedit.content)[32:]
+    linkedit.file_offset = 32
+    linkedit.file_size = len(linkedit.content)
+
+    config = lief.MachO.Builder.config_t()
+    config.linkedit = False
+
+    fat = lief.MachO.parse(macho.write_to_bytes(config))
+    assert fat is not None
+
+    macho = fat.at(0)
+    assert macho is not None
+
+    commands = [c for c in macho.commands if c.command in TYPES]
+    assert len(commands) == len(TYPES)
+
+    expected = [bytes(c.content) for c in commands]  # type: ignore
+    assert all(len(c) == 16 for c in expected)
+
+    macho.shift(0x1000)
+    assert [bytes(c.content) for c in commands] == expected  # type: ignore
+
+
 def test_linkedit_removed_commands():
     """
     __LINKEDIT must not use the commands that are removed, and these commands must not

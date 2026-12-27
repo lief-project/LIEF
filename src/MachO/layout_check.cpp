@@ -313,7 +313,11 @@ bool LayoutChecker::check_segments() {
                                         sizeof(details::section_32) :
                                         sizeof(details::section_64);
 
+  size_t nb_linkedit = 0;
   for (const SegmentCommand& segment : binary.segments()) {
+    if (segment.name() == "__LINKEDIT" && ++nb_linkedit > 1) {
+      return error("Multiple __LINKEDIT segments");
+    }
     int32_t section_space = segment.size() - sizeof_segment_hdr;
     if (section_space < 0) {
       return error("load command is too small for LC_SEGMENT/64: {}",
@@ -1031,11 +1035,11 @@ bool LayoutChecker::check() {
     return false;
   }
 
-  if (!check_linkedit()) {
+  if (!check_segments()) {
     return false;
   }
 
-  if (!check_segments()) {
+  if (!check_linkedit()) {
     return false;
   }
 

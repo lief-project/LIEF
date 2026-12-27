@@ -55,17 +55,9 @@ inline ok_error_t update_span(span<uint8_t>& sp, uintptr_t original_data_addr,
     return ok();
   }
 
-  const uintptr_t original_size = original_data_end - original_data_addr;
-  /*
-   * Resize of the container without relocating
-   */
-  if (new_data.data() == sp.data() && new_data.size() >= original_size) {
-    return ok();
-  }
-
   const uintptr_t delta = span_data_addr - original_data_addr;
   const bool fit_in_data =
-      delta < new_data.size() && (delta + original_size) <= new_data.size();
+      delta <= new_data.size() && sp.size() <= new_data.size() - delta;
   if (!fit_in_data) {
     sp = {new_data.data(), size_t{0}};
     return make_error_code(lief_errors::corrupted);
@@ -97,15 +89,15 @@ inline ok_error_t update_span(span<uint8_t>& sp, uintptr_t original_data_addr,
     delta_offset = size;
   }
 
+  const uintptr_t new_offset = original_rel_offset + delta_offset;
   const bool fit_in_data =
-      (original_rel_offset + delta_offset) < new_data.size() &&
-      (original_rel_offset + delta_offset + sp.size()) < new_data.size();
+      new_offset <= new_data.size() && sp.size() <= new_data.size() - new_offset;
   if (!fit_in_data) {
     sp = {new_data.data(), size_t{0}};
     return make_error_code(lief_errors::corrupted);
   }
 
-  sp = {new_data.data() + original_rel_offset + delta_offset, sp.size()};
+  sp = {new_data.data() + new_offset, sp.size()};
   return ok();
 }
 
@@ -412,7 +404,7 @@ void LinkEdit::update_data(const update_fnc_ws_t& f, size_t where, size_t size) 
 
   if (code_sig_dir_ != nullptr) {
     if (!update_span(code_sig_dir_->content_, original_data_addr,
-                     original_data_end, data_))
+                     original_data_end, where, size, data_))
     {
       LIEF_WARN("Failed to re-span the LC_DYLIB_CODE_SIGN_DRS in segment {}",
                 name_);
@@ -421,7 +413,7 @@ void LinkEdit::update_data(const update_fnc_ws_t& f, size_t where, size_t size) 
 
   if (atom_info_ != nullptr) {
     if (!update_span(atom_info_->content_, original_data_addr, original_data_end,
-                     data_))
+                     where, size, data_))
     {
       LIEF_WARN("Failed to re-span the LC_ATOM_INFO in segment {}", name_);
     }
@@ -429,7 +421,7 @@ void LinkEdit::update_data(const update_fnc_ws_t& f, size_t where, size_t size) 
 
   if (func_variants_ != nullptr) {
     if (!update_span(func_variants_->content_, original_data_addr,
-                     original_data_end, data_))
+                     original_data_end, where, size, data_))
     {
       LIEF_WARN("Failed to re-span the LC_FUNCTION_VARIANTS in segment {}", name_);
     }
@@ -437,7 +429,7 @@ void LinkEdit::update_data(const update_fnc_ws_t& f, size_t where, size_t size) 
 
   if (func_variant_fixups_ != nullptr) {
     if (!update_span(func_variant_fixups_->content_, original_data_addr,
-                     original_data_end, data_))
+                     original_data_end, where, size, data_))
     {
       LIEF_WARN("Failed to re-span the LC_FUNCTION_VARIANT_FIXUPS in segment {}",
                 name_);
@@ -445,7 +437,8 @@ void LinkEdit::update_data(const update_fnc_ws_t& f, size_t where, size_t size) 
   }
 
   for (LazyLoadDylibInfo* lazy : lazy_load_dylibs_) {
-    if (!update_span(lazy->content_, original_data_addr, original_data_end, data_))
+    if (!update_span(lazy->content_, original_data_addr, original_data_end, where,
+                     size, data_))
     {
       LIEF_WARN("Failed to re-span the LC_LAZY_LOAD_DYLIB_INFO in segment {}",
                 name_);
