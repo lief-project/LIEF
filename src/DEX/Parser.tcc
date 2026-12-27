@@ -530,12 +530,14 @@ void Parser::parse_class_data(uint32_t offset, Class& cls) {
     return;
   }
 
-  const uint64_t allocated_size = *direct_methods_size + *virtual_methods_size;
-  if (allocated_size > this->file_->methods_.size()) {
+  const uint64_t nb_methods = file_->methods_.size();
+  if (*direct_methods_size > nb_methods ||
+      *virtual_methods_size > nb_methods - *direct_methods_size)
+  {
     return;
   }
 
-  cls.methods_.reserve(allocated_size);
+  cls.methods_.reserve(*direct_methods_size + *virtual_methods_size);
 
   // Static Fields
   // =============
