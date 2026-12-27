@@ -250,7 +250,7 @@ class LIEF_API Relocation : public LIEF::Relocation {
   }
 
   void swap(Relocation& other) {
-    std::swap(address_, other.address_);
+    LIEF::Relocation::swap(other);
     std::swap(type_, other.type_);
     std::swap(addend_, other.addend_);
     std::swap(encoding_, other.encoding_);
