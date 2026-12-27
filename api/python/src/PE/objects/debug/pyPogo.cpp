@@ -29,6 +29,8 @@ void create<Pogo>(nb::module_& m) {
   using namespace LIEF::py;
   nb::class_<Pogo, Debug> pogo(m, "Pogo");
 
+  pogo.attr("__match_args__") = nb::make_tuple("signature", "entries");
+
   init_ref_iterator<Pogo::it_entries>(pogo, "it_entries");
 
   enum_<Pogo::SIGNATURES>(pogo, "SIGNATURES")

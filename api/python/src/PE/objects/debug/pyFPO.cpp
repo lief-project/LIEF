@@ -30,6 +30,8 @@ void create<FPO>(nb::module_& m) {
       "This class represents the ``IMAGE_DEBUG_TYPE_FPO`` debug entry"_doc
   );
 
+  dbg.attr("__match_args__") = nb::make_tuple("entries");
+
   using FRAME_TYPE = FPO::FRAME_TYPE;
   enum_<FRAME_TYPE>(dbg, "FRAME_TYPE")
       .value("FPO_", FRAME_TYPE::FPO)

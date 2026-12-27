@@ -25,6 +25,8 @@ template<>
 void create<CodeView>(nb::module_& m) {
   nb::class_<CodeView, Debug> cv(m, "CodeView");
 
+  cv.attr("__match_args__") = nb::make_tuple("cv_signature", "kind");
+
   enum_<CodeView::SIGNATURES>(cv, "SIGNATURES")
       .value(PY_ENUM(CodeView::SIGNATURES::UNKNOWN))
       .value(PY_ENUM(CodeView::SIGNATURES::PDB_70))

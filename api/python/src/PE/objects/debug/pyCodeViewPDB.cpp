@@ -26,9 +26,12 @@ namespace LIEF::PE::py {
 
 template<>
 void create<CodeViewPDB>(nb::module_& m) {
-  nb::class_<CodeViewPDB, CodeView>(m, "CodeViewPDB",
-                                    "CodeView PDB specialization"_doc)
-      .def(nb::init<>(), "Default constructor"_doc)
+  nb::class_<CodeViewPDB, CodeView> pdb(m, "CodeViewPDB",
+                                        "CodeView PDB specialization"_doc);
+
+  pdb.attr("__match_args__") = nb::make_tuple("filename", "guid", "age");
+
+  pdb.def(nb::init<>(), "Default constructor"_doc)
       .def(nb::init<std::string>(), "Filename-based constructor"_doc, "filename"_a)
 
       .def_prop_ro(

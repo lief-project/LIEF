@@ -10,6 +10,54 @@ import pytest
 from utils import get_sample, lief_logging, parse_pe
 
 
+def test_debug_match_args():
+    pe = parse_pe("PE/PE32_x86_binary_HelloWorld.exe")
+    match list(pe.debug):
+        case [
+            lief.PE.CodeViewPDB(filename, guid, age),
+            lief.PE.VCFeature(0, 33, 33, 2, 31),
+            lief.PE.Pogo(lief.PE.Pogo.SIGNATURES.LCTG, entries),
+            lief.PE.Debug(lief.PE.Debug.TYPES.ILTCG),
+        ]:
+            assert filename.endswith("HelloWorld.pdb")
+            assert guid == "fc81686b-dde9-4a07-9950-192f54145014"
+            assert age == 1
+            assert len(entries) == 31
+        case _:
+            pytest.fail("Unexpected HelloWorld debug entries")
+
+    pe = parse_pe("PE/WinStore.Instrumentation.dll")
+    match list(pe.debug):
+        case [
+            lief.PE.CodeView(
+                lief.PE.CodeView.SIGNATURES.PDB_70, lief.PE.CodeView.KIND.PDB
+            ),
+            lief.PE.PDBChecksum(lief.PE.PDBChecksum.HASH_ALGO.SHA256, digest),
+            lief.PE.Debug(lief.PE.Debug.TYPES.REPRO),
+        ]:
+            assert len(digest) == 32
+        case _:
+            pytest.fail("Unexpected WinStore debug entries")
+
+    pe = parse_pe("PE/arm64x_ImagingEngine.dll")
+    match list(pe.debug):
+        case [*_, lief.PE.Repro(repro_hash), lief.PE.ExDllCharacteristics(flags)]:
+            assert len(repro_hash) == 32
+            assert (
+                flags
+                == lief.PE.ExDllCharacteristics.CHARACTERISTICS.HOTPATCH_COMPATIBLE
+            )
+        case _:
+            pytest.fail("Unexpected ImagingEngine debug entries")
+
+    pe = parse_pe("PE/chnginbx.exe")
+    match pe.debug[1]:
+        case lief.PE.FPO(frames):
+            assert len(frames) == 247
+        case _:
+            pytest.fail("Expected an FPO debug entry")
+
+
 def test_pgo():
     path = get_sample("PE/PE32_x86_binary_PGO-LTCG.exe")
     sample = lief.PE.parse(path)

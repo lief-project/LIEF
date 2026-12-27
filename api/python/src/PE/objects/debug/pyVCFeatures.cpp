@@ -23,15 +23,19 @@ namespace LIEF::PE::py {
 
 template<>
 void create<VCFeature>(nb::module_& m) {
-  nb::class_<VCFeature, Debug>(
+  nb::class_<VCFeature, Debug> dbg(
       m, "VCFeature",
       "This class represents the ``IMAGE_DEBUG_TYPE_VC_FEATURE`` debug entry"_doc
-  )
-      .def_prop_rw("pre_vcpp",
-                   nb::overload_cast<>(&VCFeature::pre_vcpp, nb::const_),
-                   nb::overload_cast<uint32_t>(&VCFeature::pre_vcpp),
-                   "Count for ``Pre-VC++ 11.00``"_doc,
-                   nb::rv_policy::reference_internal)
+  );
+
+  dbg.attr("__match_args__") =
+      nb::make_tuple("pre_vcpp", "c_cpp", "gs", "sdl", "guards");
+
+  dbg.def_prop_rw("pre_vcpp",
+                  nb::overload_cast<>(&VCFeature::pre_vcpp, nb::const_),
+                  nb::overload_cast<uint32_t>(&VCFeature::pre_vcpp),
+                  "Count for ``Pre-VC++ 11.00``"_doc,
+                  nb::rv_policy::reference_internal)
       .def_prop_rw("c_cpp", nb::overload_cast<>(&VCFeature::c_cpp, nb::const_),
                    nb::overload_cast<uint32_t>(&VCFeature::c_cpp),
                    "Count for ``C/C++``"_doc, nb::rv_policy::reference_internal)

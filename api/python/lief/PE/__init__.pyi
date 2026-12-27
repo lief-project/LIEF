@@ -1305,6 +1305,8 @@ class RuntimeFunctionAArch64(ExceptionInfo):
 class Debug(lief.Object):
     def __init__(self) -> None: ...
 
+    __match_args__: tuple = ...
+
     class TYPES(enum.Enum):
         @staticmethod
         def from_value(arg: int, /) -> Debug.TYPES: ...
@@ -1387,6 +1389,8 @@ class CodeView(Debug):
     @overload
     def __init__(self, arg: CodeView.SIGNATURES, /) -> None: ...
 
+    __match_args__: tuple = ...
+
     class SIGNATURES(enum.Enum):
         @staticmethod
         def from_value(arg: int, /) -> CodeView.SIGNATURES: ...
@@ -1436,6 +1440,8 @@ class CodeViewPDB(CodeView):
     @overload
     def __init__(self, filename: str) -> None: ...
 
+    __match_args__: tuple = ...
+
     @property
     def parent(self) -> lief.PE.CodeView: ...
 
@@ -1459,6 +1465,8 @@ class CodeViewPDB(CodeView):
     def __str__(self) -> str: ...
 
 class Repro(Debug):
+    __match_args__: tuple = ...
+
     @property
     def hash(self) -> memoryview: ...
 
@@ -1469,6 +1477,8 @@ class Repro(Debug):
 
 class Pogo(Debug):
     def __init__(self) -> None: ...
+
+    __match_args__: tuple = ...
 
     class it_entries:
         def __getitem__(self, arg: int, /) -> PogoEntry: ...
@@ -1531,6 +1541,8 @@ class PogoEntry(lief.Object):
 class PDBChecksum(Debug):
     def __init__(self, algo: PDBChecksum.HASH_ALGO, hash: Sequence[int]) -> None: ...
 
+    __match_args__: tuple = ...
+
     class HASH_ALGO(enum.Enum):
         UNKNOWN = 0
 
@@ -1547,6 +1559,8 @@ class PDBChecksum(Debug):
     def __str__(self) -> str: ...
 
 class VCFeature(Debug):
+    __match_args__: tuple = ...
+
     pre_vcpp: int
 
     c_cpp: int
@@ -1558,6 +1572,8 @@ class VCFeature(Debug):
     guards: int
 
 class ExDllCharacteristics(Debug):
+    __match_args__: tuple = ...
+
     class CHARACTERISTICS(enum.Flag):
         @staticmethod
         def from_value(arg: int, /) -> ExDllCharacteristics.CHARACTERISTICS: ...
@@ -1593,6 +1609,8 @@ class ExDllCharacteristics(Debug):
     def ex_characteristics_list(self) -> list[ExDllCharacteristics.CHARACTERISTICS]: ...
 
 class FPO(Debug):
+    __match_args__: tuple = ...
+
     class FRAME_TYPE(enum.Enum):
         @staticmethod
         def from_value(arg: int, /) -> FPO.FRAME_TYPE: ...

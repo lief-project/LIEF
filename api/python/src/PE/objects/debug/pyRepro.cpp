@@ -24,7 +24,7 @@ namespace LIEF::PE::py {
 
 template<>
 void create<Repro>(nb::module_& m) {
-  nb::class_<Repro, Debug>(
+  nb::class_<Repro, Debug> dbg(
       m, "Repro",
       R"delim(
       This class represents a reproducible build entry from the debug directory.
@@ -33,12 +33,15 @@ void create<Repro>(nb::module_& m) {
 
       See: https://nikhilism.com/post/2020/windows-deterministic-builds/
       )delim"_doc
+  );
+
+  dbg.attr("__match_args__") = nb::make_tuple("hash");
+
+  dbg.def_prop_rw(
+         "hash", nb::overload_cast<>(&Repro::hash, nb::const_),
+         [](Repro& repro, nb::bytes bytes) { repro.hash(nb::to_vector(bytes)); },
+         "The hash associated with the reproducible build"_doc
   )
-      .def_prop_rw(
-          "hash", nb::overload_cast<>(&Repro::hash, nb::const_),
-          [](Repro& repro, nb::bytes bytes) { repro.hash(nb::to_vector(bytes)); },
-          "The hash associated with the reproducible build"_doc
-      )
       .LIEF_DEFAULT_STR(Repro);
 }
 }

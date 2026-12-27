@@ -33,6 +33,8 @@ void create<ExDllCharacteristics>(nb::module_& m) {
       )delim"_doc
   );
 
+  dbg.attr("__match_args__") = nb::make_tuple("ex_characteristics");
+
   using CHARACTERISTICS = ExDllCharacteristics::CHARACTERISTICS;
   enum_<CHARACTERISTICS>(dbg, "CHARACTERISTICS", nb::is_flag(),
                          "Extended DLL Characteristics"_doc)

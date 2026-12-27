@@ -39,6 +39,8 @@ void create<Debug>(nb::module_& m) {
       )delim"_doc
   );
 
+  debug.attr("__match_args__") = nb::make_tuple("type");
+
   enum_<Debug::TYPES>(debug, "TYPES", "The entry types")
       .value(PY_ENUM(Debug::TYPES::UNKNOWN))
       .value(PY_ENUM(Debug::TYPES::COFF), "COFF debug information"_doc)

@@ -34,6 +34,8 @@ void create<PDBChecksum>(nb::module_& m) {
       )doc"_doc
   );
 
+  entry.attr("__match_args__") = nb::make_tuple("algorithm", "hash");
+
   nb::enum_<HASH_ALGO>(entry, "HASH_ALGO")
       .value("UNKNOWN", HASH_ALGO::UNKNOWN)
       .value("SHA256", HASH_ALGO::SHA256);
