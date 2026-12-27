@@ -772,6 +772,8 @@ class LIEF_API Binary : public LIEF::Binary {
 
   uint64_t last_section_offset() const;
 
+  uint64_t first_section_offset() const;
+
   /// Return the data directory associated with the export table
   DataDirectory* export_dir() {
     return data_directory(DataDirectory::TYPES::EXPORT_TABLE);

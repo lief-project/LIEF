@@ -478,6 +478,19 @@ uint64_t Binary::last_section_offset() const {
   return offset;
 }
 
+uint64_t Binary::first_section_offset() const {
+  auto offset = std::numeric_limits<uint64_t>::max();
+  if (sections_.empty()) {
+    return 0;
+  }
+
+  for (const std::unique_ptr<Section>& S : sections_) {
+    offset = std::min<uint64_t>(offset, S->pointerto_raw_data());
+  }
+  return offset;
+}
+
+
 Section* Binary::add_section(const Section& section) {
   if (available_sections_space_ < 0) {
     if (!make_space_for_new_section()) {
