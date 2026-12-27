@@ -181,14 +181,11 @@ class LIEF_API Note : public Object {
              Header::FILE_TYPE ftype = Header::FILE_TYPE::NONE,
              ARCH arch = ARCH::NONE, Header::CLASS cls = Header::CLASS::NONE);
 
-  Note& operator=(const Note& copy) = default;
-  Note(const Note& copy) = default;
-
   ~Note() override = default;
 
   /// Clone the current note and keep its polymorphic type
   virtual std::unique_ptr<Note> clone() const {
-    return std::make_unique<Note>(*this);
+    return std::unique_ptr<Note>(new Note(*this));
   }
 
   /// Return the *name* of the note (also known as 'owner' )
@@ -258,6 +255,9 @@ class LIEF_API Note : public Object {
   }
 
   protected:
+  Note(const Note& copy) = default;
+  Note& operator=(const Note& copy) = default;
+
   Note() = default;
   Note(std::string name, TYPE type, uint32_t original_type,
        description_t description, std::string section,

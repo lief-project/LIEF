@@ -110,17 +110,12 @@ class LIEF_API SegmentCommand : public LoadCommand {
   SegmentCommand(const details::segment_command_32& cmd);
   SegmentCommand(const details::segment_command_64& cmd);
 
-  SegmentCommand& operator=(SegmentCommand other);
-  SegmentCommand(const SegmentCommand& copy);
-
   SegmentCommand(std::string name, content_t content);
 
   SegmentCommand(std::string name);
 
-  void swap(SegmentCommand& other) noexcept;
-
   std::unique_ptr<LoadCommand> clone() const override {
-    return std::make_unique<SegmentCommand>(*this);
+    return std::unique_ptr<SegmentCommand>(new SegmentCommand(*this));
   }
 
   ~SegmentCommand() override;
@@ -284,6 +279,11 @@ class LIEF_API SegmentCommand : public LoadCommand {
   }
 
   protected:
+  SegmentCommand(const SegmentCommand& copy);
+  SegmentCommand& operator=(SegmentCommand other);
+
+  void swap(SegmentCommand& other) noexcept;
+
   LIEF_LOCAL void content_resize(size_t size);
   LIEF_LOCAL void content_insert(size_t where, size_t size);
 

@@ -80,6 +80,9 @@ class LIEF_API NoteGnuProperty : public Note {
     protected:
     Property(TYPE type) :
       type_(type) {}
+    Property(const Property&) = default;
+    Property& operator=(const Property&) = default;
+
     TYPE type_ = TYPE::UNKNOWN;
   };
 

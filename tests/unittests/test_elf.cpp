@@ -264,4 +264,14 @@ TEST_CASE("lief.test.elf", "[lief][test][elf]") {
     CHECK(section->size() == size);
     CHECK(load->get_content_value<uint32_t>(0) == 0x464c457f);
   }
+
+  SECTION("copy") {
+    const ELF::DynamicEntryRpath rpath("$ORIGIN/lib");
+    const std::unique_ptr<ELF::DynamicEntry> clone =
+        static_cast<const ELF::DynamicEntry&>(rpath).clone();
+
+    REQUIRE(ELF::DynamicEntryRpath::classof(clone.get()));
+    CHECK(static_cast<const ELF::DynamicEntryRpath&>(*clone).rpath() ==
+          "$ORIGIN/lib");
+  }
 }

@@ -232,8 +232,6 @@ class LIEF_API DynamicEntry : public Object {
     tag_(tag),
     value_(value) {}
 
-  DynamicEntry& operator=(const DynamicEntry&) = default;
-  DynamicEntry(const DynamicEntry&) = default;
   ~DynamicEntry() override = default;
 
   static std::unique_ptr<DynamicEntry> create(TAG tag, uint64_t value);
@@ -243,7 +241,7 @@ class LIEF_API DynamicEntry : public Object {
   }
 
   virtual std::unique_ptr<DynamicEntry> clone() const {
-    return std::make_unique<DynamicEntry>(*this);
+    return std::unique_ptr<DynamicEntry>(new DynamicEntry(*this));
   }
 
   /// Tag of the current entry. The most common tags are:
@@ -295,6 +293,9 @@ class LIEF_API DynamicEntry : public Object {
   }
 
   protected:
+  DynamicEntry(const DynamicEntry&) = default;
+  DynamicEntry& operator=(const DynamicEntry&) = default;
+
   TAG tag_ = TAG::DT_NULL_;
   uint64_t value_ = 0;
 };

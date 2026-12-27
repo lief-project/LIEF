@@ -116,13 +116,8 @@ class LIEF_API LoadCommand : public Object {
     command_(type),
     size_(size) {}
 
-  LoadCommand& operator=(const LoadCommand& copy) = default;
-  LoadCommand(const LoadCommand& copy) = default;
-
-  void swap(LoadCommand& other) noexcept;
-
   virtual std::unique_ptr<LoadCommand> clone() const {
-    return std::make_unique<LoadCommand>(*this);
+    return std::unique_ptr<LoadCommand>(new LoadCommand(*this));
   }
 
   ~LoadCommand() override = default;
@@ -191,6 +186,11 @@ class LIEF_API LoadCommand : public Object {
   }
 
   protected:
+  LoadCommand(const LoadCommand& copy) = default;
+  LoadCommand& operator=(const LoadCommand& copy) = default;
+
+  void swap(LoadCommand& other) noexcept;
+
   raw_t original_data_;
   LoadCommand::TYPE command_ = LoadCommand::TYPE::UNKNOWN;
   uint32_t size_ = 0;

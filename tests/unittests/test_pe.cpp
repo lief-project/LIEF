@@ -12,12 +12,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <type_traits>
 #include <sstream> // IWYU pragma: keep
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "LIEF/COFF/AuxiliarySymbol.hpp"
 #include "LIEF/PE/Binary.hpp"
 #include "LIEF/PE/CodeIntegrity.hpp"
 #include "LIEF/PE/DataDirectory.hpp"

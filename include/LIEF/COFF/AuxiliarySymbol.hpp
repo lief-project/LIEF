@@ -38,17 +38,12 @@ class LIEF_API AuxiliarySymbol {
   AuxiliarySymbol() = default;
   AuxiliarySymbol(std::vector<uint8_t> payload) :
     payload_(std::move(payload)) {}
-  AuxiliarySymbol(const AuxiliarySymbol&) = default;
-  AuxiliarySymbol& operator=(const AuxiliarySymbol&) = default;
-
-  AuxiliarySymbol(AuxiliarySymbol&&) = default;
-  AuxiliarySymbol& operator=(AuxiliarySymbol&&) = default;
 
   LIEF_LOCAL static std::unique_ptr<AuxiliarySymbol>
       parse(Symbol& sym, std::vector<uint8_t> payload);
 
   virtual std::unique_ptr<AuxiliarySymbol> clone() const {
-    return std::make_unique<AuxiliarySymbol>(*this);
+    return std::unique_ptr<AuxiliarySymbol>(new AuxiliarySymbol(*this));
   }
 
   /// Type discriminator for the subclasses
@@ -116,6 +111,12 @@ class LIEF_API AuxiliarySymbol {
   }
 
   protected:
+  AuxiliarySymbol(const AuxiliarySymbol&) = default;
+  AuxiliarySymbol& operator=(const AuxiliarySymbol&) = default;
+
+  AuxiliarySymbol(AuxiliarySymbol&&) = default;
+  AuxiliarySymbol& operator=(AuxiliarySymbol&&) = default;
+
   TYPE type_ = TYPE::UNKNOWN;
   std::vector<uint8_t> payload_;
 };

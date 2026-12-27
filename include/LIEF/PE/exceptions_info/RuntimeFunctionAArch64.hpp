@@ -52,14 +52,8 @@ class LIEF_API RuntimeFunctionAArch64 : public ExceptionInfo {
     length_(length),
     flag_(flag) {}
 
-  RuntimeFunctionAArch64(const RuntimeFunctionAArch64&) = default;
-  RuntimeFunctionAArch64& operator=(const RuntimeFunctionAArch64&) = default;
-
-  RuntimeFunctionAArch64(RuntimeFunctionAArch64&&) = default;
-  RuntimeFunctionAArch64& operator=(RuntimeFunctionAArch64&&) = default;
-
   std::unique_ptr<ExceptionInfo> clone() const override {
-    return std::make_unique<RuntimeFunctionAArch64>(*this);
+    return std::unique_ptr<ExceptionInfo>(new RuntimeFunctionAArch64(*this));
   }
 
   /// Length of the function in bytes
@@ -87,6 +81,12 @@ class LIEF_API RuntimeFunctionAArch64 : public ExceptionInfo {
   ~RuntimeFunctionAArch64() override = default;
 
   protected:
+  RuntimeFunctionAArch64(const RuntimeFunctionAArch64&) = default;
+  RuntimeFunctionAArch64& operator=(const RuntimeFunctionAArch64&) = default;
+
+  RuntimeFunctionAArch64(RuntimeFunctionAArch64&&) = default;
+  RuntimeFunctionAArch64& operator=(RuntimeFunctionAArch64&&) = default;
+
   uint32_t length_ = 0;
   PACKED_FLAGS flag_ = PACKED_FLAGS::RESERVED;
 };

@@ -38,12 +38,6 @@ class LIEF_API Code {
                   SpanStream& stream);
 
   Code() = delete;
-  Code(const Code&) = default;
-  Code& operator=(const Code&) = default;
-
-  Code(Code&&) = default;
-  Code& operator=(Code&&) = default;
-
   virtual ~Code() = default;
 
   Code(OPCODE opcode, uint32_t pos) :
@@ -72,6 +66,12 @@ class LIEF_API Code {
   }
 
   protected:
+  Code(const Code&) = default;
+  Code& operator=(const Code&) = default;
+
+  Code(Code&&) = default;
+  Code& operator=(Code&&) = default;
+
   uint32_t pos_ = 0;
   OPCODE opcode_;
 };

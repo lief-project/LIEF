@@ -219,6 +219,19 @@ TEST_CASE("lief.test.macho", "[lief][test][macho]") {
     CHECK(rpath.size() > 0);
   }
 
+  SECTION("copy") {
+    const MachO::RPathCommand rpath("@executable_path/../Frameworks");
+    const std::unique_ptr<MachO::LoadCommand> clone =
+        static_cast<const MachO::LoadCommand&>(rpath).clone();
+    REQUIRE(MachO::RPathCommand::classof(clone.get()));
+    CHECK(static_cast<const MachO::RPathCommand&>(*clone).path() == rpath.path());
+
+    const MachO::SegmentCommand segment("__TEST", {1, 2, 3});
+    const std::unique_ptr<MachO::LoadCommand> segment_clone = segment.clone();
+    CHECK(static_cast<const MachO::SegmentCommand&>(*segment_clone).name() ==
+          "__TEST");
+  }
+
   SECTION("LoadCommand-is_linkedit_data") {
     SECTION("DyldInfo, DynamicSymbolCommand, FunctionStarts, DataInCode, "
             "CodeSignature, SymbolCommand") {
