@@ -1,5 +1,6 @@
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import cast
@@ -501,6 +502,19 @@ def test_ec_certificate(name):
     assert cert.key_type == lief.PE.x509.KEY_TYPES.ECKEY
     assert cert.rsa_info is None
     assert cert.verify(cert) == lief.PE.x509.VERIFICATION_FLAGS.OK
+
+
+def test_parse_certificates_first():
+    bundle = get_sample("pkcs7/windows-ca-bundle.pem")
+    script = "import lief; import sys; print(len(lief.PE.x509.parse(sys.argv[1])))"
+    out = subprocess.run(
+        [sys.executable, "-c", script, bundle],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60.0,
+    )
+    assert int(out.stdout.split()[-1]) == 415
 
 
 def test_issue_703():

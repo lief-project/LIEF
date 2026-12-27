@@ -26,6 +26,7 @@
 #include "frozen.hpp"
 #include "internal_utils.hpp"
 #include "logging.hpp"
+#include "mbedtls_init.hpp"
 
 #include "LIEF/Visitor.hpp"
 
@@ -241,6 +242,7 @@ x509::certificates_t x509::parse(const std::string& path) {
 }
 
 x509::certificates_t x509::parse(const std::vector<uint8_t>& content) {
+  mbedtls_init();
   auto ca = std::make_unique<mbedtls_x509_crt>(mbedtls_x509_crt{});
   mbedtls_x509_crt_init(ca.get());
   int ret = mbedtls_x509_crt_parse(ca.get(), content.data(), content.size());
