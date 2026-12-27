@@ -726,7 +726,12 @@ def test_relocations():
     r3.type = lief.PE.RelocationEntry.BASE_TYPES.ABS
     assert r3.size == 0
 
-    assert relocation.copy() == relocation
+    copy = relocation.copy()
+    assert copy == relocation
+    assert [e.address for e in copy.entries] == [e.address for e in relocation.entries]
+    copy.virtual_address = 0x30000
+    assert copy.entries[40].address == 0x30628
+    assert relocation.entries[40].address == 0x1C628
 
     # Coverage: str()/hash() on Relocation and RelocationEntry
     output = str(relocations[0])

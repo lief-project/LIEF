@@ -56,13 +56,12 @@ class LIEF_API Relocation : public Object {
   Relocation(const Relocation& other);
   Relocation& operator=(Relocation other);
 
-  Relocation(Relocation&&);
-  Relocation& operator=(Relocation&& other);
+  Relocation(Relocation&& other) noexcept;
 
   Relocation(const details::pe_base_relocation_block& header);
   ~Relocation() override;
 
-  void swap(Relocation& other);
+  void swap(Relocation& other) noexcept;
 
   /// The RVA for which the offset of the relocation entries (RelocationEntry) is
   /// added

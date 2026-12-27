@@ -24,13 +24,13 @@
 
 #include <spdlog/fmt/fmt.h>
 
+#include <utility>
+
 #include "logging.hpp"
 
 
 namespace LIEF::PE {
 
-Relocation::Relocation(Relocation&&) = default;
-Relocation& Relocation::operator=(Relocation&& other) = default;
 Relocation::~Relocation() = default;
 
 Relocation::Relocation() = default;
@@ -55,6 +55,10 @@ Relocation::Relocation(const Relocation& other) :
   }
 }
 
+Relocation::Relocation(Relocation&& other) noexcept {
+  swap(other);
+}
+
 Relocation& Relocation::operator=(Relocation other) {
   swap(other);
   return *this;
@@ -65,10 +69,17 @@ Relocation::Relocation(const details::pe_base_relocation_block& header) :
   virtual_address_{header.PageRVA} {}
 
 
-void Relocation::swap(Relocation& other) {
+void Relocation::swap(Relocation& other) noexcept {
   std::swap(block_size_, other.block_size_);
   std::swap(virtual_address_, other.virtual_address_);
   std::swap(entries_, other.entries_);
+
+  for (const std::unique_ptr<RelocationEntry>& entry : entries_) {
+    entry->relocation_ = this;
+  }
+  for (const std::unique_ptr<RelocationEntry>& entry : other.entries_) {
+    entry->relocation_ = &other;
+  }
 }
 
 RelocationEntry& Relocation::add_entry(const RelocationEntry& entry) {

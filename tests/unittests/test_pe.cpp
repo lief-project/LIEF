@@ -13,7 +13,11 @@
  * limitations under the License.
  */
 #include <type_traits>
+#include <cstdint>
+#include <memory>
 #include <sstream> // IWYU pragma: keep
+#include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -77,6 +81,50 @@ TEST_CASE("lief.test.pe", "[lief][test][pe]") {
     std::unique_ptr<PE::Binary> rhs = PE::Parser::parse(path);
     CHECK(LIEF::hash(*lhs) == LIEF::hash(*rhs));
   }
+
+  SECTION("copy-relocation") {
+    using PE::RelocationEntry;
+    static constexpr uint32_t RVA = 0x1000;
+    static constexpr uint16_t POSITION = 8;
+
+    const auto check_owner = [](const PE::Relocation& block) {
+      REQUIRE(block.entries().size() == 1);
+      CHECK(block.entries()[0].address() == RVA + POSITION);
+    };
+
+    auto block = std::make_unique<PE::Relocation>(RVA);
+    block->add_entry(RelocationEntry(POSITION,
+                                     RelocationEntry::BASE_TYPES::DIR64));
+    check_owner(*block);
+
+    // The entries must refer to the block that owns them
+    PE::Relocation moved = std::move(*block);
+    block.reset();
+    check_owner(moved);
+
+    PE::Relocation assigned;
+    assigned = moved;
+    check_owner(assigned);
+    assigned = std::move(moved);
+    check_owner(assigned);
+
+    PE::Relocation swapped(0x2000);
+    swapped.add_entry(RelocationEntry(4, RelocationEntry::BASE_TYPES::DIR64));
+    swapped.swap(assigned);
+    check_owner(swapped);
+    REQUIRE(assigned.entries().size() == 1);
+    CHECK(assigned.entries()[0].address() == 0x2004);
+
+    std::vector<PE::Relocation> blocks;
+    blocks.reserve(4);
+    for (size_t i = 0; i < 4; ++i) {
+      blocks.push_back(swapped);
+    }
+    for (const PE::Relocation& element : blocks) {
+      check_owner(element);
+    }
+  }
+
   SECTION("resources_nodes") {
     using namespace PE;
     std::string path =
