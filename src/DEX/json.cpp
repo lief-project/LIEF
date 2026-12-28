@@ -104,7 +104,9 @@ void JsonVisitor::visit(const Field& field) {
   }
 
   JsonVisitor type_visitor;
-  type_visitor(*field.type());
+  if (const Type* type = field.type()) {
+    type_visitor(*type);
+  }
 
   node_["name"] = field.name();
   node_["index"] = field.index();
