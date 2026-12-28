@@ -20,6 +20,7 @@
 #include "DEX/pyDEX.hpp"
 
 #include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
 
 #define PY_ENUM(x) to_string(x), x
 
@@ -53,16 +54,19 @@ void create<Type>(nb::module_& m) {
 
       .def_prop_ro(
           "value",
-          [](Type& type) -> nb::object {
+          [](nb::handle_t<Type> self) -> nb::object {
+            Type& type = nb::cast<Type&>(self);
             switch (type.type()) {
               case Type::TYPES::ARRAY:
               {
-                return nb::cast(type.array());
+                return nb::cast(type.array(), nb::rv_policy::reference_internal,
+                                self);
               }
 
               case Type::TYPES::CLASS:
               {
-                return nb::cast(type.cls(), nb::rv_policy::reference_internal);
+                return nb::cast(type.cls(), nb::rv_policy::reference_internal,
+                                self);
               }
 
               case Type::TYPES::PRIMITIVE:
