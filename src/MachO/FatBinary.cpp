@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <set>
 #include <utility>
 
@@ -31,11 +32,10 @@ FatBinary::FatBinary(binaries_t binaries) :
   binaries_{std::move(binaries)} {}
 
 std::unique_ptr<FatBinary> FatBinary::create(binaries_t binaries) {
+  binaries.erase(std::remove(binaries.begin(), binaries.end(), nullptr),
+                 binaries.end());
   std::set<uint64_t> seen;
   for (const std::unique_ptr<Binary>& bin : binaries) {
-    if (bin == nullptr) {
-      continue;
-    }
     const Header& hdr = bin->header();
     uint64_t arch = (uint64_t(hdr.cpu_type()) << 32) | uint64_t(hdr.cpu_subtype());
     if (!seen.insert(arch).second) {

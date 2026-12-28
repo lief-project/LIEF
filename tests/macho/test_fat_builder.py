@@ -107,3 +107,15 @@ def test_take_borrowed_binary():
     assert rebuilt is not None
     assert rebuilt.take(cpu) is binary
     assert binary.header.cpu_type == cpu
+
+
+def test_create_fat_missing_slice():
+    CPU = lief.MachO.Header.CPU_TYPE
+    thin = parse_macho("MachO/MachO64_x86-64_binary_id.bin")
+
+    fat = lief.MachO.FatBinary.create([thin.take(CPU.ARM64), thin.take(CPU.X86_64)])
+    assert fat is not None
+
+    assert len(fat) == 1
+    assert [binary.header.cpu_type for binary in fat] == [CPU.X86_64]
+    assert fat.take(CPU.X86_64) is not None
