@@ -983,7 +983,7 @@ ok_error_t Binary::shift(size_t value) {
     }
   }
 
-  shift_command(value, loadcommands_end);
+  shift_command(value, loadcommands_end - 1);
   const uint64_t loadcommands_end_va =
       loadcommands_end + load_cmd_segment->virtual_address();
 

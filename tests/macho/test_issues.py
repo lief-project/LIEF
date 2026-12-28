@@ -1005,6 +1005,55 @@ def test_shift_object_file():
     assert {s.name: bytes(s.content) for s in new.sections} == sections
 
 
+def test_shift_without_space():
+    """
+    The first section can start right at the end of the commands: what refers to its
+    beginning must follow it when it is shifted
+    """
+    macho = parse_macho("MachO/issue_1130.macho").at(0)
+    assert macho is not None
+
+    text = macho.get_section("__text")
+    assert text is not None
+
+    main = macho.get_symbol("_main")
+    assert main is not None
+
+    assert main.export_info is not None
+    assert macho.entrypoint == text.virtual_address == main.value
+
+    # Use all the space
+    command = lief.MachO.RPathCommand.create("A" * (macho.available_command_space - 13))
+    assert command is not None
+
+    assert macho.add(command) is not None
+    assert macho.available_command_space == 0
+    assert 32 + macho.header.sizeof_cmds == text.offset
+
+    address = text.virtual_address
+    assert macho.add_library("/usr/lib/libnew.dylib") is not None
+
+    fat = lief.MachO.parse(macho.write_to_bytes())
+    assert fat is not None
+
+    new = fat.at(0)
+    assert new is not None
+
+    for binary in (macho, new):
+        text = binary.get_section("__text")
+        assert text is not None
+
+        assert text.virtual_address > address
+        assert binary.entrypoint == text.virtual_address
+
+        main = binary.get_symbol("_main")
+        assert main is not None
+
+        assert main.value == text.virtual_address
+        assert main.export_info is not None
+        assert binary.imagebase + main.export_info.address == text.virtual_address
+
+
 def test_add_dyld_info():
     macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
     assert macho is not None
