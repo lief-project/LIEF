@@ -10,6 +10,7 @@ lief-install-dir = "{ci_project_dir}/lief-install/x86_64/static"
 extra-cmake-opt  = [
   "--toolchain /cmake/linux/linux-x86_64-glibc-2.28.cmake",
   "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON",
+  "-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON",
   "-DPython_VERSION={python_version}",
   "-DCMAKE_COLOR_DIAGNOSTICS=ON",
   "-DCMAKE_CXX_COMPILER=clang++",
