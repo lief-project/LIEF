@@ -150,7 +150,7 @@ class LIEF_API ChainedBindingInfo : public BindingInfo {
   }
 
   protected:
-  LIEF_LOCAL void clear();
+  void clear();
   enum class BIND_TYPES {
     UNKNOWN = 0,
 
@@ -164,7 +164,7 @@ class LIEF_API ChainedBindingInfo : public BindingInfo {
     PTR32_BIND,
   };
 
-  LIEF_LOCAL void set(const ChainedBindingInfo& other);
+  void set(const ChainedBindingInfo& other);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_bind& bind);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_auth_bind& bind);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_bind24& bind);

@@ -180,8 +180,8 @@ class LIEF_API RelocationFixup : public Relocation {
     AUTH_SEGMENTED,
   };
 
-  LIEF_LOCAL void clear();
-  LIEF_LOCAL void set(const RelocationFixup& other);
+  void clear();
+  void set(const RelocationFixup& other);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_rebase& fixup);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_arm64e_auth_rebase& fixup);
   LIEF_LOCAL void set(const details::dyld_chained_ptr_64_rebase& fixup);
