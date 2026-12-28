@@ -4,6 +4,7 @@ import struct
 from pathlib import Path
 
 import lief
+import pytest
 
 from utils import get_sample, is_osx, parse_macho
 
@@ -88,6 +89,38 @@ def test_take_binary_from_iterator():
     assert fat.take(binary.header.cpu_type) is binary
     assert binary.header.cpu_type == lief.MachO.Header.CPU_TYPE.X86_64
     assert len(fat) == 0
+
+
+def test_take_in_a_loop():
+    fat = parse_macho("MachO/MachO64_x86-64_binary_id.bin")
+    with pytest.raises(RuntimeError, match="invalidated"):
+        for binary in fat:
+            assert fat.take(binary.header.cpu_type) is binary
+    assert len(fat) == 0
+
+
+def test_take_invalidates_existing_iterators():
+    CPU = lief.MachO.Header.CPU_TYPE
+    fat = parse_macho("MachO/FatMachO64_x86-64_arm64_binary_ls.bin")
+    it = iter(fat)
+    other = iter(fat)
+    assert fat.take(CPU.ARM) is None
+
+    assert next(it).header.cpu_type == CPU.X86_64
+    assert other[-1].header.cpu_type == CPU.ARM64
+
+    copied = iter(it)
+    assert fat.take(CPU.ARM64) is not None
+
+    for stale in (it, other, copied):
+        with pytest.raises(RuntimeError, match="invalidated"):
+            next(stale)
+        with pytest.raises(RuntimeError, match="invalidated"):
+            len(stale)
+        with pytest.raises(RuntimeError, match="invalidated"):
+            _ = stale[0]
+
+    assert [binary.header.cpu_type for binary in fat] == [CPU.X86_64]
 
 
 def test_take_borrowed_binary():

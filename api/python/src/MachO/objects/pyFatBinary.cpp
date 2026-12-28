@@ -22,6 +22,7 @@
 #include "LIEF/MachO/FatBinary.hpp"
 
 #include "MachO/pyMachO.hpp"
+#include "pyBinaryIterator.hpp"
 #include "pyIterator.hpp"
 
 namespace LIEF::MachO::py {
@@ -36,7 +37,7 @@ void create<FatBinary>(nb::module_& m) {
                             This object is also used for representing Mach-O binaries that are **NOT FAT**
                             )delim"_doc);
 
-  init_ref_iterator<FatBinary::it_binaries>(fat, "it_binaries");
+  init_ref_iterator<BinaryIterator>(fat, "it_binaries");
 
   fat.def_static(
          "create",
@@ -90,8 +91,10 @@ void create<FatBinary>(nb::module_& m) {
             }
             return binary;
           },
-          "Remove and return the :class:`~lief.MachO.Binary` that matches the "
-          "given :class:`~lief.MachO.Header.CPU_TYPE`, or None if absent."_doc,
+          R"delim(
+          Remove and return the first :class:`~lief.MachO.Binary` that matches
+          the given :class:`~lief.MachO.Header.CPU_TYPE`, or None if absent.
+          )delim"_doc,
           "cpu"_a, nb::lock_self()
       )
 
@@ -117,8 +120,13 @@ void create<FatBinary>(nb::module_& m) {
            nb::overload_cast<Header::CPU_TYPE>(&FatBinary::operator[]),
            nb::rv_policy::reference_internal)
 
-      .def("__iter__", nb::overload_cast<>(&FatBinary::begin),
-           nb::keep_alive<0, 1>())
+      .def(
+          "__iter__",
+          [](FatBinary& self) {
+            return BinaryIterator{[&self] { return self.begin(); }};
+          },
+          nb::keep_alive<0, 1>()
+      )
 
       .LIEF_DEFAULT_STR(FatBinary);
 }

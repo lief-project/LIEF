@@ -68,6 +68,7 @@
 #include "LIEF/ObjC/Metadata.hpp" // IWYU pragma: keep
 
 #include "MachO/pyMachO.hpp"
+#include "pyBinaryIterator.hpp"
 #include "pyErr.hpp"
 #include "pyIterator.hpp"
 
@@ -97,9 +98,6 @@ void create<Binary>(nb::module_& m) {
   nb::class_<Binary::range_t>(bin, "range_t")
       .def_rw("start", &Binary::range_t::start)
       .def_rw("end", &Binary::range_t::end);
-
-  // --> Already registered with FatMachO (same container)
-  // init_ref_iterator<Binary::it_fileset_binaries>(bin, "it_fileset_binaries");
 
   bin.def_prop_ro("header", nb::overload_cast<>(&Binary::header),
                   "Return binary's :class:`~lief.MachO.Header`"_doc,
@@ -168,9 +166,14 @@ void create<Binary>(nb::module_& m) {
           nb::keep_alive<0, 1>()
       )
 
-      .def_prop_ro("filesets", nb::overload_cast<>(&Binary::filesets),
-                   "Return binary's :class:`~lief.MachO.Filesets`"_doc,
-                   nb::keep_alive<0, 1>())
+      .def_prop_ro(
+          "filesets",
+          [](Binary& self) {
+            return BinaryIterator{[&self] { return self.filesets(); }};
+          },
+          "Return binary's :class:`~lief.MachO.Filesets`"_doc,
+          nb::keep_alive<0, 1>()
+      )
 
       .def_prop_ro("has_filesets", &Binary::has_filesets,
                    "Return ``True`` if the binary has filesets"_doc)
