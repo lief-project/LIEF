@@ -80,3 +80,30 @@ def test_create_fat_duplicate_architecture():
         ]
     )
     assert fat is None
+
+
+def test_take_binary_from_iterator():
+    fat = parse_macho("MachO/MachO64_x86-64_binary_id.bin")
+    binary = next(iter(fat))
+    assert fat.take(binary.header.cpu_type) is binary
+    assert binary.header.cpu_type == lief.MachO.Header.CPU_TYPE.X86_64
+    assert len(fat) == 0
+
+
+def test_take_borrowed_binary():
+    fat = parse_macho("MachO/FatMachO64_x86-64_arm64_binary_ls.bin")
+
+    binary = fat[0]
+    assert binary is not None
+
+    cpu = binary.header.cpu_type
+    assert fat.get(cpu) is binary
+    assert fat.take(cpu) is binary
+    assert fat.take(cpu) is None
+    assert len(fat) == 1
+    del fat
+
+    rebuilt = lief.MachO.FatBinary.create([binary])
+    assert rebuilt is not None
+    assert rebuilt.take(cpu) is binary
+    assert binary.header.cpu_type == cpu

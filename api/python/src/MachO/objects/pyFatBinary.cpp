@@ -16,6 +16,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
 #include <nanobind/stl/vector.h>
+#include <memory>
 
 #include "LIEF/MachO/Binary.hpp"
 #include "LIEF/MachO/FatBinary.hpp"
@@ -62,10 +63,25 @@ void create<FatBinary>(nb::module_& m) {
           "index"_a, nb::rv_policy::reference_internal
       )
 
-      .def("take", nb::overload_cast<Header::CPU_TYPE>(&FatBinary::take),
-           "Return the :class:`~lief.MachO.Binary` that matches the "
-           "given :class:`~lief.MachO.Header.CPU_TYPE`"_doc,
-           "cpu"_a, nb::rv_policy::take_ownership)
+      .def(
+          "take",
+          [](FatBinary& self, Header::CPU_TYPE cpu) {
+            std::unique_ptr<Binary> binary = self.take(cpu);
+            if (binary == nullptr) {
+              return binary;
+            }
+
+            if (nb::object obj = nb::find(*binary); obj.is_valid()) {
+              nb::inst_set_state(obj, /*ready=*/true, /*destruct=*/true);
+              [[maybe_unused]] auto _ = binary.release();
+              return nb::cast<std::unique_ptr<Binary>>(obj);
+            }
+            return binary;
+          },
+          "Remove and return the :class:`~lief.MachO.Binary` that matches the "
+          "given :class:`~lief.MachO.Header.CPU_TYPE`, or None if absent."_doc,
+          "cpu"_a, nb::lock_self()
+      )
 
       .def(
           "write", [](FatBinary& fat, nb::PathLike path) { fat.write(path); },
