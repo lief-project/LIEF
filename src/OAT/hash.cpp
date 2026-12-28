@@ -65,8 +65,8 @@ void Hash::visit(const Header& header) {
   process(header.image_file_location_oat_data_begin());
   process(header.key_value_size());
 
-  process(header.keys().begin(), header.keys().end());
-  process(header.values().begin(), header.values().end());
+  process(header.keys());
+  process(header.values());
 }
 
 
