@@ -62,7 +62,7 @@ class LIEF_API DyldExportsTrie : public LoadCommand {
     return std::unique_ptr<DyldExportsTrie>(new DyldExportsTrie(*this));
   }
 
-  void swap(DyldExportsTrie& other) noexcept;
+  DyldExportsTrie& operator=(const DyldExportsTrie&) = delete;
 
   ~DyldExportsTrie() override;
 
@@ -114,7 +114,6 @@ class LIEF_API DyldExportsTrie : public LoadCommand {
   }
 
   private:
-  LIEF_LOCAL DyldExportsTrie& operator=(DyldExportsTrie other);
   LIEF_LOCAL DyldExportsTrie(const DyldExportsTrie& other);
 
   uint32_t data_offset_ = 0;

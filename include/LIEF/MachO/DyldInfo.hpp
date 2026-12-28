@@ -173,10 +173,9 @@ class LIEF_API DyldInfo : public LoadCommand {
   DyldInfo();
   DyldInfo(const details::dyld_info_command& dyld_info_cmd);
 
-  DyldInfo& operator=(DyldInfo other);
+  DyldInfo& operator=(const DyldInfo&) = delete;
   DyldInfo(const DyldInfo& copy);
 
-  void swap(DyldInfo& other) noexcept;
 
   std::unique_ptr<LoadCommand> clone() const override {
     return std::make_unique<DyldInfo>(*this);

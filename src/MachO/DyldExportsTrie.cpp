@@ -36,24 +36,11 @@ DyldExportsTrie::DyldExportsTrie(const DyldExportsTrie& other) :
   /* Do not copy export info */
 }
 
-DyldExportsTrie& DyldExportsTrie::operator=(DyldExportsTrie other) {
-  swap(other);
-  return *this;
-}
-
 DyldExportsTrie::DyldExportsTrie(const details::linkedit_data_command& cmd) :
   LoadCommand::LoadCommand{LoadCommand::TYPE(cmd.cmd), cmd.cmdsize},
   data_offset_{cmd.dataoff},
   data_size_{cmd.datasize} {}
 
-
-void DyldExportsTrie::swap(DyldExportsTrie& other) noexcept {
-  LoadCommand::swap(other);
-  std::swap(data_offset_, other.data_offset_);
-  std::swap(data_size_, other.data_size_);
-  std::swap(content_, other.content_);
-  std::swap(export_info_, other.export_info_);
-}
 
 void DyldExportsTrie::accept(Visitor& visitor) const {
   visitor.visit(*this);

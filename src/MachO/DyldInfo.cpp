@@ -55,11 +55,6 @@ struct ThreadedBindData {
 DyldInfo::DyldInfo() = default;
 DyldInfo::~DyldInfo() = default;
 
-DyldInfo& DyldInfo::operator=(DyldInfo other) {
-  swap(other);
-  return *this;
-}
-
 DyldInfo::DyldInfo(const DyldInfo& copy) :
   LoadCommand::LoadCommand{copy},
   rebase_{copy.rebase_},
@@ -82,33 +77,6 @@ DyldInfo::DyldInfo(const details::dyld_info_command& dyld_info_cmd) :
   weak_bind_{dyld_info_cmd.weak_bind_off, dyld_info_cmd.weak_bind_size},
   lazy_bind_{dyld_info_cmd.lazy_bind_off, dyld_info_cmd.lazy_bind_size},
   export_{dyld_info_cmd.export_off, dyld_info_cmd.export_size} {}
-
-
-void DyldInfo::swap(DyldInfo& other) noexcept {
-  LoadCommand::swap(other);
-
-  std::swap(rebase_, other.rebase_);
-  std::swap(rebase_opcodes_, other.rebase_opcodes_);
-
-  std::swap(bind_, other.bind_);
-  std::swap(bind_opcodes_, other.bind_opcodes_);
-
-  std::swap(weak_bind_, other.weak_bind_);
-  std::swap(weak_bind_opcodes_, other.weak_bind_opcodes_);
-
-  std::swap(lazy_bind_, other.lazy_bind_);
-  std::swap(lazy_bind_opcodes_, other.lazy_bind_opcodes_);
-
-  std::swap(export_, other.export_);
-  std::swap(export_trie_, other.export_trie_);
-
-  std::swap(export_info_, other.export_info_);
-  std::swap(binding_info_, other.binding_info_);
-
-  std::swap(binding_encoding_version_, other.binding_encoding_version_);
-
-  std::swap(binary_, other.binary_);
-}
 
 void DyldInfo::rebase_opcodes(buffer_t raw) {
   if (raw.size() > rebase_opcodes_.size()) {
