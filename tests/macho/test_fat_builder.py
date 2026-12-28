@@ -109,6 +109,34 @@ def test_take_borrowed_binary():
     assert binary.header.cpu_type == cpu
 
 
+def test_take_from_created_fat():
+    CPU = lief.MachO.Header.CPU_TYPE
+    arm = parse_macho("MachO/FAT_MachO_arm-arm64-binary-helloworld.bin")
+    x86 = parse_macho("MachO/FAT_MachO_x86-x86-64-binary_fatall.bin")
+
+    slices = [
+        arm.take(CPU.ARM),
+        arm.take(CPU.ARM64),
+        x86.take(CPU.X86),
+        x86.take(CPU.X86_64),
+    ]
+    fat = lief.MachO.FatBinary.create(slices)
+    assert fat is not None
+
+    assert len(fat) == 4
+
+    cpus = [binary.header.cpu_type for binary in fat]
+    assert cpus == [CPU.ARM, CPU.ARM64, CPU.X86, CPU.X86_64]
+    for i, arch in enumerate(cpus[:-1]):
+        assert fat.take(arch) is slices[i]
+    assert len(fat) == 1
+
+    remaining = slices[-1]
+    del fat, slices
+    assert remaining is not None
+    assert remaining.header.cpu_type == CPU.X86_64
+
+
 def test_create_fat_missing_slice():
     CPU = lief.MachO.Header.CPU_TYPE
     thin = parse_macho("MachO/MachO64_x86-64_binary_id.bin")

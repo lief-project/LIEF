@@ -40,8 +40,20 @@ void create<FatBinary>(nb::module_& m) {
 
   fat.def_static(
          "create",
-         [](FatBinary::binaries_t binaries) {
-           return FatBinary::create(std::move(binaries));
+         [](FatBinary::binaries_t binaries)
+             -> nb::typed<nb::object, std::unique_ptr<FatBinary>> {
+           nb::object owner = nb::cast(FatBinary::create(std::move(binaries)));
+           if (owner.is_none()) {
+             return owner;
+           }
+
+           for (Binary& binary : nb::cast<FatBinary&>(owner)) {
+             if (auto obj = nb::find(&binary); obj.is_valid()) {
+               nb::keep_alive_obj(obj, owner);
+               nb::inst_set_state(obj, /*ready=*/true, /*destruct=*/false);
+             }
+           }
+           return owner;
          },
          R"delim(
          Create a :class:`~lief.MachO.FatBinary` from the provided list of
