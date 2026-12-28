@@ -78,7 +78,7 @@ void create<ResourcesManager>(nb::module_& m) {
   #undef ENTRY
   // clang-format on
 
-  manager.def(nb::init<ResourceNode&>(), nb::keep_alive<0, 1>(), "node"_a)
+  manager.def(nb::init<ResourceNode&>(), "node"_a, nb::keep_alive<1, 2>())
 
       .def_prop_ro("has_manifest", &ResourcesManager::has_manifest,
                    "``True`` if the resources contain a Manifest element"_doc)
@@ -157,7 +157,7 @@ void create<ResourcesManager>(nb::module_& m) {
       .def_prop_ro(
           "accelerator", &ResourcesManager::accelerator,
           "Return list of :class:`~lief.PE.ResourceAccelerator` present in the resource"_doc,
-          nb::keep_alive<1, 0>()
+          nb::keep_alive<0, 1>()
       )
 
       .def("get_node_type",

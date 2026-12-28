@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "pyutils.hpp"
 #include "PE/pyPE.hpp"
 #include "pyErr.hpp"
 #include "pySafeString.hpp"
@@ -126,7 +127,8 @@ void init_utils(nb::module_& m) {
       If the ``strict`` boolean parameter is set, a :attr:`lief.lief_errors.not_found` error is
       returned upon the first non-resolvable ordinal.
       )delim",
-      "imp"_a, "strict"_a = false, "use_std"_a = false, nb::rv_policy::copy
+      "imp"_a, "strict"_a = false, "use_std"_a = false, nb::rv_policy::copy,
+      nb::call_policy<returns_result_referencing<1>>()
   );
 
   m.def(

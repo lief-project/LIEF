@@ -1,3 +1,5 @@
+import sys
+
 import lief
 import pytest
 
@@ -20,6 +22,29 @@ def test_filename():
     )
     assert dsc is not None
     assert dsc.filename == "dyld_shared_cache_arm64e.62.dyldlinkedit"
+
+
+@pytest.mark.parametrize(
+    "cache_of",
+    [
+        pytest.param(lambda dsc: dsc.main_cache, id="main_cache"),
+        pytest.param(
+            lambda dsc: dsc.find_subcache("dyld_shared_cache_arm64e.03"),
+            id="find_subcache",
+        ),
+        pytest.param(
+            lambda dsc: dsc.cache_for_address(0x1886F4A44), id="cache_for_address"
+        ),
+    ],
+)
+def test_cache_lifetime(cache_of):
+    dsc = lief.dsc.load(get_dsc_sample("ios-18.1"))
+    assert dsc is not None
+
+    references = sys.getrefcount(dsc)
+    cache = cache_of(dsc)
+    assert cache is not None
+    assert sys.getrefcount(dsc) == references + 1
 
 
 def test_disassembler():

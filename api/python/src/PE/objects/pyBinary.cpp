@@ -32,6 +32,7 @@
 
 #include "pyErr.hpp"
 #include "pyIterator.hpp"
+#include "pyutils.hpp"
 #include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
@@ -413,7 +414,7 @@ void create<Binary>(nb::module_& m) {
       .def_prop_ro(
           "resources_manager",
           [](Binary& self) { return error_or(&Binary::resources_manager, self); },
-          nb::keep_alive<0, 1>(), nb::rv_policy::reference_internal,
+          nb::call_policy<returns_result_referencing<1>>(),
           "Return the :class:`~lief.PE.ResourcesManager` to manage resources"_doc
       )
 

@@ -12,12 +12,33 @@ def _avast() -> lief.PE.Binary:
     return parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
 
 
+def _console() -> lief.PE.Binary:
+    return parse_pe("PE/PE64_x86-64_binary_ConsoleApplication1.exe")
+
+
 def _ls() -> lief.MachO.FatBinary:
     return parse_macho("MachO/FatMachO64_x86-64_arm64_binary_ls.bin")
 
 
 def _kik() -> lief.DEX.File | None:
     return lief.DEX.parse(get_sample("DEX/DEX35_kik.android.12.8.0.dex"))
+
+
+def _build_pe(builder: lief.PE.Builder) -> bytes:
+    builder.build()
+    return builder.raw_bytes()
+
+
+def _build_elf(builder: lief.ELF.Builder) -> list[int]:
+    builder.build()
+    return builder.get_build()
+
+
+def _signature() -> lief.PE.Signature:
+    pe = parse_pe("PE/PE32_x86-64_binary_avast-free-antivirus-setup-online.exe")
+    signature = lief.PE.Signature.parse(list(pe.signatures[0].raw_der))
+    assert isinstance(signature, lief.PE.Signature)
+    return signature
 
 
 def test_one_liner():
@@ -326,6 +347,67 @@ def test_iterator_lifetime(binary_of, owner_of, iterator_of):
     assert len(list(iterator_of(owner_of(binary_of())))) == count
 
 
+def test_resources_manager_lifetime():
+    pe = parse_pe("PE/special_import_forwarder_tls.exe.bin")
+
+    references = sys.getrefcount(pe)
+    assert isinstance(pe.resources_manager, lief.lief_errors)
+    assert sys.getrefcount(pe) == references
+
+    manager = _console().resources_manager
+    assert isinstance(manager, lief.PE.ResourcesManager)
+
+    assert sys.getrefcount(manager.accelerator) == sys.getrefcount(manager.icons)
+
+
+@pytest.mark.parametrize(
+    "argument_of, create, value_of",
+    [
+        pytest.param(
+            _console,
+            lambda pe: lief.PE.Builder(pe, lief.PE.Builder.config_t()),
+            _build_pe,
+            id="PE.Builder",
+        ),
+        pytest.param(
+            lambda: _console().resources,
+            lief.PE.ResourcesManager,
+            lambda manager: manager.manifest,
+            id="PE.ResourcesManager",
+        ),
+        pytest.param(
+            lambda: _console().imports[0],
+            lief.PE.resolve_ordinals,
+            lambda imp: imp.directory.rva,
+            id="PE.resolve_ordinals",
+        ),
+        pytest.param(
+            lambda: parse_elf("ELF/ELF64_x86-64_library_libadd.so"),
+            lief.ELF.Builder,
+            _build_elf,
+            id="ELF.Builder",
+        ),
+        pytest.param(
+            lambda: parse_elf("ELF/ELF64_x86-64_library_libadd.so"),
+            lambda elf: lief.ELF.Builder(elf, lief.ELF.Builder.config_t()),
+            _build_elf,
+            id="ELF.Builder.config_t",
+        ),
+    ],
+)
+def test_argument_lifetime(argument_of, create, value_of):
+    argument = argument_of()
+    expected = value_of(create(argument))
+
+    argument = argument_of()
+    references = sys.getrefcount(argument)
+    created = create(argument)
+    assert sys.getrefcount(argument) == references + 1
+
+    del argument
+    assert value_of(created) == expected
+
+
 def test_stream_slice_lifetime():
     content = bytes(range(256))
     stream = lief.VectorStream.from_bytes(content)
@@ -422,6 +504,33 @@ def test_comdat_info_lifetime():
     del coff, section
     assert info is not None
     assert info.symbol.name == expected
+
+
+@pytest.mark.parametrize(
+    "find",
+    [
+        pytest.param(lambda s, x: s.find_crt_subject(x.subject), id="subject"),
+        pytest.param(
+            lambda s, x: s.find_crt_subject(x.subject, list(x.serial_number)),
+            id="subject-serial_number",
+        ),
+        pytest.param(lambda s, x: s.find_crt_issuer(x.issuer), id="issuer"),
+        pytest.param(
+            lambda s, x: s.find_crt_issuer(x.issuer, list(x.serial_number)),
+            id="issuer-serial_number",
+        ),
+    ],
+)
+def test_found_certificate_lifetime(find):
+    expected = _signature().certificates[0]
+    signature = _signature()
+
+    references = sys.getrefcount(signature)
+    certificate = find(signature, expected)
+    assert sys.getrefcount(signature) == references + 1
+
+    del signature
+    assert certificate.subject == expected.subject
 
 
 def test_readinto_buffer_lifetime():

@@ -51,7 +51,7 @@ void create<Header>(nb::module_& m) {
             }
             return v[i];
           },
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       )
 
       .def("__len__", [](Header::it_key_values_t& v) { return v.size(); })
@@ -71,7 +71,7 @@ void create<Header>(nb::module_& m) {
             ++v;
             return value;
           },
-          nb::rv_policy::reference_internal
+          nb::keep_alive<0, 1>()
       );
 
   hdr.def(nb::init<>())

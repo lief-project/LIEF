@@ -221,7 +221,7 @@ void create<dsc::DyldSharedCache>(nb::module_& m) {
           R"doc(
           Return the principal dyld shared cache in the case of multiple subcaches
           )doc"_doc,
-          nb::keep_alive<1, 0>()
+          nb::keep_alive<0, 1>()
       )
 
       .def("find_subcache", &DyldSharedCache::find_subcache,
@@ -229,7 +229,7 @@ void create<dsc::DyldSharedCache>(nb::module_& m) {
            Try to find the DyldSharedCache associated with the filename given
            in the first parameter.
            )doc"_doc,
-           "filename"_a, nb::keep_alive<1, 0>())
+           "filename"_a, nb::keep_alive<0, 1>())
 
       .def(
           "va_to_offset",

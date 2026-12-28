@@ -88,9 +88,10 @@ void create<Builder>(nb::module_& m) {
               one version
               )doc"_doc);
 
-  builder.def(nb::init<Binary&>(), "elf"_a)
+  builder.def(nb::init<Binary&>(), "elf"_a, nb::keep_alive<1, 2>())
 
-      .def(nb::init<Binary&, const Builder::config_t&>(), "elf"_a, "config"_a)
+      .def(nb::init<Binary&, const Builder::config_t&>(), "elf"_a, "config"_a,
+           nb::keep_alive<1, 2>())
 
       .def(
           "build",

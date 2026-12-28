@@ -155,7 +155,7 @@ void create<Signature>(nb::module_& m) {
           nb::overload_cast<std::string_view>(&Signature::find_crt_subject,
                                               nb::const_),
           "Find the :class:`~lief.PE.x509` certificate according to its subject"_doc,
-          nb::rv_policy::reference, "subject"_a
+          nb::rv_policy::reference_internal, "subject"_a
       )
 
       .def(
@@ -164,7 +164,7 @@ void create<Signature>(nb::module_& m) {
               &Signature::find_crt_subject, nb::const_
           ),
           "Find the :class:`~lief.PE.x509` certificate according to its subject **AND** its serial number"_doc,
-          nb::rv_policy::reference, "subject"_a, "serialno"_a
+          nb::rv_policy::reference_internal, "subject"_a, "serialno"_a
       )
 
       .def(
@@ -172,7 +172,7 @@ void create<Signature>(nb::module_& m) {
           nb::overload_cast<std::string_view>(&Signature::find_crt_issuer,
                                               nb::const_),
           "Find the :class:`~lief.PE.x509` certificate according to its issuer"_doc,
-          nb::rv_policy::reference, "issuer"_a
+          nb::rv_policy::reference_internal, "issuer"_a
       )
 
       .def(
@@ -181,7 +181,7 @@ void create<Signature>(nb::module_& m) {
               &Signature::find_crt_issuer, nb::const_
           ),
           "Find the :class:`~lief.PE.x509` certificate according to its issuer **AND** its serial number"_doc,
-          nb::rv_policy::reference, "issuer"_a, "serialno"_a
+          nb::rv_policy::reference_internal, "issuer"_a, "serialno"_a
       )
 
       .def(
