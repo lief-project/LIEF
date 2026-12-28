@@ -94,7 +94,11 @@ void Field::accept(Visitor& visitor) const {
 
 
 std::ostream& operator<<(std::ostream& os, const Field& field) {
-  std::string pretty_cls_name{field.cls()->fullname()};
+  std::string pretty_cls_name;
+  if (const Class* cls = field.cls()) {
+    pretty_cls_name = cls->fullname();
+  }
+
   if (!pretty_cls_name.empty()) {
     pretty_cls_name = pretty_cls_name.substr(1, pretty_cls_name.size() - 2);
     std::replace(pretty_cls_name.begin(), pretty_cls_name.end(), '/', '.');
@@ -111,7 +115,10 @@ std::ostream& operator<<(std::ostream& os, const Field& field) {
   if (!flags_str.empty()) {
     os << flags_str << " ";
   }
-  os << field.type() << " " << pretty_cls_name << "->" << field.name();
+  if (const Type* t = field.type()) {
+    os << *t << " ";
+  }
+  os << pretty_cls_name << "->" << field.name();
 
   return os;
 }
