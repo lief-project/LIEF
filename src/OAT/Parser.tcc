@@ -450,7 +450,7 @@ void Parser::parse_oat_classes() {
       const DEX::Class* cls = dex_file.get_class(class_idx);
       if (cls == nullptr) {
         LIEF_ERR("Class not found at index #{}", class_idx);
-        continue;
+        break;
       }
       if (cls->index() >= classes_offsets.size()) {
         LIEF_WARN("Invalid class index");

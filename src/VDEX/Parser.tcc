@@ -146,7 +146,7 @@ void Parser::parse_quickening_info<details::VDEX6>() {
       DEX::Class* cls = dex_file.get_class(i);
       if (cls == nullptr) {
         LIEF_WARN("Null class reference");
-        continue;
+        break;
       }
       for (DEX::Method& method : cls->methods()) {
 
