@@ -17,7 +17,6 @@
 #include "pyLIEF.hpp"
 #include "typing.hpp"
 
-#include <optional>
 #include <string>
 
 #include <nanobind/nanobind.h>
@@ -30,7 +29,7 @@ struct StrOrPath : public nanobind::object {
 
   NB_OBJECT_DEFAULT(StrOrPath, object, "Union[str, os.PathLike]", check)
 
-  std::optional<std::string> to_string();
+  std::string to_string() const;
 
   static bool check(handle h) {
     PyObject* buf = PyOS_FSPath(h.ptr());

@@ -76,7 +76,7 @@ void create<Module>(nb::module_& m) {
   m.def(
       "dlopen",
       [](LIEF::py::typing::StrOrPath name) {
-        return Linux::dlopen(*name.to_string());
+        return Linux::dlopen(name.to_string());
       },
       "Load the library with the given path or name."_doc, "name"_a
   );

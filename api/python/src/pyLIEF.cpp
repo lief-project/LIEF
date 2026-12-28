@@ -19,7 +19,7 @@
 #include <nanobind/stl/string_view.h>
 #include <spdlog/logger.h>
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/extra/memoryview.hpp>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
@@ -175,7 +175,8 @@ void init_logger(nb::module_& m) {
               "Get current logging level");
 
   logging.def(
-      "set_path", [](nb::PathLike path) { logging::set_path(path); },
+      "set_path",
+      [](typing::StrOrPath path) { logging::set_path(path.to_string()); },
       "Change the logger as a file-base logging and set its path"_doc, "path"_a
   );
 

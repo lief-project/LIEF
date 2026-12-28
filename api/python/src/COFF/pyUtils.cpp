@@ -16,7 +16,7 @@
 
 #include "LIEF/COFF/utils.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -24,7 +24,8 @@ namespace LIEF::COFF::py {
 
 void init_utils(nb::module_&) {
   lief_mod->def(
-      "is_coff", [](nb::PathLike path) { return is_coff(path.to_string()); },
+      "is_coff",
+      [](LIEF::py::typing::StrOrPath path) { return is_coff(path.to_string()); },
       "Check if the given file is a COFF"_doc, "file"_a
   );
 }

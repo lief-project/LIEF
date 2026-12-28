@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "PE/pyPE.hpp"
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 
@@ -74,8 +75,13 @@ void create<ResourceIcon>(nb::module_& m) {
                    nb::overload_cast<>(&ResourceIcon::pixels, nb::const_),
                    nb::overload_cast<std::vector<uint8_t>>(&ResourceIcon::pixels))
 
-      .def("save", &ResourceIcon::save, "Save the icon to the given filepath"_doc,
-           "filepath"_a)
+      .def(
+          "save",
+          [](const ResourceIcon& self, LIEF::py::typing::StrOrPath filepath) {
+            self.save(filepath.to_string());
+          },
+          "Save the icon to the given filepath"_doc, "filepath"_a
+      )
 
       .def(
           "serialize",

@@ -23,7 +23,7 @@
 
 #include "LIEF/PE/signature/OIDToString.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -58,7 +58,7 @@ void init_utils(nb::module_& m) {
 
 
   lief_mod->def(
-      "is_pe", [](nb::PathLike path) { return is_pe(path.to_string()); },
+      "is_pe", [](typing::StrOrPath path) { return is_pe(path.to_string()); },
       "Check if the given file is a ``PE``"_doc, "file"_a
   );
 
@@ -67,7 +67,7 @@ void init_utils(nb::module_& m) {
 
   m.def(
       "get_type",
-      [](nb::PathLike file) {
+      [](typing::StrOrPath file) {
         return error_or(
             static_cast<result<PE_TYPE> (*)(std::string_view)>(&get_type),
             file.to_string()

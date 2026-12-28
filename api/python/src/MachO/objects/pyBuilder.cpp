@@ -20,6 +20,7 @@
 #include "LIEF/MachO/Builder.hpp"
 #include "LIEF/MachO/FatBinary.hpp"
 
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 
 namespace LIEF::MachO::py {
@@ -45,10 +46,10 @@ void create<Builder>(nb::module_& m) {
   builder
       .def_static(
           "write",
-          [](Binary& bin, const std::string& out) {
+          [](Binary& bin, typing::StrOrPath out) {
             auto target =
                 nb::overload_cast<Binary&, const std::string&>(&Builder::write);
-            return error_or(target, bin, out);
+            return error_or(target, bin, out.to_string());
           },
           R"delim(
           )delim",
@@ -56,12 +57,12 @@ void create<Builder>(nb::module_& m) {
       )
       .def_static(
           "write",
-          [](Binary& bin, const std::string& out, Builder::config_t config) {
+          [](Binary& bin, typing::StrOrPath out, Builder::config_t config) {
             auto target =
                 nb::overload_cast<Binary&, const std::string&, Builder::config_t>(
                     &Builder::write
                 );
-            return error_or(target, bin, out, config);
+            return error_or(target, bin, out.to_string(), config);
           },
           R"delim(
           )delim",
@@ -69,10 +70,10 @@ void create<Builder>(nb::module_& m) {
       )
       .def_static(
           "write",
-          [](FatBinary& fat, const std::string& out) {
+          [](FatBinary& fat, typing::StrOrPath out) {
             auto target =
                 nb::overload_cast<FatBinary&, const std::string&>(&Builder::write);
-            return error_or(target, fat, out);
+            return error_or(target, fat, out.to_string());
           },
           R"delim(
           )delim",
@@ -80,10 +81,10 @@ void create<Builder>(nb::module_& m) {
       )
       .def_static(
           "write",
-          [](FatBinary& fat, const std::string& out, Builder::config_t config) {
+          [](FatBinary& fat, typing::StrOrPath out, Builder::config_t config) {
             auto target = nb::overload_cast<FatBinary&, const std::string&,
                                             Builder::config_t>(&Builder::write);
-            return error_or(target, fat, out, config);
+            return error_or(target, fat, out.to_string(), config);
           },
           R"delim(
           )delim",

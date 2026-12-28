@@ -13,30 +13,15 @@
  * limitations under the License.
  */
 #include "typing/StrOrPath.hpp"
+#include "pyutils.hpp"
 
 namespace LIEF::py::typing {
 
-std::optional<std::string> StrOrPath::to_string() {
-  PyObject* buf = PyOS_FSPath(this->ptr());
-  if (!buf) {
-    PyErr_Clear();
-    return std::nullopt;
+std::string StrOrPath::to_string() const {
+  auto path_str = path_to_str(*this);
+  if (!path_str) {
+    throw nb::value_error("invalid path");
   }
-
-  PyObject* native = nullptr;
-  std::string path_str;
-  if (PyUnicode_FSConverter(buf, &native) != 0) {
-    if (char* c_str = PyBytes_AsString(native)) {
-      path_str = c_str;
-    }
-  }
-  Py_XDECREF(native);
-  Py_DECREF(buf);
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    return std::nullopt;
-  }
-
-  return path_str;
+  return *path_str;
 }
 }

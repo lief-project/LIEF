@@ -23,6 +23,7 @@
 #include "DEX/pyDEX.hpp"
 #include "pyIterator.hpp"
 
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
 #include <nanobind/stl/unique_ptr.h>
@@ -100,9 +101,17 @@ void create<File>(nb::module_& m) {
 
       .def_prop_ro("dex2dex_json_info", &File::dex2dex_json_info)
 
-      .def("save", &File::save,
-           "Save the **original** file into the file given in first parameter"_doc,
-           "output"_a = "", "deoptimize"_a = true)
+      .def(
+          "save",
+          [](const File& self, typing::StrOrPath output, bool deoptimize) {
+            const std::string path = self.save(output.to_string(), deoptimize);
+            return nb::steal<nb::str>(
+                PyUnicode_DecodeFSDefaultAndSize(path.data(), path.size())
+            );
+          },
+          "Save the **original** file into the file given in first parameter"_doc,
+          "output"_a = "", "deoptimize"_a = true
+      )
 
       .LIEF_DEFAULT_STR(File);
 }

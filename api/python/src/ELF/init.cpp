@@ -17,7 +17,7 @@
 #include "ELF/pyELF.hpp"
 #include "pySafeString.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/pair.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -108,7 +108,8 @@ void init_objects(nb::module_& m) {
 
 inline void init_utils(nb::module_& m) {
   lief_mod->def(
-      "is_elf", [](nb::PathLike path) { return is_elf(path.to_string()); },
+      "is_elf",
+      [](LIEF::py::typing::StrOrPath path) { return is_elf(path.to_string()); },
       "Check if the given file is an ``ELF``", "filename"_a
   );
 

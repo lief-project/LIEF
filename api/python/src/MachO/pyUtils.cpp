@@ -18,7 +18,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 
 #include "LIEF/MachO/Binary.hpp"
 #include "LIEF/MachO/FatBinary.hpp"
@@ -28,7 +28,8 @@ namespace LIEF::MachO::py {
 
 void init_utils(nb::module_& m) {
   lief_mod->def(
-      "is_macho", [](nb::PathLike path) { return is_macho(path.to_string()); },
+      "is_macho",
+      [](LIEF::py::typing::StrOrPath path) { return is_macho(path.to_string()); },
       "Check if the given file is a ``MachO`` (from filename)"_doc, "filename"_a
   );
 
@@ -37,12 +38,14 @@ void init_utils(nb::module_& m) {
                 "Check if the given raw data is a ``MachO``"_doc, "raw"_a);
 
   m.def(
-      "is_fat", [](nb::PathLike path) { return is_fat(path.to_string()); },
+      "is_fat",
+      [](LIEF::py::typing::StrOrPath path) { return is_fat(path.to_string()); },
       "Check if the given Mach-O is fat"_doc, "file"_a
   );
 
   m.def(
-      "is_64", [](nb::PathLike path) { return is_64(path.to_string()); },
+      "is_64",
+      [](LIEF::py::typing::StrOrPath path) { return is_64(path.to_string()); },
       "Check if the given Mach-O is 64-bits"_doc, "file"_a
   );
 

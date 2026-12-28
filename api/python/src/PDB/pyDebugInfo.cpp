@@ -16,7 +16,7 @@
 #include "LIEF/PDB/DebugInfo.hpp"
 #include "PDB/pyPDB.hpp"
 
-#include <nanobind/extra/stl/pathlike.h>
+#include "typing/StrOrPath.hpp"
 #include <nanobind/make_iterator.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
@@ -45,7 +45,7 @@ void create<pdb::DebugInfo>(nb::module_& m) {
 
       .def_static(
           "from_file",
-          [](nb::PathLike path) {
+          [](LIEF::py::typing::StrOrPath path) {
             return pdb::DebugInfo::from_file(path.to_string());
           },
           R"doc(

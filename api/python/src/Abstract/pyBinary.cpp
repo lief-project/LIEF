@@ -24,8 +24,8 @@
 #include "pyIterator.hpp"
 #include "pyLIEF.hpp"
 #include "pySafeString.hpp"
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/stl/lief_span.h"
-#include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 
 #include "LIEF/Abstract/Binary.hpp"
@@ -451,7 +451,7 @@ void create<Binary>(nb::module_& m) {
 
       .def(
           "load_debug_info",
-          [](Binary& self, const nb::PathLike& pathlike) {
+          [](Binary& self, const typing::StrOrPath& pathlike) {
             return self.load_debug_info(pathlike.to_string());
           },
           "path"_a, nb::lock_self(), nb::rv_policy::reference_internal,

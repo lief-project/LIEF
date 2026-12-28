@@ -1,11 +1,20 @@
 import io
+import os
 import sys
 from pathlib import Path
 
 import lief
 import pytest
 
-from utils import get_sample, parse_coff, parse_elf, parse_macho, parse_oat, parse_pe
+from utils import (
+    get_sample,
+    is_linux,
+    parse_coff,
+    parse_elf,
+    parse_macho,
+    parse_oat,
+    parse_pe,
+)
 
 
 def _avast() -> lief.PE.Binary:
@@ -39,6 +48,12 @@ def _signature() -> lief.PE.Signature:
     signature = lief.PE.Signature.parse(list(pe.signatures[0].raw_der))
     assert isinstance(signature, lief.PE.Signature)
     return signature
+
+
+def _save_dex(path: str | Path) -> None:
+    dex = _kik()
+    assert dex is not None
+    dex.save(path)
 
 
 def test_one_liner():
@@ -531,6 +546,52 @@ def test_found_certificate_lifetime(find):
 
     del signature
     assert certificate.subject == expected.subject
+
+
+@pytest.mark.parametrize("path_type", [str, Path])
+@pytest.mark.parametrize(
+    "use",
+    [
+        pytest.param(lief.FileStream.from_file, id="FileStream"),
+        pytest.param(lief.VectorStream.from_file, id="VectorStream"),
+        pytest.param(lief.is_elf, id="is_elf"),
+        pytest.param(lambda path: _console().write(path), id="write"),
+        pytest.param(
+            lambda path: lief.PE.Builder(_console(), lief.PE.Builder.config_t()).write(
+                path
+            ),
+            id="PE.Builder",
+        ),
+        pytest.param(
+            lambda path: lief.ELF.Builder(
+                parse_elf("ELF/ELF64_x86-64_binary_ls.bin")
+            ).write(path),
+            id="ELF.Builder",
+        ),
+        pytest.param(
+            lambda path: lief.MachO.Builder.write(_ls(), path), id="MachO.Builder"
+        ),
+        pytest.param(_save_dex, id="DEX.File.save"),
+    ],
+)
+def test_path_null_byte(use, path_type, tmp_path: Path):
+    with pytest.raises(ValueError):
+        use(path_type(tmp_path / "library.dll\0.txt"))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(not is_linux(), reason="Not a valid name on this system")
+def test_path_not_utf8(tmp_path: Path):
+    path = os.fsdecode(os.fsencode(tmp_path) + b"/\xe9.exe")
+    _console().write(path)
+
+    assert os.listdir(os.fsencode(tmp_path)) == [b"\xe9.exe"]
+    assert lief.is_pe(path)
+    assert not isinstance(lief.FileStream.from_file(path), lief.lief_errors)
+
+    dex = _kik()
+    assert dex is not None
+    assert dex.save(path) == path
 
 
 def test_readinto_buffer_lifetime():

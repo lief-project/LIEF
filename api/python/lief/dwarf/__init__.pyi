@@ -14,7 +14,7 @@ from lief.dwarf import (
 
 from typing import TypeAlias
 
-def load(path: Union[str | os.PathLike]) -> Optional[DebugInfo]: ...
+def load(path: Union[str, os.PathLike]) -> Optional[DebugInfo]: ...
 
 class Scope:
     class TYPE(enum.Enum):
@@ -456,7 +456,7 @@ class Editor:
 
     def create_compilation_unit(self) -> Optional[editor.CompilationUnit]: ...
 
-    def write(self, output: Union[str | os.PathLike]) -> None: ...
+    def write(self, output: Union[str, os.PathLike]) -> None: ...
 
 class LexicalBlock:
     @property

@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -106,10 +107,14 @@ void create<Builder>(nb::module_& m) {
       .def_prop_ro("config", &Builder::config, "Configuration of the builder"_doc,
                    nb::rv_policy::reference_internal)
 
-      .def("write",
-           nb::overload_cast<const std::string&>(&Builder::write, nb::const_),
-           "Write the build result into the ``output`` file"_doc, "output"_a,
-           nb::lock_self())
+      .def(
+          "write",
+          [](const Builder& self, LIEF::py::typing::StrOrPath output) {
+            self.write(output.to_string());
+          },
+          "Write the build result into the ``output`` file"_doc, "output"_a,
+          nb::lock_self()
+      )
 
       .def("get_build", &Builder::get_build,
            "Return the build result as a ``list`` of bytes"_doc, nb::lock_self(),

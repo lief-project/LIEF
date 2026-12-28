@@ -31,7 +31,7 @@ void create<VectorStream>(nb::module_& m) {
       .def_static(
           "from_file",
           [](typing::StrOrPath path) {
-            return VectorStream::from_file(*path.to_string());
+            return VectorStream::from_file(path.to_string());
           },
           "path"_a
       )

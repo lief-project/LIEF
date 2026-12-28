@@ -1,5 +1,6 @@
 from collections.abc import Iterator, Mapping
 import enum
+import os
 from typing import Any, Final, Optional, Union, overload
 
 import lief
@@ -104,7 +105,7 @@ class Module:
     def dump(self) -> bytes: ...
 
     @overload
-    def dump(self, filepath: str) -> bytes: ...
+    def dump(self, filepath: Union[str, os.PathLike]) -> bytes: ...
 
     def __str__(self) -> str: ...
 

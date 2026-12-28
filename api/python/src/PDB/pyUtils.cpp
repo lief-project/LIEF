@@ -15,14 +15,15 @@
 #include "LIEF/PDB/utils.hpp"
 #include "pyLIEF.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 
 namespace LIEF::pdb::py {
 
 void init_utils(nb::module_&) {
   lief_mod->def(
-      "is_pdb", [](nb::PathLike path) { return is_pdb(path.to_string()); },
+      "is_pdb",
+      [](LIEF::py::typing::StrOrPath path) { return is_pdb(path.to_string()); },
       "Check if the given file is a ``PDB``"_doc, "file"_a
   );
 }

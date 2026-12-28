@@ -75,7 +75,7 @@ void create<Module>(nb::module_& m) {
   m.def(
       "dlopen",
       [](LIEF::py::typing::StrOrPath name) {
-        return windows::dlopen(*name.to_string());
+        return windows::dlopen(name.to_string());
       },
       "Load the windows library with the given path or name."_doc, "name"_a
   );

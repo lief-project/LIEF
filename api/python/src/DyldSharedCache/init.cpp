@@ -16,7 +16,7 @@
 #include "DyldSharedCache/pyDyldSharedCache.hpp"
 #include "LIEF/DyldSharedCache/caching.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
 
@@ -64,7 +64,10 @@ void init(nb::module_& m) {
   );
 
   mod.def(
-      "enable_cache", [](nb::PathLike path) { return enable_cache(path); },
+      "enable_cache",
+      [](LIEF::py::typing::StrOrPath path) {
+        return enable_cache(path.to_string());
+      },
       R"doc(
       Same behavior as the other :meth:`~.enable_cache` function but using a
       user-provided cache directory instead of an inferred one.

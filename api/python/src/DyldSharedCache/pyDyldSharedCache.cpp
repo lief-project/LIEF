@@ -15,7 +15,7 @@
 #include "DyldSharedCache/pyDyldSharedCache.hpp"
 #include "LIEF/DyldSharedCache/DyldSharedCache.hpp"
 
-#include <nanobind/extra/stl/pathlike.h>
+#include "typing/StrOrPath.hpp"
 #include <nanobind/make_iterator.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
@@ -312,7 +312,9 @@ void create<dsc::DyldSharedCache>(nb::module_& m) {
 
   m.def(
       "load",
-      [](nb::PathLike path, const std::string& arch) { return load(path, arch); },
+      [](LIEF::py::typing::StrOrPath path, const std::string& arch) {
+        return load(path.to_string(), arch);
+      },
       R"doc(
       Load a shared cache from a single file or from a directory specified
       by the ``path`` parameter.

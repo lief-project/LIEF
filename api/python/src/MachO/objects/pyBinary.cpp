@@ -15,9 +15,9 @@
 #include <string_view>
 #include <sstream>
 
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/random_access_iterator.hpp"
 #include "nanobind/extra/stl/lief_span.h"
-#include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
@@ -616,15 +616,18 @@ void create<Binary>(nb::module_& m) {
 
       .def(
           "write",
-          [](Binary& self, nb::PathLike path) { return self.write(path); },
+          [](Binary& self, typing::StrOrPath path) {
+            return self.write(path.to_string());
+          },
           "Rebuild the binary and write its content in the file given in the first parameter"_doc,
           "output"_a, nb::lock_self(), nb::rv_policy::reference_internal
       )
 
       .def(
           "write",
-          [](Binary& self, nb::PathLike path, const Builder::config_t& config) {
-            return self.write(path, config);
+          [](Binary& self, typing::StrOrPath path,
+             const Builder::config_t& config) {
+            return self.write(path.to_string(), config);
           },
           R"doc(
           Rebuild the binary and write its content in the file given in the first parameter.

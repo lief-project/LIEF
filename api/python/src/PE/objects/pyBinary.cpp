@@ -33,8 +33,8 @@
 #include "pyErr.hpp"
 #include "pyIterator.hpp"
 #include "pyutils.hpp"
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/stl/lief_span.h"
-#include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 
 #include <nanobind/stl/string.h>
@@ -532,15 +532,19 @@ void create<Binary>(nb::module_& m) {
                    "True if this binary is a Windows kernel driver"_doc)
 
       .def(
-          "write", [](Binary& self, nb::PathLike path) { self.write(path); },
+          "write",
+          [](Binary& self, typing::StrOrPath path) {
+            self.write(path.to_string());
+          },
           "Build the binary and write the result in the given ``output`` file"_doc,
           "output_path"_a, nb::lock_self()
       )
 
       .def(
           "write",
-          [](Binary& self, nb::PathLike path, const Builder::config_t& config) {
-            self.write(path, config);
+          [](Binary& self, typing::StrOrPath path,
+             const Builder::config_t& config) {
+            self.write(path.to_string(), config);
           },
           "Build the binary with the given config and write the result in the given ``output`` file"_doc,
           "output_path"_a, "config"_a, nb::lock_self()

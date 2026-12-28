@@ -17,7 +17,7 @@
 
 #include "LIEF/DyldSharedCache/utils.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -26,7 +26,9 @@ namespace LIEF::dsc::py {
 void init_utils(nb::module_&) {
   lief_mod->def(
       "is_shared_cache",
-      [](nb::PathLike path) { return is_shared_cache(path.to_string()); },
+      [](LIEF::py::typing::StrOrPath path) {
+        return is_shared_cache(path.to_string());
+      },
       "Check if the given file is a dyld shared cache"_doc, "file"_a
   );
 }

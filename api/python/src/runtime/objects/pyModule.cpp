@@ -16,6 +16,7 @@
 #include "LIEF/runtime/Module.hpp"
 #include "runtime/pyRuntime.hpp"
 
+#include "typing/StrOrPath.hpp"
 #include "nanobind/utils.hpp"
 #include <nanobind/make_iterator.h>
 #include <nanobind/stl/string.h>
@@ -51,8 +52,8 @@ void create<Module>(nb::module_& m) {
       )
       .def(
           "dump",
-          [](const Module& self, const std::string& filepath) {
-            return nb::to_bytes(self.dump(filepath));
+          [](const Module& self, LIEF::py::typing::StrOrPath filepath) {
+            return nb::to_bytes(self.dump(filepath.to_string()));
           },
           "Same as :meth:`dump` but also write the content into the file given in "
           "parameter"_doc,

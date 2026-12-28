@@ -18,13 +18,13 @@
 #include "LIEF/PE/Builder.hpp"
 #include "pyErr.hpp"
 
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/stl/lief_span.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/function.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <sstream>
-#include <string>
 
 namespace LIEF::PE::py {
 
@@ -122,12 +122,14 @@ void create<Builder>(nb::module_& m) {
           "Perform the build process"_doc, nb::lock_self()
       )
 
-      .def("write",
-           static_cast<void (Builder::*)(const std::string&) const>(
-               &Builder::write
-           ),
-           "Write the build result into the ``output`` file"_doc, "output"_a,
-           nb::lock_self())
+      .def(
+          "write",
+          [](const Builder& self, typing::StrOrPath output) {
+            self.write(output.to_string());
+          },
+          "Write the build result into the ``output`` file"_doc, "output"_a,
+          nb::lock_self()
+      )
 
       .def(
           "raw_bytes",

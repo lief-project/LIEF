@@ -20,7 +20,7 @@
 #include "LIEF/DWARF/Location.hpp"
 #include "LIEF/DWARF/Variable.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
 
@@ -29,7 +29,8 @@ void init(nb::module_& m) {
   nb::module_ dwarf = m.def_submodule("dwarf");
 
   dwarf.def(
-      "load", [](nb::PathLike path) { return load(path.to_string()); },
+      "load",
+      [](LIEF::py::typing::StrOrPath path) { return load(path.to_string()); },
       "Load the DWARF from the given path"_doc, "path"_a
   );
 

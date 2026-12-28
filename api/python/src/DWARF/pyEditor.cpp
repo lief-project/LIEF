@@ -18,7 +18,7 @@
 
 #include "DWARF/pyDwarf.hpp"
 
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
 
@@ -60,7 +60,7 @@ void create<dw::Editor>(nb::module_& m) {
            nb::keep_alive<0, 1>())
       .def(
           "write",
-          [](dw::Editor& self, nb::PathLike path) {
+          [](dw::Editor& self, LIEF::py::typing::StrOrPath path) {
             self.write(path.to_string());
           },
           "Write the DWARF file to the specified output"_doc, "output"_a,

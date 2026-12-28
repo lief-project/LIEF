@@ -12,8 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "typing/StrOrPath.hpp"
 #include "nanobind/extra/stl/lief_span.h"
-#include "nanobind/extra/stl/pathlike.h"
 #include "nanobind/utils.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
@@ -93,7 +93,7 @@ void create<Signature>(nb::module_& m) {
   signature
       .def_static(
           "parse",
-          [](nb::PathLike path) -> std::unique_ptr<Signature> {
+          [](typing::StrOrPath path) -> std::unique_ptr<Signature> {
             auto sig = SignatureParser::parse(path.to_string());
             if (!sig) {
               return nullptr;

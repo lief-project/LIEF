@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "nanobind/extra/stl/pathlike.h"
+#include "typing/StrOrPath.hpp"
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/unique_ptr.h>
 #include <nanobind/stl/vector.h>
@@ -99,7 +99,10 @@ void create<FatBinary>(nb::module_& m) {
       )
 
       .def(
-          "write", [](FatBinary& fat, nb::PathLike path) { fat.write(path); },
+          "write",
+          [](FatBinary& fat, typing::StrOrPath path) {
+            fat.write(path.to_string());
+          },
           "Build a Mach-O universal binary"_doc, "filename"_a, nb::lock_self()
       )
 
