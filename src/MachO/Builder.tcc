@@ -558,6 +558,8 @@ template<class T>
 ok_error_t Builder::build(DyldInfo& dyld_info) {
   LIEF_DEBUG("Build '{}'", to_string(dyld_info.command()));
 
+  dyld_info.binary_ = binary_;
+
   // WARNING: Force update of the relocation cache used by the following functions
   // TODO(romain): This looks like a hack
   binary_->relocations();

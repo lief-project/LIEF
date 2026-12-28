@@ -1005,6 +1005,37 @@ def test_shift_object_file():
     assert {s.name: bytes(s.content) for s in new.sections} == sections
 
 
+def test_add_dyld_info():
+    macho = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert macho is not None
+
+    other = parse_macho("MachO/MachO64_x86-64_binary_id.bin").at(0)
+    assert other is not None
+
+    dyld_info = macho.dyld_info
+    assert dyld_info is not None
+
+    rebases = bytes(dyld_info.rebase_opcodes)
+    assert len(rebases) > 0
+
+    other_dyld_info = other.dyld_info
+    assert other_dyld_info is not None
+
+    assert macho.remove(dyld_info)
+    assert macho.add(other_dyld_info) is not None
+
+    fat = lief.MachO.parse(macho.write_to_bytes())
+    assert fat is not None
+
+    new = fat.at(0)
+    assert new is not None
+
+    new_dyld_info = new.dyld_info
+    assert new_dyld_info is not None
+
+    assert bytes(new_dyld_info.rebase_opcodes) == rebases
+
+
 def test_write_uuid_without_data():
     """The UUID must not be written out of the bounds of the data of its command"""
     _run(
