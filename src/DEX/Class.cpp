@@ -84,6 +84,9 @@ std::string Class::package_name() const {
 }
 
 std::string Class::name() const {
+  if (fullname_.size() < 2) {
+    return "";
+  }
   size_t pos = fullname_.find_last_of('/');
   if (pos == std::string::npos) {
     return fullname_.substr(1, fullname_.size() - 2);
