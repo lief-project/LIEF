@@ -59,12 +59,6 @@ class LIEF_API Location {
   explicit Location(Type ty) :
     type(ty) {}
 
-  Location(const Location&) = default;
-  Location& operator=(const Location&) = default;
-
-  Location(Location&&) noexcept = default;
-  Location& operator=(Location&&) noexcept = default;
-
   virtual ~Location();
 
   template<class T>
@@ -84,6 +78,13 @@ class LIEF_API Location {
   }
 
   Type type = Type::UNKNOWN;
+
+  protected:
+  Location(Location&&) noexcept = default;
+  Location& operator=(Location&&) noexcept = default;
+
+  Location(const Location&) = default;
+  Location& operator=(const Location&) = default;
 };
 
 /// The value is associated to a register (e.g. `DW_OP_reg5`)
