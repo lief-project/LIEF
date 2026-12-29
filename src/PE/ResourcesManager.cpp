@@ -415,7 +415,11 @@ void ResourcesManager::change_icon(const ResourceIcon& original,
 ResourcesManager::it_const_dialogs ResourcesManager::dialogs() const {
   static std::mutex DIALOG_CACHE_MU;
   std::scoped_lock lock(DIALOG_CACHE_MU);
+
+  // TODO(romain): We need to find a cleaner way to address this warning
+  // NOLINTNEXTLINE(clang-taidy-avoid-mutable-cache-reassignment)
   dialogs_.clear();
+
   const ResourceNode* dialog_node = get_node_type(TYPE::DIALOG);
   if (dialog_node == nullptr) {
     return dialogs_;
