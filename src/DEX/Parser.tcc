@@ -302,9 +302,12 @@ void Parser::parse_prototypes() {
         stream_->can_read<uint32_t>(item.parameters_off))
     {
       ScopedStream scoped(*stream_, item.parameters_off);
-      const size_t nb_params = *scoped->read<uint32_t>();
+      const auto nb_params = scoped->read<uint32_t>();
+      if (!nb_params) {
+        break;
+      }
 
-      for (size_t i = 0; i < nb_params; ++i) {
+      for (size_t i = 0; i < *nb_params; ++i) {
         const auto type_idx = scoped->read<uint16_t>();
         if (!type_idx) {
           break;
