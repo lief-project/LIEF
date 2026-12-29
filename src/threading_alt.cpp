@@ -12,11 +12,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "threading_alt.h"
-
-#include <condition_variable>
 #include <mbedtls/threading.h>
-#include <mutex>
+
+#if defined(MBEDTLS_THREADING_ALT)
+  #include <condition_variable>
+  #include <mutex>
 
 inline auto* get_mu(mbedtls_platform_mutex_t* mu) {
   return reinterpret_cast<std::mutex*>(mu->mutex);
@@ -27,7 +27,6 @@ inline auto* get_cv(mbedtls_platform_condition_variable_t* cv) {
 }
 
 void mbedtls_init_threading_alt() {
-#if defined(MBEDTLS_THREADING_ALT)
   mbedtls_threading_set_alt(
       /*mutex_init=*/
       [](mbedtls_platform_mutex_t* ctx) -> int {
@@ -93,5 +92,5 @@ void mbedtls_init_threading_alt() {
         return 0;
       }
   );
-#endif
 }
+#endif

@@ -567,6 +567,25 @@ fn test_pkcs9_tstinfo() {
 }
 
 #[test]
+fn test_concurrent_signature_parsing() {
+    const THREADS: usize = 4;
+    let path = utils::get_pe_sample("PE32_x86-64_binary_self-signed.exe").unwrap();
+    let start = std::sync::Barrier::new(THREADS);
+    std::thread::scope(|scope| {
+        for _ in 0..THREADS {
+            scope.spawn(|| {
+                start.wait();
+                for _ in 0..32 {
+                    let pe = lief::pe::Binary::parse(&path).unwrap();
+                    let sig = pe.signatures().next().unwrap();
+                    assert_eq!(sig.certificates().count(), 2);
+                }
+            });
+        }
+    });
+}
+
+#[test]
 fn test_x509_is_trusted_by() {
     use signature::CertVerificationFlags as Flags;
 

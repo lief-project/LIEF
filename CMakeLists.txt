@@ -132,9 +132,8 @@ if(NOT LIEF_OPT_MBEDTLS_EXTERNAL)
                              ${MBEDTLS_INCLUDE_DIRS}
                             "${MBEDTLS_SOURCE_DIR}/library"
   )
-  if (LIEF_PYTHON_FREE_THREADED)
+  if (LIEF_RUST_API OR LIEF_PYTHON_FREE_THREADED)
     target_compile_definitions(LIB_LIEF PRIVATE
-      # these must be set at LIB_LIEF compile time to be forwarded to MbedTLS
       -DMBEDTLS_THREADING_C
       -DMBEDTLS_THREADING_ALT
     )
@@ -147,9 +146,9 @@ else()
   find_package(MbedTLS 4.2.0 EXACT REQUIRED)
   target_link_libraries(LIB_LIEF PRIVATE
                         MbedTLS::tfpsacrypto MbedTLS::mbedx509)
-  if (LIEF_PYTHON_FREE_THREADED)
-    message(WARNING "Python free-threading requires the external MbedTLS to have \
-      been built with threading support. LIEF cannot enforce this.")
+  if (LIEF_RUST_API OR LIEF_PYTHON_FREE_THREADED)
+    message(WARNING "Rust and free-threaded Python bindings require the external "
+                    "MbedTLS to be built with threading support. LIEF cannot enforce this.")
   endif()
 endif()
 

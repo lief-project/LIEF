@@ -15,9 +15,9 @@
 #include <cstdlib>
 
 #include "logging.hpp"
+#include "mbedtls/threading.h"
 #include "mbedtls_init.hpp"
 #include "psa/crypto.h"
-#include "threading_alt.h"
 
 #if defined(MBEDTLS_THREADING_C)
   #if defined(MBEDTLS_SELF_TEST)
@@ -32,7 +32,10 @@
 namespace LIEF {
 void mbedtls_init() {
   [[maybe_unused]] static bool INITIALIZED = [] {
+#if defined(MBEDTLS_THREADING_ALT)
     mbedtls_init_threading_alt();
+    std::atexit(mbedtls_threading_free_alt);
+#endif
     if (psa_status_t status = psa_crypto_init(); status != PSA_SUCCESS) {
       LIEF_WARN("psa_crypto_init() didn't succeed: {}", (int)status);
     }
