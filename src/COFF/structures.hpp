@@ -72,8 +72,8 @@ struct symbol {
   uint8_t nb_aux = 0;
 };
 
-using symbol16 = symbol<uint16_t>;
-using symbol32 = symbol<uint32_t>;
+using symbol16 = symbol<int16_t>;
+using symbol32 = symbol<int32_t>;
 #pragma pack(pop)
 
 static_assert(sizeof(symbol16) == 18);

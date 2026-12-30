@@ -145,7 +145,7 @@ impl Symbol<'_> {
     /// * -2: The symbol provides general type or debugging information but does
     ///   not correspond to a section. Microsoft tools use this setting along
     ///   with `.file` records
-    pub fn section_idx(&self) -> i16 {
+    pub fn section_idx(&self) -> i32 {
         self.ptr.section_idx()
     }
 

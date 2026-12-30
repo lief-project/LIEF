@@ -144,7 +144,7 @@ void create<Symbol>(nb::module_& m) {
 
       .def_prop_rw(
           "section_idx", nb::overload_cast<>(&Symbol::section_idx, nb::const_),
-          nb::overload_cast<int16_t>(&Symbol::section_idx),
+          nb::overload_cast<int32_t>(&Symbol::section_idx),
           nb::rv_policy::reference,
           R"doc(
           The signed integer that identifies the section, using a one-based index
