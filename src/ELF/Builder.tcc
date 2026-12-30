@@ -1087,20 +1087,7 @@ ok_error_t Builder::build_symtab_symbols() {
   }
   LIEF_DEBUG(".symtab section: '{}'", symbol_section->name());
 
-  const auto it_first_non_local_symbol = std::stable_partition(
-      binary_->symtab_symbols_.begin(), binary_->symtab_symbols_.end(),
-      [](const std::unique_ptr<Symbol>& sym) { return sym->is_local(); }
-  );
-
-  const auto first_non_local_symbol_index =
-      static_cast<uint32_t>(std::distance(binary_->symtab_symbols_.begin(),
-                                          it_first_non_local_symbol));
-
-  if (first_non_local_symbol_index != symbol_section->information()) {
-    LIEF_INFO("information of .symtab section changes from {:d} to {:d}",
-              symbol_section->information(), first_non_local_symbol_index);
-    symbol_section->information(first_non_local_symbol_index);
-  }
+  sort_symtab_symbols(*symbol_section);
 
   if (symbol_section->link() == 0 ||
       symbol_section->link() >= binary_->sections_.size())
@@ -1480,6 +1467,8 @@ ok_error_t Builder::build_obj_symbols() {
     LIEF_ERR("Can't find the .symtab section");
     return make_error_code(lief_errors::file_format_error);
   }
+
+  sort_symtab_symbols(*symbol_table_section);
 
   // Build symbols
   vector_iostream symbol_table_raw(should_swap());
