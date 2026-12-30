@@ -135,7 +135,7 @@ class LIEF_API Symbol : public LIEF::Symbol {
   };
 
   /// Check if the given section index is a reserved value
-  static constexpr bool is_reversed_sec_idx(int16_t idx) {
+  static constexpr bool is_reversed_sec_idx(int32_t idx) {
     return idx <= 0;
   }
 
@@ -174,7 +174,7 @@ class LIEF_API Symbol : public LIEF::Symbol {
   /// * -2: The symbol provides general type or debugging information but does
   ///       not correspond to a section. Microsoft tools use this setting along
   ///       with `.file` records
-  int16_t section_idx() const {
+  int32_t section_idx() const {
     return section_idx_;
   }
 
@@ -253,7 +253,7 @@ class LIEF_API Symbol : public LIEF::Symbol {
     return *this;
   }
 
-  Symbol& section_idx(int16_t idx) LIEF_LIFETIMEBOUND {
+  Symbol& section_idx(int32_t idx) LIEF_LIFETIMEBOUND {
     section_idx_ = idx;
     return *this;
   }
@@ -278,7 +278,7 @@ class LIEF_API Symbol : public LIEF::Symbol {
   String* coff_name_ = nullptr;
   uint16_t type_ = 0;
   uint8_t storage_class_ = 0;
-  int16_t section_idx_ = 0;
+  int32_t section_idx_ = 0;
   auxiliary_symbols_t auxiliary_symbols_;
   Section* section_ = nullptr;
 };

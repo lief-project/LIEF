@@ -12,7 +12,7 @@ pub mod ffi {
         fn storage_class(self: &COFF_Symbol) -> u32;
         fn base_type(self: &COFF_Symbol) -> u32;
         fn complex_type(self: &COFF_Symbol) -> u32;
-        fn section_idx(self: &COFF_Symbol) -> i16;
+        fn section_idx(self: &COFF_Symbol) -> i32;
         fn section(self: &COFF_Symbol) -> UniquePtr<COFF_Section>;
         fn is_external(self: &COFF_Symbol) -> bool;
         fn is_function(self: &COFF_Symbol) -> bool;
