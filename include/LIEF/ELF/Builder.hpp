@@ -202,6 +202,7 @@ class LIEF_API Builder {
   LIEF_LOCAL ok_error_t build_section_relocations();
 
   LIEF_LOCAL uint32_t sort_dynamic_symbols();
+  LIEF_LOCAL void sort_symtab_symbols(Section& symtab);
 
   template<typename ELF_T>
   LIEF_LOCAL ok_error_t build_hash_table();

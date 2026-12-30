@@ -94,7 +94,12 @@ def test_object_files_section(tmp_path: Path):
         build_run_check(file, out_path)
 
 
-def test_object_files_symbols(tmp_path: Path):
+@pytest.mark.parametrize(
+    "binding",
+    (lief.ELF.Symbol.BINDING.GLOBAL, lief.ELF.Symbol.BINDING.LOCAL),
+    ids=("global", "local"),
+)
+def test_object_files_symbols(tmp_path: Path, binding: lief.ELF.Symbol.BINDING):
     for file in BATCH_DIR.rglob("*.o"):
         lief.logging.info(f"Dealing with {file}")
         elf = parse_elf(file)
@@ -103,10 +108,7 @@ def test_object_files_symbols(tmp_path: Path):
         sym.name = "LIEF_CUSTOM_SYMBOL"
         sym.type = lief.ELF.Symbol.TYPE.NOTYPE
         sym.visibility = lief.ELF.Symbol.VISIBILITY.DEFAULT
-
-        # TODO(romain): it fails if the symbol is "local"
-        # cf. binutils-2.35.1/bfd/elflink.c:4602
-        sym.binding = lief.ELF.Symbol.BINDING.GLOBAL
+        sym.binding = binding
 
         sym.value = 0xDEADC0DE
         elf.add_symtab_symbol(sym)
@@ -121,6 +123,159 @@ def test_object_files_symbols(tmp_path: Path):
         lief.logging.info(f"File written in {out_path}")
         elf.write(out_path)
         build_run_check(file, out_path)
+
+
+def _group_signatures(elf: lief.ELF.Binary) -> list[tuple[int, str]]:
+    symbols = list(elf.symtab_symbols)
+    return [
+        (sec.offset, str(symbols[sec.information].name))
+        for sec in elf.sections
+        if sec.type == lief.ELF.Section.TYPE.GROUP
+    ]
+
+
+def _relocation_symbols(elf: lief.ELF.Binary) -> list[tuple]:
+    return sorted(
+        (
+            str(reloc.section.name),
+            reloc.address,
+            reloc.type.value,
+            reloc.addend,
+            str(reloc.symbol.name),
+            reloc.symbol.shndx,
+            reloc.symbol.value,
+        )
+        for reloc in elf.object_relocations
+        if reloc.section is not None and reloc.symbol is not None
+    )
+
+
+def _check_symtab(elf: lief.ELF.Binary):
+    """The local symbols come first and sh_info is the index of the first other one"""
+    symtab = elf.get(lief.ELF.Section.TYPE.SYMTAB)
+    assert symtab is not None
+    is_local = [s.binding == lief.ELF.Symbol.BINDING.LOCAL for s in elf.symtab_symbols]
+    assert is_local == sorted(is_local, reverse=True)
+    assert symtab.information == sum(is_local)
+
+
+@pytest.mark.parametrize("name", ("test.gcc.o", "test.clang.o"))
+def test_symtab_order(tmp_path: Path, name: str):
+    """
+    Regression test for https://github.com/lief-project/LIEF/issues/429
+    """
+    elf = parse_elf(BATCH_DIR / name)
+    signatures = _group_signatures(elf)
+    assert len(signatures) > 0
+
+    # local -> global
+    to_global = [
+        s
+        for s in elf.symtab_symbols
+        if s.binding == lief.ELF.Symbol.BINDING.LOCAL
+        and s.type in (lief.ELF.Symbol.TYPE.OBJECT, lief.ELF.Symbol.TYPE.FUNC)
+    ]
+    assert len(to_global) > 1
+    for sym in to_global:
+        sym.binding = lief.ELF.Symbol.BINDING.GLOBAL
+
+    # New local symbols, after the global ones
+    for i in range(3):
+        sym = lief.ELF.Symbol()
+        sym.name = f"lief_local_{i}"
+        sym.binding = lief.ELF.Symbol.BINDING.LOCAL
+        sym.shndx = 1
+        elf.add_symtab_symbol(sym)
+
+    relocations = _relocation_symbols(elf)
+
+    out_path = tmp_path / name
+    elf.write(out_path)
+    new = parse_elf(out_path)
+
+    _check_symtab(new)
+    assert _group_signatures(new) == signatures
+    assert _relocation_symbols(new) == relocations
+    build_run_check(BATCH_DIR / name, out_path)
+
+
+@pytest.mark.parametrize("name", ("test.gcc.o", "test.clang.o"))
+def test_remove_symtab_symbol(tmp_path: Path, name: str):
+    elf = parse_elf(BATCH_DIR / name)
+    signatures = _group_signatures(elf)
+    relocations = _relocation_symbols(elf)
+
+    file_sym = elf.get_symtab_symbol("test.cpp")
+    assert file_sym is not None
+    elf.remove_symtab_symbol(file_sym)
+
+    out_path = tmp_path / name
+    elf.write(out_path)
+    new = parse_elf(out_path)
+
+    assert new.get_symtab_symbol("test.cpp") is None
+    _check_symtab(new)
+    assert _group_signatures(new) == signatures
+    assert _relocation_symbols(new) == relocations
+    build_run_check(BATCH_DIR / name, out_path)
+
+
+def test_symtab_order_addrsig():
+    """
+    .llvm_addrsig references the symbols by index: it must be ignored by the
+    linkers (sh_link == 0) if the symbols are moved.
+    """
+
+    def rebuild(binding: lief.ELF.Symbol.BINDING) -> tuple[int, int]:
+        elf = parse_elf(BATCH_DIR / "test.clang.o")
+        sym = lief.ELF.Symbol()
+        sym.name = "lief_symbol"
+        sym.binding = binding
+        elf.add_symtab_symbol(sym)
+        new = lief.ELF.parse(elf.write_to_bytes())
+        assert new is not None
+        addrsig = new.get(lief.ELF.Section.TYPE.LLVM_ADDRSIG)
+        symtab = new.get(lief.ELF.Section.TYPE.SYMTAB)
+        assert addrsig is not None
+        assert symtab is not None
+        return addrsig.link, list(new.sections).index(symtab)
+
+    link, symtab_idx = rebuild(lief.ELF.Symbol.BINDING.GLOBAL)
+    assert link == symtab_idx
+
+    link, _ = rebuild(lief.ELF.Symbol.BINDING.LOCAL)
+    assert link == 0
+
+
+def test_symtab_order_raw_relocations():
+    """
+    The symbols are not moved if the relocations that use their index are not parsed
+    """
+    config = lief.ELF.ParserConfig()
+    config.parse_relocations = False
+
+    # Only one of the relocation sections is rebuilt
+    partial = lief.ELF.parse(BATCH_DIR / "test.gcc.o", config)
+    assert partial is not None
+    text = partial.get_section(".text")
+    assert text is not None
+    partial.add_object_relocation(lief.ELF.Relocation(lief.ELF.ARCH.X86_64), text)
+
+    for elf in (
+        partial,
+        lief.ELF.parse(BATCH_DIR / "test.gcc.o", config),
+        parse_elf("ELF/DynamicEntryRpath-crel.o"),
+    ):
+        assert elf is not None
+        sym = lief.ELF.Symbol()
+        sym.name = "lief_local"
+        sym.binding = lief.ELF.Symbol.BINDING.LOCAL
+        elf.add_symtab_symbol(sym)
+        expected = [str(s.name) for s in elf.symtab_symbols]
+
+        new = lief.ELF.parse(elf.write_to_bytes())
+        assert new is not None
+        assert [str(s.name) for s in new.symtab_symbols] == expected
 
 
 def test_relocations(tmp_path: Path):

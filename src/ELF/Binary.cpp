@@ -576,6 +576,20 @@ void Binary::remove_symtab_symbol(Symbol* symbol) {
     return;
   }
 
+  // The `sh_info` of the SHT_GROUP sections is the index of a symbol
+  const auto idx =
+      static_cast<uint32_t>(std::distance(symtab_symbols_.begin(), it_symbol));
+  for (std::unique_ptr<Section>& section : sections_) {
+    if (section->type() == Section::TYPE::GROUP && section->information() > idx) {
+      section->information(section->information() - 1);
+    }
+    // The content is a list of symbol indices that is not updated: a null
+    // `sh_link` tells the linkers to ignore it
+    if (section->type() == Section::TYPE::LLVM_ADDRSIG) {
+      section->link(0);
+    }
+  }
+
   symtab_symbols_.erase(it_symbol);
 }
 

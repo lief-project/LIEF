@@ -12,15 +12,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <unordered_map>
+#include <unordered_set>
 #include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <vector>
 
 #include "LIEF/ELF/Builder.hpp"
 
 #include "LIEF/ELF/Binary.hpp"
 #include "LIEF/ELF/Note.hpp"
+#include "LIEF/ELF/Relocation.hpp"
 #include "LIEF/ELF/Section.hpp"
 #include "LIEF/ELF/Segment.hpp"
 #include "LIEF/ELF/Symbol.hpp"
@@ -148,6 +152,92 @@ uint32_t Builder::sort_dynamic_symbols() {
   const uint32_t first_exported_symbol_index =
       std::distance(it_begin, it_first_exported_symbol);
   return first_exported_symbol_index;
+}
+
+
+// Check if an object file has relocations that are written back as they are in the
+// original file (i.e. not rebuilt from Binary::object_relocations())
+static bool has_raw_relocations(const Binary& binary) {
+  if (binary.header().file_type() != Header::FILE_TYPE::REL) {
+    return false;
+  }
+  static constexpr uint64_t SHT_CREL = 0x40000014;
+  std::unordered_set<const Section*> rebuilt;
+  for (const Relocation& relocation : binary.object_relocations()) {
+    rebuilt.insert(relocation.section());
+  }
+  const auto sections = binary.sections();
+  return std::any_of(sections.begin(), sections.end(), [&](const Section& sec) {
+    const Section::TYPE type = sec.type();
+    if (sec.size() == 0) {
+      return false;
+    }
+    if (type == Section::TYPE::REL || type == Section::TYPE::RELA) {
+      const uint32_t target = sec.information();
+      return target >= sections.size() || rebuilt.count(&sections[target]) == 0;
+    }
+    return static_cast<uint64_t>(type) == SHT_CREL;
+  });
+}
+
+void Builder::sort_symtab_symbols(Section& symtab) {
+  Binary::symbols_t& symbols = binary_->symtab_symbols_;
+  const auto is_local = [](const std::unique_ptr<Symbol>& sym) {
+    return sym->is_local();
+  };
+
+  if (!std::is_partitioned(symbols.begin(), symbols.end(), is_local)) {
+    if (has_raw_relocations(*binary_)) {
+      LIEF_ERR("Can't move the local symbols of {} before the other ones: the "
+               "relocations that use their index are not parsed",
+               symtab.name());
+      return;
+    }
+    // These indices are not updated. With a null `sh_link` the linkers ignore
+    // the section and consider that all the symbols are address-significant.
+    for (std::unique_ptr<Section>& section : binary_->sections_) {
+      if (section->type() == Section::TYPE::LLVM_ADDRSIG) {
+        section->link(0);
+      }
+    }
+  }
+
+  // The `sh_info` of the SHT_GROUP sections is the index of a symbol
+  std::vector<std::pair<Section*, const Symbol*>> signatures;
+  for (const std::unique_ptr<Section>& section : binary_->sections_) {
+    if (section->type() == Section::TYPE::GROUP &&
+        section->information() < symbols.size())
+    {
+      signatures.emplace_back(section.get(),
+                              symbols[section->information()].get());
+    }
+  }
+
+  const auto it_first_non_local_symbol =
+      std::stable_partition(symbols.begin(), symbols.end(), is_local);
+
+  const auto first_non_local_symbol_index =
+      static_cast<uint32_t>(std::distance(symbols.begin(),
+                                          it_first_non_local_symbol));
+
+  if (first_non_local_symbol_index != symtab.information()) {
+    LIEF_INFO("information of {} section changes from {:d} to {:d}", symtab.name(),
+              symtab.information(), first_non_local_symbol_index);
+    symtab.information(first_non_local_symbol_index);
+  }
+
+  if (signatures.empty()) {
+    return;
+  }
+
+  std::unordered_map<const Symbol*, uint32_t> indices;
+  indices.reserve(symbols.size());
+  for (size_t i = 0; i < symbols.size(); ++i) {
+    indices.emplace(symbols[i].get(), static_cast<uint32_t>(i));
+  }
+  for (const auto& [group, symbol] : signatures) {
+    group->information(indices.at(symbol));
+  }
 }
 
 
