@@ -10,5 +10,11 @@ rust-version.workspace = true
 [dependencies]
 cxx-gen     = { workspace = true }
 proc-macro2 = { workspace = true }
-miette      = { workspace = true }
-clap        = { workspace = true }
+clap        = { workspace = true, optional = true }
+
+[features]
+cli = ["dep:clap"]
+
+[[bin]]
+name = "lief-ffigen"
+required-features = ["cli"]

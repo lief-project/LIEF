@@ -130,6 +130,7 @@ option(LIEF_USE_MELKOR "Build Melkor for testing" ON)
 
 # This option enables the install target in the cmake
 option(LIEF_INSTALL "Generate the install target." ON)
+option(LIEF_DISABLE_PACKAGE "Disable the package target." OFF)
 set(LIEF_RUNTIME_SUPPORT 0)
 
 set(LIEF_ELF_SUPPORT 0)

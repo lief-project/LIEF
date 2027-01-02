@@ -1,0 +1,14 @@
+[package]
+name        = "lief-src"
+description = "Build helper to build the Rust bindings of LIEF from source"
+edition.workspace      = true
+version.workspace      = true
+authors.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+
+include = ["/src", "/vendored"]
+
+[dependencies]
+cmake       = { workspace = true }
+lief-ffigen = { workspace = true }

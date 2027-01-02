@@ -7,6 +7,7 @@ option(INSTALL_LIEF_CORE "Whether the libLIEF library should be installed along 
 if (NOT DEFINED LIEF_RUST_FFI_SRC)
   message(FATAL_ERROR "'LIEF_RUST_FFI_SRC' is not set")
 endif()
+cmake_path(SET LIEF_RUST_FFI_SRC NORMALIZE "${LIEF_RUST_FFI_SRC}")
 
 find_package(LIEF REQUIRED)
 
@@ -25,7 +26,7 @@ add_library(lief-sys STATIC
 
 set_target_properties(lief-sys PROPERTIES
   POSITION_INDEPENDENT_CODE    ON
-  CXX_STANDARD                 17
+  CXX_STANDARD                 20
   CXX_STANDARD_REQUIRED        ON
   CXX_VISIBILITY_PRESET        hidden
   C_VISIBILITY_PRESET          hidden
