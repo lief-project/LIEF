@@ -15,6 +15,8 @@
 #include "LIEF/Visitor.hpp"
 #include "LIEF/utils.hpp"
 #include <string_view>
+#include <algorithm>
+#include <limits>
 
 #include "LIEF/PE/ResourceData.hpp"
 #include "LIEF/PE/ResourceDirectory.hpp"
@@ -257,9 +259,9 @@ void ResourcesManager::add_icon(const ResourceIcon& icon) {
   // |
   // +--+--- DIR/ICON (ID: 3)
   // |  |
-  // |  +---+-- DIR / ID: 1
-  // |      |
-  // |      +------ DATA / ID: 1033 (LANG) ---> Pixels   <-----------+
+  // |  +---+-- DIR / ID: 1 (icon id)                    <-----------+
+  // |      |                                                        |
+  // |      +------ DATA / ID: 1033 (LANG) ---> Pixels               |
   // .                                                               |
   // .                                                               |
   // |                                                               |
@@ -275,8 +277,6 @@ void ResourcesManager::add_icon(const ResourceIcon& icon) {
   if (icon_node == nullptr) {
     LIEF_DEBUG("Missing 'ICON' node: creating");
     auto icon_dir = std::make_unique<ResourceDirectory>((int)TYPE::ICON);
-    auto icon_id = std::make_unique<ResourceDirectory>(1);
-    icon_dir->add_child(std::move(icon_id));
     icon_node = &resources_->add_child(std::move(icon_dir));
   }
 
@@ -302,24 +302,29 @@ void ResourcesManager::add_icon(const ResourceIcon& icon) {
     icon_grp_node = &resources_->add_child(std::move(icon_grp_dir));
   }
 
-  auto new_id = uint16_t(icon.id());
+  const auto is_used = [icon_node](uint32_t id) {
+    const ResourceNode::it_childs icons = icon_node->childs();
+    return std::any_of(icons.begin(), icons.end(),
+                       [id](const ResourceNode& node) { return node.id() == id; });
+  };
 
-  if ((int32_t)icon.id() < 0) {
-    new_id = icon_node->childs().size() + 1;
+  // Keep the id of the icon if it is valid and still available. Otherwise, take
+  // the first free one.
+  uint32_t new_id = icon.id();
+  if (new_id == 0 || new_id > std::numeric_limits<uint16_t>::max() ||
+      is_used(new_id))
+  {
+    new_id = 1;
+    while (is_used(new_id)) {
+      ++new_id;
+    }
   }
 
   auto* icon_group_data =
       icon_grp_node->safe_get_at(0).safe_get_at(0).cast<ResourceData>();
 
-  auto* icon_dir = icon_node->safe_get_at(0).cast<ResourceDirectory>();
-
   if (icon_group_data == nullptr) {
     LIEF_ERR("Icon group headers data node not found");
-    return;
-  }
-
-  if (icon_dir == nullptr) {
-    LIEF_ERR("Icon headers data node not found");
     return;
   }
 
@@ -338,12 +343,14 @@ void ResourcesManager::add_icon(const ResourceIcon& icon) {
       .write<uint8_t>(icon.reserved())
       .write<uint16_t>(icon.planes())
       .write<uint16_t>(icon.bit_count())
-      .write<uint16_t>(icon.size())
+      .write<uint32_t>(icon.size())
       .write<uint16_t>(new_id);
 
   auto pixel_node = std::make_unique<ResourceData>(as_vector(icon.pixels()));
   pixel_node->id(int(icon.sublang()) << 10 | int(icon.lang()));
-  icon_dir->add_child(std::move(pixel_node));
+
+  icon_node->add_child(std::make_unique<ResourceDirectory>(new_id))
+      .add_child(std::move(pixel_node));
 }
 
 
@@ -405,7 +412,8 @@ void ResourcesManager::change_icon(const ResourceIcon& original,
   // Then the header
   icon_node->delete_child(original.id());
 
-  ResourceDirectory new_icon_dir_node(newone.id());
+  // The entries of the groups still refer to the id of the original icon
+  ResourceDirectory new_icon_dir_node(original.id());
   ResourceData new_icon_data_node(as_vector(newone.pixels()));
   new_icon_data_node.id((int)encode_lang(newone.lang(), newone.sublang()));
   new_icon_dir_node.add_child(new_icon_data_node);

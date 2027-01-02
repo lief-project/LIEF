@@ -85,6 +85,61 @@ def test_export_icon(tmp_path: Path):
     assert data[offset : offset + size] == icon.pixels
 
 
+def check_icon_groups(pe: lief.PE.Binary):
+    """
+    Check that every entry of the icon groups references an existing icon, with
+    the right size.
+    """
+    assert pe.resources is not None
+    nodes = {node.id: node for node in pe.resources.childs if not node.has_name}
+    sizes = {}
+    for icon in nodes[int(lief.PE.ResourcesManager.TYPE.ICON)].childs:
+        data = icon.childs[0]
+        assert isinstance(data, lief.PE.ResourceData)
+        assert icon.id not in sizes
+        sizes[icon.id] = len(data.content)
+
+    for group in nodes[int(lief.PE.ResourcesManager.TYPE.GROUP_ICON)].childs:
+        for lang in group.childs:
+            assert isinstance(lang, lief.PE.ResourceData)
+            raw = bytes(lang.content)
+            _, _, count = struct.unpack_from("<HHH", raw)
+            assert len(raw) == 6 + 14 * count
+            for i in range(count):
+                size, icon_id = struct.unpack_from("<IH", raw, 6 + 14 * i + 8)
+                assert sizes[icon_id] == size
+
+
+def test_change_icon_id(tmp_path: Path):
+    mfc_path = Path(get_sample("PE/PE64_x86-64_binary_mfc-application.exe"))
+    mfc = lief.PE.parse(mfc_path)
+    assert mfc is not None
+    manager = mfc.resources_manager
+    assert isinstance(manager, lief.PE.ResourcesManager)
+
+    icons = list(manager.icons)
+    assert len(icons) > 1
+
+    # The new icon does not have an id, as an icon that comes from an .ico file
+    from_file = lief.PE.ResourceIcon.from_serialization(icons[1].serialize())
+    assert isinstance(from_file, lief.PE.ResourceIcon)
+    manager.change_icon(icons[0], from_file)
+
+    out = tmp_path / mfc_path.name
+    mfc.write(out)
+
+    new_mfc = lief.PE.parse(out)
+    assert new_mfc is not None
+    new_manager = new_mfc.resources_manager
+    assert isinstance(new_manager, lief.PE.ResourcesManager)
+
+    new_icons = list(new_manager.icons)
+    assert [icon.id for icon in new_icons] == [icon.id for icon in icons]
+    assert new_icons[0].pixels == icons[1].pixels
+    assert new_icons[1].pixels == icons[1].pixels
+    check_icon_groups(new_mfc)
+
+
 def test_change_icons():
     mfc_path = Path(get_sample("PE/PE64_x86-64_binary_mfc-application.exe"))
     mfc = lief.PE.parse(mfc_path)
@@ -1127,10 +1182,29 @@ def test_add_icon(tmp_path: Path):
     new_icon = lief.PE.ResourceIcon.from_serialization(raw_icon)
     assert isinstance(new_icon, lief.PE.ResourceIcon)
     lief.logging.enable_debug()
+    original_ids = [icon.id for icon in manager.icons]
     manager.add_icon(new_icon)
     lief.logging.info(pe.resources)
+    # An id that is already used must not hide the existing icon
+    assert manager.icons[-1].id not in original_ids
+    manager.add_icon(manager.icons[-1])
+
     out = tmp_path / target_input.name
     pe.write(out)
+
+    new_pe = lief.PE.parse(out)
+    assert new_pe is not None
+    new_manager = new_pe.resources_manager
+    assert isinstance(new_manager, lief.PE.ResourcesManager)
+
+    icons = list(new_manager.icons)
+    ids = [icon.id for icon in icons]
+    assert ids[:-2] == original_ids
+    assert len(set(ids)) == len(ids)
+    for icon in icons[-2:]:
+        assert (icon.width, icon.height, icon.bit_count) == (16, 16, 32)
+        assert icon.pixels == new_icon.pixels
+    check_icon_groups(new_pe)
 
 
 @pytest.mark.private
